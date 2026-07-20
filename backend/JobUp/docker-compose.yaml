@@ -5,6 +5,7 @@ services:
       MYSQL_ROOT_PASSWORD: ssafy
       MYSQL_USER: ssafy
       MYSQL_PASSWORD: ssafy
+      MYSQL_DATABASE: jobup
       TZ: Asia/Seoul
     ports:
       - "3306:3306"
