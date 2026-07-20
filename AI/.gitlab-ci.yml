@@ -1,0 +1,34 @@
+.ai-common:
+  image: python:3.12-slim
+  variables:
+    PIP_CACHE_DIR: '$CI_PROJECT_DIR/.cache/pip'
+    PYTHONPATH: '$CI_PROJECT_DIR/AI'
+  before_script:
+    - apt-get update && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 && rm -rf /var/lib/apt/lists/*
+    - python --version
+    - python -m pip install -r AI/requirements.txt
+  cache:
+    key:
+      files:
+        - AI/requirements.txt
+    paths:
+      - .cache/pip
+  rules:
+    - changes:
+        - AI/**/*
+        - .gitlab-ci.yml
+
+ai-test:
+  extends: .ai-common
+  stage: verify
+  script:
+    - python -m compileall -q AI/app
+    - python -m pytest AI/tests -v --junitxml=AI/test-results/junit.xml
+  artifacts:
+    when: always
+    expire_in: 1 week
+    reports:
+      junit:
+        - AI/test-results/junit.xml
+    paths:
+      - AI/test-results/

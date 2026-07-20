@@ -1,4 +1,11 @@
 fastapi
-uvicorn
-pydantic
+uvicorn[standard]
+httpx
+pydantic-settings
+openai
 pytest
+paddleocr
+paddlepaddle
+pypdf
+python-multipart
+faster-whisper
