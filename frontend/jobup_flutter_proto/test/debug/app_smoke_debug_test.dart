@@ -1,0 +1,50 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'debug_test_harness.dart';
+
+void main() {
+  group('앱 스모크 디버그', () {
+    testWidgets('앱이 예외 없이 시작된다', (tester) async {
+      await pumpDebugApp(tester);
+
+      expect(find.byType(MaterialApp), findsOneWidget);
+      expect(find.byType(Scaffold), findsOneWidget);
+      expect(find.text('잡업'), findsOneWidget);
+
+      // 화면 문구 탐색이 필요할 때 아래 주석을 해제하세요.
+      // dumpVisibleText(tester);
+    });
+
+    testWidgets('하단 탭을 모두 이동할 수 있다', (tester) async {
+      await pumpDebugApp(tester);
+
+      const destinations = <String, String>{
+        '홈': '내 동네 새 일자리',
+        '내 일정': '확정된 일과 지난 근무를 한눈에 확인하세요.',
+        '알림': '새 알림 2개가 있어요.',
+        '내 정보': '광주광역시 광산구 · 본인 확인 완료',
+      };
+
+      for (final entry in destinations.entries) {
+        await debugStep(tester, '${entry.key} 탭 이동', () async {
+          await tester.tap(find.text(entry.key).last);
+        });
+        expect(find.text(entry.value), findsOneWidget);
+      }
+    });
+
+    testWidgets('일자리 필터 선택 결과를 확인한다', (tester) async {
+      await pumpDebugApp(tester);
+      await tester.drag(find.byType(ListView).first, const Offset(0, -700));
+      await tester.pumpAndSettle();
+
+      await debugStep(tester, '오늘 필터 선택', () async {
+        await tester.tap(find.widgetWithText(ChoiceChip, '오늘'));
+      });
+
+      expect(find.text('하남동 물류센터 소포 분류'), findsOneWidget);
+      expect(find.text('수완동 마트 진열 보조'), findsNothing);
+    });
+  });
+}

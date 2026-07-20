@@ -1,0 +1,64 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'debug_test_harness.dart';
+
+void main() {
+  testWidgets('일자리 상세 확인부터 신청 확정과 홈 복귀까지 완료한다', (tester) async {
+    await pumpDebugApp(tester);
+
+    const jobTitle = '하남동 물류센터 소포 분류';
+    await scrollTo(tester, find.text(jobTitle));
+
+    await debugStep(tester, '일자리 상세 열기', () async {
+      await tester.tap(find.text(jobTitle).first);
+    });
+
+    expect(find.text('신청하면 바로 확정'), findsOneWidget);
+    expect(find.text('하남산단 6번로 12\n집에서 1.8km'), findsOneWidget);
+    expect(find.text('54,000원\n퇴근 확인 후 바로 지급'), findsOneWidget);
+
+    await debugStep(tester, '신청 전 확인 화면 이동', () async {
+      await tester.tap(find.widgetWithText(FilledButton, '이 일 신청하기'));
+    });
+
+    expect(find.text('신청 전 확인'), findsOneWidget);
+    expect(find.text('이 일자리를 신청할까요?'), findsOneWidget);
+
+    await debugStep(tester, '일자리 신청 확정', () async {
+      await tester.tap(find.widgetWithText(FilledButton, '신청하고 확정하기'));
+    });
+
+    expect(find.text('근무가 확정됐어요!'), findsOneWidget);
+    expect(find.text(jobTitle), findsOneWidget);
+
+    await debugStep(tester, '신청 완료 후 홈 복귀', () async {
+      await tester.tap(find.widgetWithText(FilledButton, '홈으로 돌아가기'));
+    });
+
+    final navigationBar = tester.widget<NavigationBar>(
+      find.byType(NavigationBar),
+    );
+    expect(navigationBar.selectedIndex, 0);
+    expect(find.text('근무가 확정됐어요!'), findsNothing);
+  });
+
+  testWidgets('신청 전 확인 화면에서 돌아갈 수 있다', (tester) async {
+    await pumpDebugApp(tester);
+
+    const jobTitle = '하남동 물류센터 소포 분류';
+    await scrollTo(tester, find.text(jobTitle));
+    await tester.tap(find.text(jobTitle).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, '이 일 신청하기'));
+    await tester.pumpAndSettle();
+
+    await debugStep(tester, '신청 취소 후 홈 화면 복귀', () async {
+      await tester.tap(find.text('돌아가기'));
+    });
+
+    expect(find.text('근무가 확정됐어요!'), findsNothing);
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.text(jobTitle), findsOneWidget);
+  });
+}

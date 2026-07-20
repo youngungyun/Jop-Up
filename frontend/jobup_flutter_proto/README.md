@@ -1,0 +1,284 @@
+# 잡업 Flutter 프로토타입
+
+중장년 사용자가 동네 일자리를 탐색하고 신청한 뒤 일정·알림·프로필을 관리하는 흐름을 검증하기 위한 **Android 전용 Flutter UI 프로토타입**임.
+
+현재 데이터, 사용자, 음성 검색, 신청 결과, 일정, 알림, 정산 정보는 고정 목업 또는 화면 메모리 상태로 동작함. 앱을 다시 실행하면 변경 내용이 초기화되며 서버나 로컬 DB에는 저장되지 않음.
+
+## 현재 구현 범위
+
+- 홈과 지역 안내
+- 오늘·오전·신청 가능 일자리 필터
+- 음성 검색 UI 모형
+- 일자리 상세, 신청 확인, 신청 완료
+- 예정된 일정과 지난 일정 전환
+- 알림 읽음 처리와 대기 일자리 수락·거절
+- 프로필, 신뢰도, 정산 요약
+- 소개 카드와 가능한 시간 선택
+
+실제 인증, API 통신, 음성 인식, 푸시 알림, 결제·정산, 데이터 저장은 구현되어 있지 않음.
+
+## 실행 방법
+
+### 준비 사항
+
+- Flutter SDK 및 Android Studio 설치
+- Android SDK 설치
+- Android 에뮬레이터 또는 USB 디버깅이 켜진 Android 기기 준비
+- `flutter doctor -v`에서 Android 관련 필수 항목 확인
+
+### 실행
+
+프로젝트 루트에서 명령을 순서대로 실행함.
+
+```powershell
+flutter pub get
+flutter devices
+flutter run
+```
+
+기기가 여러 대라면 Android 기기 ID를 지정함.
+
+```powershell
+flutter run -d <ANDROID_DEVICE_ID>
+```
+
+이 프로젝트는 Android 플랫폼만 유지함. `ios`, `web`, `windows`, `linux`, `macos` 플랫폼 폴더는 포함하지 않음.
+
+## 화면 흐름
+
+```text
+JobUpApp
+└─ AppFrame
+   ├─ 홈
+   │  ├─ 음성 검색 바텀시트
+   │  └─ 일자리 상세 바텀시트
+   │     └─ 신청 확인
+   │        └─ 신청 완료
+   ├─ 내 일정
+   ├─ 알림
+   └─ 내 정보
+      └─ 소개 카드
+         └─ 가능한 시간
+```
+
+하단 내비게이션은 `AppFrame`에서 관리함. 탭 화면은 `IndexedStack`으로 유지하여 홈 필터, 알림 응답과 같은 화면 상태가 탭 이동만으로 초기화되지 않도록 함.
+
+짧고 현재 문맥을 유지해야 하는 음성 검색과 일자리 상세는 바텀시트로 표시함. 신청 확인·완료와 프로필 편집처럼 독립적인 작업은 `Navigator`를 이용한 전체 화면으로 표시함.
+
+## 프로젝트 구조
+
+```text
+lib/
+├─ main.dart
+└─ src/
+   ├─ app/
+   │  ├─ job_up_app.dart
+   │  └─ app_frame.dart
+   ├─ core/
+   │  └─ theme/app_theme.dart
+   ├─ features/
+   │  ├─ jobs/
+   │  │  ├─ home_page.dart
+   │  │  ├─ job_application_flow.dart
+   │  │  ├─ data/mock_jobs.dart
+   │  │  ├─ models/job.dart
+   │  │  └─ widgets/job_card.dart
+   │  ├─ schedule/schedule_page.dart
+   │  ├─ notifications/notifications_page.dart
+   │  └─ profile/
+   │     ├─ profile_page.dart
+   │     ├─ resume_page.dart
+   │     ├─ availability_page.dart
+   │     └─ widgets/
+   │        ├─ profile_module.dart
+   │        └─ resume_module.dart
+   └─ shared/
+      └─ widgets/common_widgets.dart
+```
+
+### 디렉터리 책임
+
+| 경로 | 책임 |
+| --- | --- |
+| `main.dart` | 앱 실행과 `JobUpApp` 공개 export만 담당함. |
+| `src/app` | `MaterialApp`, 앱 바, 탭, 하단 내비게이션 등 앱 전체 골격을 담당함. |
+| `src/core` | 색상과 테마처럼 앱 전체에서 사용하는 기반 값을 담당함. |
+| `src/features` | 일자리, 일정, 알림, 프로필처럼 사용자 기능별 코드를 담당함. |
+| `src/shared` | 실제로 두 기능 이상에서 사용하는 UI와 도우미를 담당함. |
+
+각 파일은 필요한 의존성을 직접 import함. Dart `part`를 사용하지 않아 파일 간 의존성이 코드에 명시적으로 드러남.
+
+## 주요 설계 결정
+
+### 기능 중심 구조
+
+화면 종류별로 모든 페이지를 한 폴더에 모으는 대신 일자리·일정·알림·프로필 기능을 기준으로 코드를 배치함. 기능을 수정할 때 관련 화면과 모델을 가까운 위치에서 찾고, 서로 다른 팀원이 기능 단위로 작업할 때 충돌을 줄이기 위함임.
+
+### 지역 상태는 `setState()` 사용
+
+현재 상태는 홈 필터, 일정 구분, 알림 응답, 가능한 시간처럼 한 화면 안에서만 사용됨. 별도 상태 관리 라이브러리를 도입하지 않고 `setState()`를 사용해 의존성과 학습 비용을 줄였음.
+
+다음 상태가 서버와 연결되어 여러 화면에서 공유되기 시작하면 Riverpod, Bloc 등의 상태 관리 도입을 검토함.
+
+- 로그인 사용자
+- 신청한 일자리
+- 전체 일정
+- 읽지 않은 알림 수
+- 프로필과 근무 선호 조건
+
+### 문자열 대신 의미 있는 타입 사용
+
+- `AppTab`: 현재 탭을 숫자 대신 의미 있는 값으로 표현함.
+- `JobFilter`: 필터 문자열 오타와 불가능한 값을 방지함.
+- `ScheduleView`: `true`, `false` 대신 예정·지난 일정의 의미를 드러냄.
+- `WaitlistResponse`: 알림 응답 문자열이 상태 역할까지 맡지 않도록 함.
+- `remainingSlots`: 남은 자리를 문자열이 아닌 정수로 보관함.
+
+### 모델과 목업 데이터 분리
+
+`Job` 모델과 `mock_jobs.dart`를 홈 UI에서 분리함. UI가 데이터 생성 방식까지 알지 않게 하고, 추후 목업 데이터를 repository 또는 API 응답으로 교체하기 쉽게 만들기 위함임.
+
+### 과도한 파일 분리 방지
+
+재사용되는 `JobCard`, `ProfileModule`, `ResumeModule`은 독립 파일로 분리함. 반면 홈에서만 쓰이는 `_LocationCard`, `_TodayScheduleCard`, `_VoiceSearchButton`은 `home_page.dart`에 비공개 위젯으로 유지함.
+
+작은 위젯까지 무조건 별도 파일로 만드는 대신 다음 조건 중 하나를 만족할 때 분리하는 것을 원칙으로 함.
+
+- 두 곳 이상에서 재사용됨.
+- 별도 상태 또는 독립적인 동작을 가짐.
+- 부모 화면의 핵심 흐름을 읽기 어렵게 할 정도로 길어짐.
+- 독립적인 위젯 테스트 대상임.
+
+## 현재 구조 평가
+
+프로토타입 기준으로는 기능 중심 구조, 명시적인 import, 타입화된 상태, 제한된 `setState()` 사용이 적절함. `main.dart` 단일 파일보다 팀 작업과 기능 탐색이 쉬워졌으며 과도한 상태 관리 의존성도 없음.
+
+운영 서비스로 확장하기에는 다음 경계가 아직 부족함.
+
+### 1. `common_widgets.dart`의 책임이 넓음
+
+현재 공통 위젯 파일에는 진짜 공통 UI와 기능 전용 UI가 함께 있음.
+
+| 현재 위젯 | 권장 위치 |
+| --- | --- |
+| `SectionTitle`, `StatusChip`, `InfoRow` | `shared/widgets` 유지 |
+| `SimpleSchedule` | `features/schedule/widgets`로 이동 |
+| `NotificationTile` | `features/notifications/widgets`로 이동 |
+| `Metric` | `features/profile/widgets`로 이동 |
+| `showAppSnackBar()` | `shared` 또는 `core` 유지 |
+
+공유 폴더에는 “나중에 재사용할 수도 있는 코드”가 아니라 실제로 여러 기능에서 사용하는 코드만 배치해야 함.
+
+### 2. 기능별 구조가 완전히 일관되지는 않음
+
+일자리 기능에는 `data`, `models`, `widgets`가 있지만 일정·알림·프로필 데이터는 아직 화면 파일에 직접 들어 있음. API 연결 전까지는 허용 가능한 단순화이지만, 기능이 커지면 각 기능도 동일한 규칙으로 확장해야 함.
+
+### 3. `job_application_flow.dart`가 여러 책임을 가짐
+
+현재 파일 하나가 음성 검색, 일자리 상세, 신청 확인, 신청 완료를 모두 담당함. 모두 일자리 신청 흐름이라는 공통점은 있지만 변경 주기와 테스트 대상은 서로 다름.
+
+기능이 확정되면 다음과 같이 분리하는 것이 적절함.
+
+```text
+features/jobs/
+├─ sheets/
+│  ├─ voice_search_sheet.dart
+│  └─ job_detail_sheet.dart
+└─ pages/
+   ├─ application_confirmation_page.dart
+   └─ application_success_page.dart
+```
+
+### 4. 라우팅이 화면에 분산되어 있음
+
+현재는 화면 수가 적어 직접 `Navigator.push()`를 호출하는 방식이 단순하고 충분함. 딥링크, 로그인 확인, 탭별 내비게이션 스택, 웹 URL 동기화가 필요해지면 중앙 라우터 도입을 검토해야 함.
+
+### 5. 테마 토큰이 표현 중심임
+
+`blue`, `paper`, `muted`는 현재 색상을 바로 이해하기 쉽지만 색상 변경 시 용도가 불명확함. 디자인 시스템이 확정되면 `primary`, `surface`, `textPrimary`, `textSecondary`처럼 의미 중심 토큰으로 변경하는 것이 좋음.
+
+### 6. 접근성과 반응형 검증이 부족함
+
+주 사용자가 중장년층인 만큼 다음 항목을 일반 화면 테스트보다 우선해서 검증할 필요가 있음.
+
+- 시스템 글자 크기를 키웠을 때 오버플로가 발생하지 않는지 확인
+- 버튼과 칩의 최소 터치 영역 확인
+- 스크린 리더용 `Semantics` 제공
+- 색상 대비 확인
+- 좁은 Android 기기에서 달력과 가로 배치가 잘리지 않는지 확인
+
+## 다음 리팩터링 우선순위
+
+### API 연결 전
+
+1. 기능 전용 위젯을 `common_widgets.dart`에서 각 기능으로 이동
+2. `job_application_flow.dart`를 시트와 페이지 단위로 분리
+3. 작은 화면과 큰 글자 크기에 대한 위젯 테스트 추가
+4. 신청·알림·프로필 편집 흐름 테스트 추가
+5. 색상 토큰을 의미 중심 이름으로 정리
+
+### API 연결 시
+
+1. 기능별 repository와 data source 추가
+2. 로딩·빈 화면·네트워크 오류 상태 정의
+3. 서버 상태를 관리할 상태 관리 방식 선정
+4. 화면에서 목업 데이터와 API 호출 제거
+5. 인증과 딥링크가 필요하면 중앙 라우터 도입
+
+화면 파일을 더 많이 만드는 것 자체가 목표는 아님. 기능 코드와 공유 코드의 소유권을 명확히 하고, 변경 이유가 같은 코드끼리 배치하는 것이 목표임.
+
+## 테스트와 검증
+
+현재 위젯 테스트는 다음 동작을 확인함.
+
+- 앱과 홈 화면 표시
+- 하단 내비게이션을 통한 일정 탭 이동
+- 오늘 필터 선택 시 해당 일자리만 표시
+
+실행 명령은 다음과 같음.
+
+```powershell
+flutter analyze
+flutter test
+```
+
+최근 검증 결과는 다음과 같음.
+
+- Dart 정적 분석 오류 및 경고 없음
+- 위젯 테스트 3개 통과
+- `lib`, `test` 전체 Dart 포맷 적용 완료
+
+## Flutter 실행 주의사항
+
+과거 `flutter analyze`와 `flutter test`를 동시에 실행했을 때 출력 없이 대기하다 시간 초과된 적이 있음. 확인 결과 앱 코드 오류가 아니라 동시 실행과 Flutter SDK 캐시 권한이 관련된 문제였음.
+
+### 예방 방법
+
+- `flutter pub get`, `flutter analyze`, `flutter test`, `flutter run`을 처음에는 순서대로 실행함.
+- Android Studio에서 실행·빌드·분석 중이면 완료된 뒤 터미널 명령을 실행함.
+- 같은 프로젝트에서 여러 Flutter 명령을 동시에 실행하지 않음.
+- 제한된 실행 환경에서는 Flutter SDK의 `bin/cache` 쓰기 권한을 확인함.
+
+### 명령이 계속 대기할 때
+
+1. Android Studio의 실행·디버그 세션을 정상적으로 중지함.
+2. 다른 터미널에서 실행 중인 Flutter 명령을 종료함.
+3. 새 터미널에서 아래 명령을 하나씩 실행함.
+
+```powershell
+flutter doctor -v
+flutter pub get
+flutter analyze
+flutter test
+flutter run
+```
+
+빌드 산출물이 손상된 경우에만 `flutter clean`을 실행하고 의존성을 다시 받음.
+
+```powershell
+flutter clean
+flutter pub get
+flutter run
+```
+
+모든 `dart` 또는 `java` 프로세스를 무조건 강제 종료하면 Android Studio와 다른 프로젝트까지 종료될 수 있음. 이 프로젝트에서 시작한 프로세스인지 확인하고 IDE의 중지 기능을 우선 사용함.

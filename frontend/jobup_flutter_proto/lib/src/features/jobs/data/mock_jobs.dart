@@ -1,0 +1,40 @@
+import '../models/job.dart';
+
+const jobs = [
+  Job(
+    type: '분류',
+    day: '오늘',
+    distance: '1.8km',
+    title: '하남동 물류센터 소포 분류',
+    time: '오후 6:00~10:00 · 4시간',
+    pay: '54,000원',
+    remainingSlots: 1,
+    filters: {JobFilter.all, JobFilter.today, JobFilter.available},
+    place: '하남산단 6번로 12',
+    task: '작은 소포를 번호별로 나누는 일이에요',
+  ),
+  Job(
+    type: '진열',
+    day: '내일',
+    distance: '2.4km',
+    title: '수완동 마트 진열 보조',
+    time: '오전 9:00~오후 1:00 · 4시간',
+    pay: '48,000원',
+    remainingSlots: 3,
+    filters: {JobFilter.all, JobFilter.morning, JobFilter.available},
+    place: '수완로 52번길 8',
+    task: '생필품을 선반에 채우고 매대를 정돈해요',
+  ),
+  Job(
+    type: '정리',
+    day: '7월 17일',
+    distance: '3.1km',
+    title: '운남동 어린이집 주방 정리',
+    time: '오전 10:30~오후 1:30 · 3시간',
+    pay: '39,000원',
+    remainingSlots: 2,
+    filters: {JobFilter.all, JobFilter.morning, JobFilter.available},
+    place: '목련로 153번길 19',
+    task: '점심 식사 뒤 그릇과 조리대를 정리해요',
+  ),
+];
