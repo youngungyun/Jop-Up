@@ -1,0 +1,45 @@
+.backend-common:
+  image: eclipse-temurin:25-jdk
+  variables:
+    GRADLE_USER_HOME: '$CI_PROJECT_DIR/.gradle'
+  before_script:
+    - cd backend/JobUp
+    - chmod +x gradlew
+  cache:
+    key:
+      files:
+        - backend/JobUp/gradle/wrapper/gradle-wrapper.properties
+        - backend/JobUp/build.gradle.kts
+    paths:
+      - .gradle/wrapper
+      - .gradle/caches
+  rules:
+    - changes:
+        - backend/JobUp/**/*
+        - .gitlab-ci.yml
+
+backend-test:
+  extends: .backend-common
+  stage: verify
+  script:
+    - ./gradlew check --no-daemon
+  artifacts:
+    when: always
+    expire_in: 1 week
+    reports:
+      junit:
+        - backend/JobUp/build/test-results/test/**/TEST-*.xml
+    paths:
+      - backend/JobUp/build/reports/tests/test/
+
+backend-build:
+  extends: .backend-common
+  stage: build
+  needs:
+    - backend-test
+  script:
+    - ./gradlew bootJar -x test --no-daemon
+  artifacts:
+    expire_in: 1 week
+    paths:
+      - backend/JobUp/build/libs/*.jar
