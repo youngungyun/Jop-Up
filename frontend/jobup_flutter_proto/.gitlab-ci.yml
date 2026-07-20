@@ -1,0 +1,43 @@
+.frontend-common:
+  image: ghcr.io/cirruslabs/flutter:3.44.0
+  variables:
+    PUB_CACHE: '$CI_PROJECT_DIR/.pub-cache'
+  before_script:
+    - cd frontend/jobup_flutter_proto
+    - flutter --version
+    - flutter pub get
+  cache:
+    key:
+      files:
+        - frontend/jobup_flutter_proto/pubspec.lock
+    paths:
+      - .pub-cache
+  rules:
+    - changes:
+        - frontend/jobup_flutter_proto/**/*
+        - .gitlab-ci.yml
+
+frontend-analyze:
+  extends: .frontend-common
+  stage: verify
+  script:
+    - flutter analyze
+
+frontend-test:
+  extends: .frontend-common
+  stage: verify
+  script:
+    - flutter test
+
+frontend-build:
+  extends: .frontend-common
+  stage: build
+  needs:
+    - frontend-analyze
+    - frontend-test
+  script:
+    - flutter build apk --debug
+  artifacts:
+    expire_in: 1 week
+    paths:
+      - frontend/jobup_flutter_proto/build/app/outputs/flutter-apk/app-debug.apk

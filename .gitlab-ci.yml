@@ -1,0 +1,17 @@
+stages:
+  - verify
+  - build
+
+default:
+  interruptible: true
+
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == $CI_DEFAULT_BRANCH'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+    - when: never
+
+include:
+  - local: 'backend/JobUp/.gitlab-ci.yml'
+  - local: 'frontend/jobup_flutter_proto/.gitlab-ci.yml'
+  - local: 'AI/.gitlab-ci.yml'
