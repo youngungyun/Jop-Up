@@ -20,8 +20,9 @@ def _get_ocr() -> PaddleOCR:
         ocr = PaddleOCR(
             text_detection_model_name="PP-OCRv5_server_det",
             text_recognition_model_name="korean_PP-OCRv5_mobile_rec",
-            text_det_limit_side_len=960,
+            text_det_limit_side_len=1536,
             enable_mkldnn=False,
+            device="gpu:0"
         )
     return ocr
 
