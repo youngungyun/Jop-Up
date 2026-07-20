@@ -1,0 +1,10 @@
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ssafy
+      MYSQL_USER: ssafy
+      MYSQL_PASSWORD: ssafy
+      TZ: Asia/Seoul
+    ports:
+      - "3306:3306"
