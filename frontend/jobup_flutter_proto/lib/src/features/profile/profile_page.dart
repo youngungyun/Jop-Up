@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../app/app_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/common_widgets.dart';
-import 'resume_page.dart';
 import 'widgets/profile_module.dart';
 
 class ProfilePage extends StatelessWidget {
@@ -154,19 +154,13 @@ class ProfilePage extends StatelessWidget {
         icon: Icons.schedule,
         title: '가능한 시간',
         detail: '평일 오전 · 포장·정리 선호',
-        action: () => Navigator.push(
-          context,
-          MaterialPageRoute<void>(builder: (_) => const ResumePage()),
-        ),
+        action: () => Navigator.pushNamed(context, AppRoutes.profileResume),
       ),
       ProfileModule(
         icon: Icons.edit_note,
         title: '한 줄 소개',
         detail: '간단한 소개를 추가해 주세요',
-        action: () => Navigator.push(
-          context,
-          MaterialPageRoute<void>(builder: (_) => const ResumePage()),
-        ),
+        action: () => Navigator.pushNamed(context, AppRoutes.profileResume),
         incomplete: true,
       ),
     ],

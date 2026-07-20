@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/theme/app_theme.dart';
-import 'app_frame.dart';
+import 'app_router.dart';
 
 class JobUpApp extends StatelessWidget {
   const JobUpApp({super.key});
@@ -11,6 +11,8 @@ class JobUpApp extends StatelessWidget {
     return MaterialApp(
       title: '잡업 Job Up',
       debugShowCheckedModeBanner: false,
+      initialRoute: AppRoutes.home,
+      onGenerateRoute: AppRouter.onGenerateRoute,
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(seedColor: blue, surface: paper),
@@ -62,7 +64,6 @@ class JobUpApp extends StatelessWidget {
           ),
         ),
       ),
-      home: const AppFrame(),
     );
   }
 }
