@@ -1,9 +1,9 @@
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 
-from app.OCR import extract_text
+from app.OCR import extract_certificate_names, extract_text
 from app.schemas import OCRResponse
 
 router = APIRouter()
@@ -18,7 +18,7 @@ def get_messages():
 
 
 @router.post("/ocr", response_model=OCRResponse)
-def recognize_text(file: UploadFile = File(...)):
+def recognize_text(file: UploadFile = File(...), crop_body: bool = Form(True)):
     """업로드한 이미지에서 텍스트를 추출한다."""
     suffix = Path(file.filename or "").suffix.lower()
     if file.content_type not in ALLOWED_FILE_TYPES or suffix not in ALLOWED_FILE_SUFFIXES:
@@ -38,7 +38,8 @@ def recognize_text(file: UploadFile = File(...)):
         if size == 0:
             raise HTTPException(status_code=400, detail="빈 파일은 업로드할 수 없습니다.")
 
-        return {"filename": file.filename, "texts": extract_text(temp_path)}
+        texts = extract_text(temp_path, crop_body=crop_body)
+        return {"certificate_names": extract_certificate_names(texts)}
     finally:
         if temp_path is not None:
             temp_path.unlink(missing_ok=True)

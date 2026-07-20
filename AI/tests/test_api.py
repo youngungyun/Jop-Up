@@ -8,7 +8,7 @@ def test_image_upload_returns_ocr_text(monkeypatch):
     monkeypatch.setattr(
         api,
         "extract_text",
-        lambda _: [{"page": 1, "text": "국가기술자격", "confidence": 0.99}],
+        lambda *_args, **_kwargs: [{"page": 1, "text": "국가기술자격", "confidence": 0.99}],
     )
 
     response = TestClient(app).post(
@@ -17,11 +17,11 @@ def test_image_upload_returns_ocr_text(monkeypatch):
     )
 
     assert response.status_code == 200
-    assert response.json()["texts"][0]["text"] == "국가기술자격"
+    assert response.json()["certificate_names"] == []
 
 
 def test_pdf_upload_is_allowed(monkeypatch):
-    monkeypatch.setattr(api, "extract_text", lambda _: [])
+    monkeypatch.setattr(api, "extract_text", lambda *_args, **_kwargs: [])
 
     response = TestClient(app).post(
         "/api/ocr",
