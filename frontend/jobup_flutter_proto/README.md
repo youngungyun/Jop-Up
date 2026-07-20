@@ -2,7 +2,7 @@
 
 중장년 사용자가 동네 일자리를 탐색하고 신청한 뒤 일정·알림·프로필을 관리하는 흐름을 검증하기 위한 **Android 전용 Flutter UI 프로토타입**임.
 
-현재 데이터, 사용자, 음성 검색, 신청 결과, 일정, 알림, 정산 정보는 고정 목업 또는 화면 메모리 상태로 동작함. 앱을 다시 실행하면 변경 내용이 초기화되며 서버나 로컬 DB에는 저장되지 않음.
+현재 화면 데이터, 사용자, 음성 검색, 신청 결과, 일정, 알림, 정산 정보는 고정 목업 또는 화면 메모리 상태로 동작함. 앱을 다시 실행하면 변경 내용이 초기화됨. 실제 API를 연결하기 위한 네트워크 클라이언트, Repository 인터페이스, 토큰 저장 인터페이스는 마련했지만 운영 서버와 보안 저장소는 아직 연결하지 않았음.
 
 ## 현재 구현 범위
 
@@ -14,8 +14,12 @@
 - 알림 읽음 처리와 대기 일자리 수락·거절
 - 프로필, 신뢰도, 정산 요약
 - 소개 카드와 가능한 시간 선택
+- 이름 기반 중앙 라우팅과 잘못된 경로 복구 화면
+- 환경별 API 주소 설정과 JSON HTTP 클라이언트
+- 인증 토큰 저장소 및 공고 Repository 교체 경계
+- Riverpod 기반 의존성 주입과 공유·비동기 상태 관리 구조
 
-실제 인증, API 통신, 음성 인식, 푸시 알림, 결제·정산, 데이터 저장은 구현되어 있지 않음.
+실제 인증, 운영 API 연동, 보안 토큰 저장, 음성 인식, 푸시 알림, 결제·정산, 영구 데이터 저장은 구현되어 있지 않음.
 
 ## 실행 방법
 
@@ -35,6 +39,14 @@ flutter pub get
 flutter devices
 flutter run
 ```
+
+API 기본 주소는 Android 에뮬레이터에서 로컬 Spring 서버에 접근할 수 있는 `http://10.0.2.2:8080`임. 다른 개발 서버를 사용할 때는 빌드 환경값으로 주입함.
+
+```powershell
+flutter run --dart-define=API_BASE_URL=https://api.example.com
+```
+
+운영 환경에서는 요구사항 NF8에 따라 HTTPS 주소를 사용해야 함.
 
 기기가 여러 대라면 Android 기기 ID를 지정함.
 
@@ -63,7 +75,7 @@ JobUpApp
 
 하단 내비게이션은 `AppFrame`에서 관리함. 탭 화면은 `IndexedStack`으로 유지하여 홈 필터, 알림 응답과 같은 화면 상태가 탭 이동만으로 초기화되지 않도록 함.
 
-짧고 현재 문맥을 유지해야 하는 음성 검색과 일자리 상세는 바텀시트로 표시함. 신청 확인·완료와 프로필 편집처럼 독립적인 작업은 `Navigator`를 이용한 전체 화면으로 표시함.
+짧고 현재 문맥을 유지해야 하는 음성 검색과 일자리 상세는 바텀시트로 표시함. 신청 확인·완료와 프로필 편집처럼 독립적인 작업은 `AppRouter`에 등록한 이름 기반 경로를 이용해 전체 화면으로 표시함. 등록되지 않은 경로는 사용자가 홈으로 복구할 수 있는 안내 화면을 표시함.
 
 ## 프로젝트 구조
 
@@ -73,15 +85,26 @@ lib/
 └─ src/
    ├─ app/
    │  ├─ job_up_app.dart
-   │  └─ app_frame.dart
+   │  ├─ app_frame.dart
+   │  ├─ app_router.dart
+   │  ├─ app_providers.dart
+   │  └─ app_tab_controller.dart
    ├─ core/
+   │  ├─ config/app_config.dart
+   │  ├─ network/api_client.dart
    │  └─ theme/app_theme.dart
    ├─ features/
+   │  ├─ auth/
+   │  │  └─ data/auth_token_storage.dart
    │  ├─ jobs/
    │  │  ├─ home_page.dart
    │  │  ├─ job_application_flow.dart
-   │  │  ├─ data/mock_jobs.dart
+   │  │  ├─ data/
+   │  │  │  ├─ job_repository.dart
+   │  │  │  ├─ mock_job_repository.dart
+   │  │  │  └─ mock_jobs.dart
    │  │  ├─ models/job.dart
+   │  │  ├─ providers/job_providers.dart
    │  │  └─ widgets/job_card.dart
    │  ├─ schedule/schedule_page.dart
    │  ├─ notifications/notifications_page.dart
@@ -101,8 +124,8 @@ lib/
 | 경로 | 책임 |
 | --- | --- |
 | `main.dart` | 앱 실행과 `JobUpApp` 공개 export만 담당함. |
-| `src/app` | `MaterialApp`, 앱 바, 탭, 하단 내비게이션 등 앱 전체 골격을 담당함. |
-| `src/core` | 색상과 테마처럼 앱 전체에서 사용하는 기반 값을 담당함. |
+| `src/app` | `MaterialApp`, 의존성 조립, 중앙 라우팅, 앱 바, 탭, 하단 내비게이션 등 앱 전체 골격을 담당함. |
+| `src/core` | 환경 설정, 네트워크, 색상과 테마처럼 앱 전체에서 사용하는 기반 값을 담당함. |
 | `src/features` | 일자리, 일정, 알림, 프로필처럼 사용자 기능별 코드를 담당함. |
 | `src/shared` | 실제로 두 기능 이상에서 사용하는 UI와 도우미를 담당함. |
 
@@ -114,17 +137,16 @@ lib/
 
 화면 종류별로 모든 페이지를 한 폴더에 모으는 대신 일자리·일정·알림·프로필 기능을 기준으로 코드를 배치함. 기능을 수정할 때 관련 화면과 모델을 가까운 위치에서 찾고, 서로 다른 팀원이 기능 단위로 작업할 때 충돌을 줄이기 위함임.
 
-### 지역 상태는 `setState()` 사용
+### Riverpod 상태 범위
 
-현재 상태는 홈 필터, 일정 구분, 알림 응답, 가능한 시간처럼 한 화면 안에서만 사용됨. 별도 상태 관리 라이브러리를 도입하지 않고 `setState()`를 사용해 의존성과 학습 비용을 줄였음.
+상태 관리와 의존성 주입에는 `flutter_riverpod`을 사용함. 앱 루트의 `ProviderScope`가 Provider 생명주기를 관리하고 테스트에서는 override로 Mock과 오류 구현을 교체함.
 
-다음 상태가 서버와 연결되어 여러 화면에서 공유되기 시작하면 Riverpod, Bloc 등의 상태 관리 도입을 검토함.
+- `Provider`: API 설정, API Client, 토큰 저장소, 기능별 Repository
+- `Notifier`: 현재 앱 탭과 공고 필터처럼 동기적으로 공유되는 상태
+- `AsyncNotifier`: 공고 목록처럼 로딩·데이터·오류·재시도가 필요한 서버 상태
+- `setState`: 한 화면 안에서 끝나는 입력, 임시 선택, 애니메이션 상태
 
-- 로그인 사용자
-- 신청한 일자리
-- 전체 일정
-- 읽지 않은 알림 수
-- 프로필과 근무 선호 조건
+화면은 API Client를 직접 호출하지 않고 Provider를 구독함. 사용자 행동은 Notifier의 메서드로 전달하고, Repository가 Mock인지 실제 API 구현인지는 화면이 알지 않도록 함.
 
 ### 문자열 대신 의미 있는 타입 사용
 
@@ -136,7 +158,27 @@ lib/
 
 ### 모델과 목업 데이터 분리
 
-`Job` 모델과 `mock_jobs.dart`를 홈 UI에서 분리함. UI가 데이터 생성 방식까지 알지 않게 하고, 추후 목업 데이터를 repository 또는 API 응답으로 교체하기 쉽게 만들기 위함임.
+`Job` 모델과 `mock_jobs.dart`를 홈 UI에서 분리함. `JobRepository` 인터페이스와 `MockJobRepository`를 추가하여 실제 API 구현을 붙일 때 호출부의 계약을 유지할 수 있게 함. 현재 홈 화면은 기존 동작 보존을 위해 고정 목업을 직접 사용하며, 공고 API 연동 브랜치에서 Repository 호출로 전환함.
+
+### 중앙 라우팅
+
+`AppRouter`가 전체 화면 경로를 한곳에서 관리함. 현재 등록된 경로는 홈, 소개 카드, 가능한 시간, 신청 확인, 신청 완료임. 화면은 경로 문자열을 직접 만들지 않고 `AppRoutes` 상수를 사용함. 로그인 가드와 역할별 진입 제어가 필요해지면 이 경계에 추가함.
+
+### 앱 의존성과 API 경계
+
+`app_providers.dart`가 환경 설정, `ApiClient`, `AuthTokenStorage`를 Provider로 조립함. `ProviderScope`가 생명주기를 관리하며 `HttpApiClient`가 폐기될 때 내부 HTTP 자원도 정리함. 화면이나 Repository가 구체 HTTP 구현을 직접 생성하지 않으므로 Mock과 실제 구현을 교체할 수 있음.
+
+공고 기능의 `job_providers.dart`는 Repository, 필터 상태, 비동기 공고 목록 상태를 기능 경계 안에서 관리함. 필터가 변경되면 `AsyncNotifier`가 Repository를 다시 조회하고 화면은 `AsyncValue`를 통해 로딩, 빈 상태, 오류, 재시도를 표시함.
+
+`HttpApiClient`는 다음 공통 처리를 담당함.
+
+- JSON 요청·응답 처리
+- Bearer 액세스 토큰 헤더 추가
+- 요청 시간 초과와 연결 오류 변환
+- 2xx 이외 응답을 `ApiException`으로 변환
+- 쿼리 매개변수와 환경별 기본 주소 결합
+
+현재 `MemoryAuthTokenStorage`는 개발·테스트 전용임. 실제 로그인 연동에서는 Android 보안 저장소를 사용하는 구현으로 교체하며 일반 로컬 설정 저장소에 인증 토큰을 평문으로 저장하지 않음.
 
 ### 과도한 파일 분리 방지
 
@@ -151,7 +193,7 @@ lib/
 
 ## 현재 구조 평가
 
-프로토타입 기준으로는 기능 중심 구조, 명시적인 import, 타입화된 상태, 제한된 `setState()` 사용이 적절함. `main.dart` 단일 파일보다 팀 작업과 기능 탐색이 쉬워졌으며 과도한 상태 관리 의존성도 없음.
+프로토타입 기준으로는 기능 중심 구조, 명시적인 import, Riverpod 기반 의존성 경계, 제한된 로컬 `setState()` 사용이 적절함. `main.dart` 단일 파일보다 팀 작업과 기능 탐색이 쉽고, 이후 실제 서버 상태를 기능 단위로 확장할 수 있음.
 
 운영 서비스로 확장하기에는 다음 경계가 아직 부족함.
 
@@ -189,9 +231,9 @@ features/jobs/
    └─ application_success_page.dart
 ```
 
-### 4. 라우팅이 화면에 분산되어 있음
+### 4. 라우팅의 인증·역할 제어는 아직 없음
 
-현재는 화면 수가 적어 직접 `Navigator.push()`를 호출하는 방식이 단순하고 충분함. 딥링크, 로그인 확인, 탭별 내비게이션 스택, 웹 URL 동기화가 필요해지면 중앙 라우터 도입을 검토해야 함.
+전체 화면 이동은 중앙 라우터로 모았지만 로그인 여부와 근로자·고용주 역할에 따른 진입 제어는 아직 구현하지 않았음. F01 로그인과 F07 모드 전환이 연결될 때 라우터 진입 조건을 추가해야 함.
 
 ### 5. 테마 토큰이 표현 중심임
 
@@ -219,11 +261,12 @@ features/jobs/
 
 ### API 연결 시
 
-1. 기능별 repository와 data source 추가
-2. 로딩·빈 화면·네트워크 오류 상태 정의
-3. 서버 상태를 관리할 상태 관리 방식 선정
-4. 화면에서 목업 데이터와 API 호출 제거
-5. 인증과 딥링크가 필요하면 중앙 라우터 도입
+1. 백엔드 API 명세에 맞춘 기능별 Repository와 data source 구현
+2. `MemoryAuthTokenStorage`를 Android 보안 저장소 구현으로 교체
+3. 로딩·빈 화면·네트워크 오류·재시도 상태 정의
+4. 각 기능의 `AsyncNotifier`에 중복 요청 방지와 새로고침 정책 추가
+5. 남아 있는 화면의 목업 데이터 직접 참조를 제거하고 Repository Provider 연결
+6. 로그인 세션 Provider와 역할에 따른 라우팅 가드 추가
 
 화면 파일을 더 많이 만드는 것 자체가 목표는 아님. 기능 코드와 공유 코드의 소유권을 명확히 하고, 변경 이유가 같은 코드끼리 배치하는 것이 목표임.
 
@@ -234,6 +277,13 @@ features/jobs/
 - 앱과 홈 화면 표시
 - 하단 내비게이션을 통한 일정 탭 이동
 - 오늘 필터 선택 시 해당 일자리만 표시
+- 프로필 편집과 신청 확인·완료의 이름 기반 라우팅
+- 등록되지 않은 경로의 홈 복구 안내
+- API 환경 설정과 응답 성공 여부 판별
+- 인증 토큰 저장·삭제 계약
+- Mock 공고 Repository 필터링
+- Provider override, 필터 변경 재조회, 비동기 오류 상태
+- 알림, 음성 검색, 반응형 레이아웃, 접근성 흐름
 
 실행 명령은 다음과 같음.
 
@@ -245,7 +295,7 @@ flutter test
 최근 검증 결과는 다음과 같음.
 
 - Dart 정적 분석 오류 및 경고 없음
-- 위젯 테스트 3개 통과
+- 전체 테스트 31개 통과
 - `lib`, `test` 전체 Dart 포맷 적용 완료
 
 ## Flutter 실행 주의사항

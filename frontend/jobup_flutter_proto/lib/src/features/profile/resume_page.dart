@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../app/app_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/common_widgets.dart';
-import 'availability_page.dart';
 import 'widgets/resume_module.dart';
 
 class ResumePage extends StatelessWidget {
@@ -30,10 +30,8 @@ class ResumePage extends StatelessWidget {
           icon: Icons.schedule,
           title: '일할 수 있는 시간',
           detail: '평일 오전 · 평일 점심 · 토요일 오전\n서서 하는 일 괜찮음 · 무거운 짐 제외',
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute<void>(builder: (_) => const AvailabilityPage()),
-          ),
+          onTap: () =>
+              Navigator.pushNamed(context, AppRoutes.profileAvailability),
         ),
         ResumeModule(
           icon: Icons.work_outline,
