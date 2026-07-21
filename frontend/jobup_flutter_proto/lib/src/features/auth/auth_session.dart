@@ -4,7 +4,7 @@ enum AuthProvider { kakao, naver }
 
 enum UserRole { worker, employer }
 
-enum AuthStage { signedOut, signUp, roleSelection, profileEntry, signedIn }
+enum AuthStage { signedOut, loginFailure, signUp, roleSelection, profileEntry, signedIn }
 
 class AuthSession {
   const AuthSession({
@@ -82,4 +82,9 @@ class AuthSessionController extends Notifier<AuthSession> {
   }
 
   void signOut() => state = const AuthSession();
+
+  // 강제로 로그인 실패 상태를 만드는 Mock 메서드
+  void simulateLoginFailure() {
+    state = const AuthSession(stage: AuthStage.loginFailure);
+  }
 }
