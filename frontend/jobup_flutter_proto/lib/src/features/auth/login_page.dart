@@ -16,6 +16,7 @@ class AuthGate extends ConsumerWidget {
     final session = ref.watch(authSessionProvider);
     return switch (session.stage) {
       AuthStage.signedOut => const LoginPage(),
+      AuthStage.loginFailure => const LoginFailurePage(),
       AuthStage.signUp => const SignUpPage(),
       AuthStage.roleSelection => const RoleSelectionPage(),
       AuthStage.profileEntry when session.role == UserRole.worker =>
@@ -96,6 +97,15 @@ class LoginPage extends ConsumerWidget {
                   '로그인 시 서비스 이용약관에 동의하게 됩니다',
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const Spacer(),
+                TextButton(
+                  onPressed: () => ref.read(authSessionProvider.notifier).simulateLoginFailure(),
+                  child: const Text('🛠 테스트: 로그인 실패 화면 보기', style: TextStyle(color: Colors.grey)),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pushNamed(context, '/access-denied'),
+                  child: const Text('🛠 테스트: 접근 제한 화면 보기', style: TextStyle(color: Colors.grey)),
                 ),
               ],
             ),
@@ -727,5 +737,64 @@ class _RecruiterStartPage extends ConsumerWidget {
       ],
     ),
     body: const Center(child: Text('구인자 공고 등록 화면을 준비하고 있어요.')),
+  );
+}
+
+class LoginFailurePage extends ConsumerWidget {
+  const LoginFailurePage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
+    body: SafeArea(
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 24.0),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Spacer(),
+                const CircleAvatar(
+                  radius: 40,
+                  backgroundColor: Color(0xFFF1F3F5),
+                  child: Icon(Icons.error_outline, size: 40, color: _formError),
+                ),
+                const SizedBox(height: 24),
+                const Text(
+                  '로그인이 완료되지 않았어요',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  '로그인이 취소되었거나 인증 서버 응답이 없어요.\n잠시 후 다시 시도해 주세요.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 16, color: muted, height: 1.5),
+                ),
+                const Spacer(),
+                FilledButton(
+                  onPressed: () => ref.read(authSessionProvider.notifier).backToLogin(),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(56),
+                  ),
+                  child: const Text('다시 시도', style: TextStyle(fontSize: 16)),
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton(
+                  onPressed: () => ref.read(authSessionProvider.notifier).backToLogin(),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(56),
+                  ),
+                  child: const Text('다른 계정으로 로그인', style: TextStyle(fontSize: 16)),
+                ),
+                const SizedBox(height: 24),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
   );
 }

@@ -5,6 +5,7 @@ import '../features/jobs/job_application_flow.dart';
 import '../features/jobs/models/job.dart';
 import '../features/profile/availability_page.dart';
 import '../features/profile/resume_page.dart';
+import '../features/auth/access_denied_page.dart';
 
 abstract final class AppRoutes {
   static const home = '/';
@@ -12,6 +13,7 @@ abstract final class AppRoutes {
   static const profileAvailability = '/profile/availability';
   static const jobApplicationConfirm = '/jobs/application/confirm';
   static const jobApplicationSuccess = '/jobs/application/success';
+  static const accessDenied = '/access-denied';
 }
 
 abstract final class AppRouter {
@@ -41,6 +43,7 @@ abstract final class AppRouter {
         settings,
         (job) => SuccessPage(job: job),
       ),
+      AppRoutes.accessDenied => _page(settings, const AccessDeniedPage()),
       _ => _page(settings, const _RouteNotFoundPage()),
     };
   }
