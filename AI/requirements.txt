@@ -5,7 +5,7 @@ pydantic-settings
 openai
 pytest
 paddleocr
-paddlepaddle
+paddlepaddle-gpu
 pypdf
 python-multipart
 faster-whisper
