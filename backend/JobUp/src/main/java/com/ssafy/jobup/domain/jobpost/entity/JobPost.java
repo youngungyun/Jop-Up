@@ -1,0 +1,131 @@
+package com.ssafy.jobup.domain.jobpost.entity;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import lombok.AccessLevel;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.UpdateTimestamp;
+
+import java.time.LocalDateTime;
+
+@Entity
+@Table(name = "job_post")
+
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED) // JPA가 리플렉션으로 쓰는 기본 생성자. 외부 직접 호출은 막는다.
+public class JobPost {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY) // MySQL AUTO_INCREMENT
+    private Long id;
+
+    // 작성자(구인자). 지금은 인증이 없어 FK id를 원시 타입으로만 보관한다.
+    // 추후 JWT 도입 시 @ManyToOne Member 로 승격 가능.
+    @Column(name = "employer_id", nullable = false)
+    private Long employerId;
+
+    @Column(nullable = false, length = 100)
+    private String title;
+
+    @Column(columnDefinition = "TEXT")
+    private String description;
+
+    @Column(name = "work_start_at", nullable = false)
+    private LocalDateTime workStartAt;
+
+    @Column(name = "work_end_at", nullable = false)
+    private LocalDateTime workEndAt;
+
+    @Column(nullable = false)
+    private Integer pay; // 1인이 근로를 모두 마쳤을 때 받는 총액(원)
+
+    @Column(name = "address_base", nullable = false)
+    private String addressBase;
+
+    @Column(name = "address_detail")
+    private String addressDetail;
+
+    @Column(nullable = false, columnDefinition = "CHAR(10)")
+    private String bcode; // 법정동 코드 10자리
+
+    @Column(name = "sigungu_code", nullable = false, columnDefinition = "CHAR(5)")
+    private String sigunguCode; // 시군구 코드 5자리 (구직자 탐색 필터 기준)
+
+    @Column(nullable = false, length = 20)
+    private String sido;
+
+    @Column(nullable = false, length = 40)
+    private String sigungu;
+
+    @Column(name = "recruit_count", nullable = false)
+    private Integer recruitCount; // 총 정원 (불변)
+
+    @Column(name = "filled_count", nullable = false)
+    private Integer filledCount; // 확정 인원 (잔여 = recruitCount - filledCount)
+
+    @Column(name = "application_deadline", nullable = false)
+    private LocalDateTime applicationDeadline;
+
+    @Enumerated(EnumType.STRING) // enum 이름을 문자열로 저장 (ORDINAL 금지 — 순서 바뀌면 데이터 깨짐)
+    @Column(nullable = false, length = 20)
+    private JobPostStatus status;
+
+    @CreationTimestamp
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private LocalDateTime createdAt;
+
+    @UpdateTimestamp
+    @Column(name = "updated_at", nullable = false)
+    private LocalDateTime updatedAt;
+
+    @Builder
+    private JobPost(Long employerId, String title, String description,
+                    LocalDateTime workStartAt, LocalDateTime workEndAt, Integer pay,
+                    String addressBase, String addressDetail, String bcode,
+                    String sigunguCode, String sido, String sigungu,
+                    Integer recruitCount, LocalDateTime applicationDeadline) {
+        this.employerId = employerId;
+        this.title = title;
+        this.description = description;
+        this.workStartAt = workStartAt;
+        this.workEndAt = workEndAt;
+        this.pay = pay;
+        this.addressBase = addressBase;
+        this.addressDetail = addressDetail;
+        this.bcode = bcode;
+        this.sigunguCode = sigunguCode;
+        this.sido = sido;
+        this.sigungu = sigungu;
+        this.recruitCount = recruitCount;
+        this.applicationDeadline = applicationDeadline;
+        this.filledCount = 0;                 // 생성 시 확정 인원 0
+        this.status = JobPostStatus.OPEN;     // 생성 시 모집 중
+    }
+
+    // 공고 수정 (F05). 확정 인원(filledCount)·상태·작성자는 여기서 못 바꾼다.
+    public void update(String title, String description, Integer pay,
+                       LocalDateTime workStartAt, LocalDateTime workEndAt,
+                       LocalDateTime applicationDeadline, Integer recruitCount) {
+        this.title = title;
+        this.description = description;
+        this.pay = pay;
+        this.workStartAt = workStartAt;
+        this.workEndAt = workEndAt;
+        this.applicationDeadline = applicationDeadline;
+        this.recruitCount = recruitCount;
+    }
+
+    // 공고 취소 (F05). 행 삭제가 아니라 상태 전환.
+    public void cancel() {
+        this.status = JobPostStatus.CANCELED;
+    }
+}
