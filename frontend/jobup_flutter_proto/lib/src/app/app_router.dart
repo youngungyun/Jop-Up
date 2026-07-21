@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../features/auth/login_page.dart';
 import '../features/jobs/job_application_flow.dart';
 import '../features/jobs/models/job.dart';
 import '../features/profile/availability_page.dart';
 import '../features/profile/resume_page.dart';
-import 'app_frame.dart';
 
 abstract final class AppRoutes {
   static const home = '/';
@@ -17,7 +17,7 @@ abstract final class AppRoutes {
 abstract final class AppRouter {
   static Route<void> onGenerateRoute(RouteSettings settings) {
     return switch (settings.name) {
-      AppRoutes.home => _page(settings, const AppFrame()),
+      AppRoutes.home => _page(settings, const AuthGate()),
       AppRoutes.profileResume => _page(settings, const ResumePage()),
       AppRoutes.profileAvailability => _page(
         settings,

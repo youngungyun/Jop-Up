@@ -15,6 +15,8 @@ Future<void> pumpDebugApp(
 
   await tester.pumpWidget(const ProviderScope(child: JobUpApp()));
   await tester.pumpAndSettle();
+  await tester.tap(find.text('카카오로 로그인'));
+  await tester.pumpAndSettle();
   expectNoFlutterException(tester, step: '앱 부팅');
 }
 

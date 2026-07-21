@@ -48,7 +48,7 @@ class ResumePage extends StatelessWidget {
         ResumeModule(
           icon: Icons.edit_outlined,
           title: '나를 한 줄로',
-          detail: '고용주에게 보이는 짧은 소개예요. 안 쓰셔도 신청에 지장 없어요.',
+          detail: '구인자에게 보이는 짧은 소개예요. 안 쓰셔도 신청에 지장 없어요.',
           onTap: () => showAppSnackBar(context, '한 줄 소개 화면은 다음 단계에서 제공돼요.'),
         ),
       ],
