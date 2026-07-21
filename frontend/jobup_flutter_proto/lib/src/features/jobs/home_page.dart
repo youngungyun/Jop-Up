@@ -1,29 +1,22 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/common_widgets.dart';
-import 'data/mock_jobs.dart';
 import 'job_application_flow.dart';
 import 'models/job.dart';
+import 'providers/job_providers.dart';
 import 'widgets/job_card.dart';
 
-class HomePage extends StatefulWidget {
+class HomePage extends ConsumerWidget {
   const HomePage({super.key, required this.openSchedule});
 
   final VoidCallback openSchedule;
 
   @override
-  State<HomePage> createState() => _HomePageState();
-}
-
-class _HomePageState extends State<HomePage> {
-  JobFilter _selectedFilter = JobFilter.all;
-
-  @override
-  Widget build(BuildContext context) {
-    final visibleJobs = jobs.where(
-      (job) => job.filters.contains(_selectedFilter),
-    );
+  Widget build(BuildContext context, WidgetRef ref) {
+    final selectedFilter = ref.watch(jobFilterProvider);
+    final jobsState = ref.watch(jobListProvider);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
@@ -40,12 +33,14 @@ class _HomePageState extends State<HomePage> {
         const SizedBox(height: 18),
         const _LocationCard(),
         const SizedBox(height: 16),
-        _TodayScheduleCard(onOpenSchedule: widget.openSchedule),
+        _TodayScheduleCard(onOpenSchedule: openSchedule),
         const SizedBox(height: 16),
         _VoiceSearchButton(
           onPressed: () => showVoiceSheet(
             context,
-            () => setState(() => _selectedFilter = JobFilter.available),
+            () => ref
+                .read(jobFilterProvider.notifier)
+                .select(JobFilter.available),
           ),
         ),
         const SizedBox(height: 28),
@@ -60,9 +55,9 @@ class _HomePageState extends State<HomePage> {
                     padding: const EdgeInsets.only(right: 8),
                     child: ChoiceChip(
                       label: Text(filter.label),
-                      selected: _selectedFilter == filter,
+                      selected: selectedFilter == filter,
                       onSelected: (_) =>
-                          setState(() => _selectedFilter = filter),
+                          ref.read(jobFilterProvider.notifier).select(filter),
                     ),
                   ),
                 )
@@ -70,15 +65,68 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
         const SizedBox(height: 12),
-        ...visibleJobs.map(
-          (job) => Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: JobCard(job: job, onTap: () => showJobSheet(context, job)),
-          ),
+        ...jobsState.when(
+          data: (jobs) => jobs.isEmpty
+              ? const [_EmptyJobs()]
+              : jobs
+                    .map(
+                      (job) => Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: JobCard(
+                          job: job,
+                          onTap: () => showJobSheet(context, job),
+                        ),
+                      ),
+                    )
+                    .toList(),
+          loading: () => const [_JobsLoading()],
+          error: (error, stackTrace) => [
+            _JobsError(
+              onRetry: () => ref.read(jobListProvider.notifier).retry(),
+            ),
+          ],
         ),
       ],
     );
   }
+}
+
+class _JobsLoading extends StatelessWidget {
+  const _JobsLoading();
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.symmetric(vertical: 32),
+    child: Center(child: CircularProgressIndicator()),
+  );
+}
+
+class _EmptyJobs extends StatelessWidget {
+  const _EmptyJobs();
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.symmetric(vertical: 28),
+    child: Center(child: Text('조건에 맞는 일자리가 아직 없어요.')),
+  );
+}
+
+class _JobsError extends StatelessWidget {
+  const _JobsError({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 24),
+    child: Column(
+      children: [
+        const Text('일자리를 불러오지 못했어요.'),
+        const SizedBox(height: 8),
+        OutlinedButton(onPressed: onRetry, child: const Text('다시 시도')),
+      ],
+    ),
+  );
 }
 
 class _LocationCard extends StatelessWidget {

@@ -1,8 +1,8 @@
-# 디버그 테스트 스켈레톤 사용 안내
+# 잡업 Flutter 테스트 사용 안내
 
 ## 1. 목적
 
-`test/debug`은 기능 구현 중 발생하는 문제를 빠르게 재현하고 원인을 좁히기 위한 진단용 테스트 모음임.
+`test`는 앱 기반 계약, 중앙 라우팅, 핵심 사용자 흐름과 화면 안정성을 검증하는 테스트 모음임. `test/debug`은 기능 구현 중 발생하는 문제를 빠르게 재현하고 원인을 좁히기 위한 진단용 테스트를 담당함.
 
 다음 항목을 자동으로 확인함.
 
@@ -10,6 +10,8 @@
 - 하단 탭과 일자리 필터 같은 주요 상호작용이 정상 동작하는지 확인함
 - 여러 화면 너비에서 `RenderFlex overflow` 등의 레이아웃 예외가 발생하는지 확인함
 - 목 데이터에 빈 값, 잘못된 형식, 중복 값이 존재하는지 확인함
+- 이름 기반 경로와 잘못된 경로 복구가 정상 동작하는지 확인함
+- API 설정, 응답 판별, 토큰 저장소, 공고 Repository의 기본 계약을 확인함
 - 테스트 동작 전후에 디버그 로그를 출력하여 실패 단계를 식별함
 
 ## 2. 파일 구성
@@ -18,6 +20,12 @@
 test/
 ├─ widget_test.dart
 ├─ README.md
+├─ app/
+│  └─ app_router_test.dart
+├─ core/
+│  └─ app_foundation_test.dart
+├─ features/
+│  └─ jobs/job_providers_test.dart
 └─ debug/
    ├─ debug_test_harness.dart
    ├─ app_smoke_debug_test.dart
@@ -35,6 +43,10 @@ test/
 
 | 파일 | 역할 |
 | --- | --- |
+| `widget_test.dart` | 홈 표시, 하단 탭 이동, 공고 필터의 기본 회귀 동작을 확인함 |
+| `app/app_router_test.dart` | 이름 기반 프로필 경로와 알 수 없는 경로의 홈 복구 화면을 확인함 |
+| `core/app_foundation_test.dart` | API 설정·응답, 인증 토큰 저장소, Mock 공고 Repository 계약을 확인함 |
+| `features/jobs/job_providers_test.dart` | Provider override, 필터 변경에 따른 재조회, Repository 오류의 `AsyncError` 변환을 확인함 |
 | `debug_test_harness.dart` | 앱 부팅, 화면 크기 설정, 단계별 로그, Flutter 예외 확인, 화면 문구 출력을 담당함 |
 | `app_smoke_debug_test.dart` | 앱 시작, 하단 탭 이동, 일자리 필터 동작을 확인함 |
 | `job_application_flow_test.dart` | 일자리 상세, 신청 확인, 확정, 취소, 홈 복귀 흐름을 확인함 |
@@ -65,6 +77,10 @@ flutter test test/debug
 특정 파일만 실행하는 명령임.
 
 ```shell
+flutter test test/widget_test.dart
+flutter test test/app/app_router_test.dart
+flutter test test/core/app_foundation_test.dart
+flutter test test/features/jobs/job_providers_test.dart
 flutter test test/debug/app_smoke_debug_test.dart
 flutter test test/debug/job_application_flow_test.dart
 flutter test test/debug/voice_search_flow_test.dart
@@ -87,6 +103,14 @@ flutter test test/debug/app_smoke_debug_test.dart \
 
 ```shell
 flutter test test/debug --reporter expanded
+```
+
+앱 기반과 라우팅 테스트만 빠르게 확인하려면 두 디렉터리를 순서대로 실행함.
+
+```shell
+flutter test test/core
+flutter test test/app
+flutter test test/features/jobs
 ```
 
 ## 4. 공통 하네스 사용 방법
@@ -603,7 +627,54 @@ Expected: exactly one matching candidate
   Actual: Found 0 widgets with text "가능한 시간을 저장했어요."
 ```
 
-## 9. 접근성 테스트 사용 방법
+## 9. 중앙 라우팅 테스트 사용 방법
+
+대상 파일은 `test/app/app_router_test.dart`임.
+
+다음 동작을 확인함.
+
+- `AppRoutes.profileResume` 경로가 소개 카드 화면을 표시함
+- 등록되지 않은 경로가 오류로 종료되지 않고 홈 복구 화면을 표시함
+
+라우팅 테스트는 `NavigationBar`가 포함된 앱 문맥에서 `Navigator.pushNamed()`를 호출함. 경로 이름을 직접 문자열로 반복하지 않고 앱 코드와 같은 `AppRoutes` 상수를 사용함.
+
+```dart
+final context = tester.element(find.byType(NavigationBar));
+Navigator.of(context).pushNamed(AppRoutes.profileResume);
+await tester.pumpAndSettle();
+
+expect(find.text('내 소개 카드'), findsOneWidget);
+```
+
+경로를 추가하거나 이름을 변경할 때는 정상 화면과 잘못된 인자 처리 여부를 함께 검증해야 함.
+
+## 10. 앱 기반 계약 테스트 사용 방법
+
+대상 파일은 `test/core/app_foundation_test.dart`임.
+
+현재 다음 계약을 실제 네트워크 연결 없이 검증함.
+
+- `AppConfig`에 API 기본 주소를 명시적으로 주입할 수 있음
+- `ApiResponse`가 2xx 응답만 성공으로 판별함
+- `MemoryAuthTokenStorage`가 액세스 토큰을 저장하고 제거함
+- `MockJobRepository`가 `JobFilter` 조건에 맞는 공고만 반환함
+
+대상 파일 `test/features/jobs/job_providers_test.dart`는 Riverpod 컨테이너에 Repository를 override하여 다음 상태 흐름을 추가로 검증함.
+
+- 필터가 변경되면 공고 목록 Provider가 Repository를 다시 호출함
+- Repository 예외가 `AsyncValue`의 오류 상태로 노출됨
+
+`MemoryAuthTokenStorage` 테스트는 개발용 구현의 동작만 보장함. 실제 로그인에서 보안 저장소 구현을 추가하면 저장·조회·삭제와 앱 재실행 후 복원 여부를 해당 구현의 별도 테스트로 검증해야 함.
+
+현재 `HttpApiClient`의 실제 요청 직렬화와 오류 변환은 테스트하지 않음. 공고 API 연동 시 가짜 HTTP 서버 또는 주입 가능한 전송 계층을 사용하여 다음 경우를 추가함.
+
+- 정상 JSON 응답과 빈 응답
+- Bearer 토큰 헤더 전달
+- 쿼리 매개변수와 요청 본문 직렬화
+- 4xx·5xx 오류 응답
+- 연결 실패와 요청 시간 초과
+
+## 11. 접근성 테스트 사용 방법
 
 대상 파일은 `test/debug/accessibility_debug_test.dart`임.
 
@@ -631,9 +702,7 @@ reason: 알림 내비게이션의 접근성 이름이 필요합니다.
 
 터치 대상이 너무 작은 경우 어느 위젯이 지침을 위반했는지 사각형 좌표와 함께 출력됨. 해당 버튼의 `minimumSize`, padding 또는 `visualDensity`를 우선 확인함.
 
-현재 앱은 외부 API, 저장소 또는 네트워크 클라이언트를 사용하지 않으므로 네트워크 실패 테스트 대상이 없음. 이후 API 연동 시 정상 응답, 빈 응답, 지연, 오류 응답을 가짜 클라이언트로 주입하여 별도 테스트해야 함.
-
-## 10. 테스트 작성 시 권장 패턴
+## 12. 테스트 작성 시 권장 패턴
 
 하나의 테스트는 하나의 사용자 흐름만 검사하는 구성이 적합함.
 
@@ -672,7 +741,7 @@ await tester.tap(find.widgetWithText(NavigationDestination, '내 일정'));
 
 화면 애니메이션이 있는 동작 뒤에는 `pumpAndSettle()`을 호출함. `debugStep`을 사용하면 내부에서 자동 호출함.
 
-## 11. 실패 결과 해석 방법
+## 13. 실패 결과 해석 방법
 
 대표적인 실패 메시지와 확인할 대상은 다음과 같음.
 
@@ -693,7 +762,7 @@ await tester.tap(find.widgetWithText(NavigationDestination, '내 일정'));
 4. 실패 테스트만 `--plain-name`으로 다시 실행함
 5. 수정 후 `flutter test test/debug`으로 디버그 테스트 전체를 재확인함
 
-## 12. 현재 정상 실행 예시
+## 14. 현재 정상 실행 예시
 
 현재 프로젝트에서 전체 테스트 실행 시 성공하는 출력 예시임.
 
@@ -707,7 +776,7 @@ await tester.tap(find.widgetWithText(NavigationDestination, '내 일정'));
 [DEBUG] 완료: 알림 탭 이동
 [DEBUG] 시작: 내 정보 탭 이동
 [DEBUG] 완료: 내 정보 탭 이동
-00:04 +23: All tests passed!
+00:05 +31: All tests passed!
 ```
 
-`+23`은 실행된 전체 테스트 수를 의미함. 테스트가 추가되거나 삭제되면 숫자가 달라지는 것이 정상임.
+`+31`은 실행된 전체 테스트 수를 의미함. 테스트가 추가되거나 삭제되면 숫자가 달라지는 것이 정상임.

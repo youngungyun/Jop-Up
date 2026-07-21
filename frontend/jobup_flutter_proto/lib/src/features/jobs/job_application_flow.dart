@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/app_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/common_widgets.dart';
 import 'models/job.dart';
@@ -137,20 +138,9 @@ Future<void> showJobSheet(BuildContext context, Job job) async {
 }
 
 Future<void> showApplyConfirm(BuildContext context, Job job) {
-  return Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (_) => ActionPage(
-        title: '이 일자리를 신청할까요?',
-        subtitle: '신청하면 바로 확정됩니다.\n따로 연락을 기다릴 필요가 없어요.',
-        job: job,
-        notice: '근무 직전에 취소하거나 나오지 않으면 활동 점수가 깎여 다음 신청이 제한될 수 있어요.',
-        action: '신청하고 확정하기',
-        onAction: (pageContext) => Navigator.of(pageContext).pushReplacement(
-          MaterialPageRoute<void>(builder: (_) => SuccessPage(job: job)),
-        ),
-      ),
-    ),
-  );
+  return Navigator.of(
+    context,
+  ).pushNamed(AppRoutes.jobApplicationConfirm, arguments: job);
 }
 
 class ActionPage extends StatelessWidget {

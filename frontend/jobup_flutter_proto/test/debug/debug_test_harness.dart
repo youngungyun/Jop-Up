@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jobup_flutter_proto/main.dart';
 
@@ -12,7 +13,9 @@ Future<void> pumpDebugApp(
   addTearDown(tester.view.resetDevicePixelRatio);
   addTearDown(tester.view.resetPhysicalSize);
 
-  await tester.pumpWidget(const JobUpApp());
+  await tester.pumpWidget(const ProviderScope(child: JobUpApp()));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('카카오로 로그인'));
   await tester.pumpAndSettle();
   expectNoFlutterException(tester, step: '앱 부팅');
 }
