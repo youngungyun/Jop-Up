@@ -27,6 +27,10 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
     implementation("org.springframework.boot:spring-boot-starter-jdbc")
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
+
+    // API 문서 자동화 + Swagger UI (Spring Boot 4 / Spring 7 지원은 springdoc 3.x)
+    implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.0.3")
+
     compileOnly("org.projectlombok:lombok")
     developmentOnly("org.springframework.boot:spring-boot-devtools")
     runtimeOnly("com.mysql:mysql-connector-j")
