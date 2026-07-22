@@ -2,8 +2,15 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/common_widgets.dart';
+import '../attendance/attendance_info_page.dart';
+import '../attendance/models/attendance.dart';
 
 typedef PastJob = ({String title, String info});
+
+// 일정 항목별 식별자가 아직 없어 오늘의 확정 근무를 가리키는 임시 id다.
+// 일정 상태를 서버 값으로 갱신하는 작업(다음 우선순위)에서 실제 일정 id로 대체한다.
+const _todayScheduleId = 'schedule-today';
+const _todayScheduleTitle = '송정동 반찬가게 포장 보조';
 
 const weekdays = ['월', '화', '수', '목', '금', '토', '일'];
 const pastJobs = <PastJob>[
@@ -160,9 +167,33 @@ class _UpcomingSchedules extends StatelessWidget {
               ),
               const SizedBox(height: 14),
               FilledButton.tonal(
-                onPressed: () =>
-                    showAppSnackBar(context, '송정동 1913시장 정류장에서 내려 도보 4분 거리예요.'),
-                child: const Text('출근 정보 보기'),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const AttendanceInfoPage(
+                      scheduleId: _todayScheduleId,
+                      scheduleTitle: _todayScheduleTitle,
+                      stage: AttendanceStage.checkIn,
+                    ),
+                  ),
+                ),
+                child: const Text('출근 인증하기'),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const AttendanceInfoPage(
+                      scheduleId: _todayScheduleId,
+                      scheduleTitle: _todayScheduleTitle,
+                      stage: AttendanceStage.checkOut,
+                    ),
+                  ),
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  side: const BorderSide(color: Colors.white54),
+                ),
+                child: const Text('퇴근 인증하기'),
               ),
             ],
           ),

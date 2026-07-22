@@ -4,16 +4,27 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jobup_flutter_proto/main.dart';
 
 /// 디버그용 위젯 테스트에서 공통으로 사용하는 앱 부팅 도우미입니다.
+///
+/// `buildScope`로 `ProviderScope`를 직접 만들어 넘기면 Provider를 바꿔 끼울
+/// 수 있습니다. 예를 들어 카메라 권한처럼 실제 기기 기능에 의존하는
+/// Provider는 위젯 테스트에서 네이티브 채널을 타면 안 되므로, 반드시
+/// Mock으로 override해서 사용해야 합니다. (Riverpod의 `Override` 타입은
+/// 패키지 밖으로 공개 export되어 있지 않아, 여기서는 그 타입 이름을 직접
+/// 쓰지 않고 `overrides:` 리터럴을 호출부에서 그대로 추론하게 한다.)
 Future<void> pumpDebugApp(
   WidgetTester tester, {
   Size logicalSize = const Size(390, 844),
+  ProviderScope Function(Widget child)? buildScope,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = logicalSize;
   addTearDown(tester.view.resetDevicePixelRatio);
   addTearDown(tester.view.resetPhysicalSize);
 
-  await tester.pumpWidget(const ProviderScope(child: JobUpApp()));
+  const app = JobUpApp();
+  final scope = buildScope != null ? buildScope(app) : const ProviderScope(child: app);
+
+  await tester.pumpWidget(scope);
   await tester.pumpAndSettle();
   await tester.tap(find.text('카카오로 로그인'));
   await tester.pumpAndSettle();

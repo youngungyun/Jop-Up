@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/common_widgets.dart';
+import '../attendance/employer_qr_display_page.dart';
 import 'models/job_posting.dart';
 import 'providers/employer_job_posting_providers.dart';
 
@@ -118,6 +119,19 @@ class _DetailBody extends ConsumerWidget {
                 subtitle: Text('확정 ${_formatConfirmedAt(applicant.confirmedAt)}'),
               ),
             ),
+        const SizedBox(height: 16),
+        OutlinedButton.icon(
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => EmployerQrDisplayPage(
+                postingId: posting.id,
+                postingTitle: posting.title,
+              ),
+            ),
+          ),
+          icon: const Icon(Icons.qr_code_2),
+          label: const Text('출퇴근 QR 표시'),
+        ),
         const SizedBox(height: 28),
         if (posting.status.isActionable) ...[
           OutlinedButton(
