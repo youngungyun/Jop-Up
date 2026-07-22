@@ -112,16 +112,25 @@ public class JobPost {
     }
 
     // 공고 수정 (F05). 확정 인원(filledCount)·상태·작성자는 여기서 못 바꾼다.
-    public void update(String title, String description, Integer pay,
-                       LocalDateTime workStartAt, LocalDateTime workEndAt,
-                       LocalDateTime applicationDeadline, Integer recruitCount) {
+    // 주소 6종은 한 세트로 함께 갱신한다(코드와 표시용 이름이 어긋나지 않도록).
+    public void update(String title, String description,
+                       LocalDateTime workStartAt, LocalDateTime workEndAt, Integer pay,
+                       String addressBase, String addressDetail, String bcode,
+                       String sigunguCode, String sido, String sigungu,
+                       Integer recruitCount, LocalDateTime applicationDeadline) {
         this.title = title;
         this.description = description;
-        this.pay = pay;
         this.workStartAt = workStartAt;
         this.workEndAt = workEndAt;
-        this.applicationDeadline = applicationDeadline;
+        this.pay = pay;
+        this.addressBase = addressBase;
+        this.addressDetail = addressDetail;
+        this.bcode = bcode;
+        this.sigunguCode = sigunguCode;
+        this.sido = sido;
+        this.sigungu = sigungu;
         this.recruitCount = recruitCount;
+        this.applicationDeadline = applicationDeadline;
     }
 
     // 공고 취소 (F05). 행 삭제가 아니라 상태 전환.

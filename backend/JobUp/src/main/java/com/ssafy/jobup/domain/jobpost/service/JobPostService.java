@@ -61,9 +61,11 @@ public class JobPostService {
     @Transactional
     public void update(Long id, JobPostUpdateRequest req) {
         JobPost post = findOrThrow(id);
-        post.update(req.title(), req.description(), req.pay(),
-                req.workStartAt(), req.workEndAt(),
-                req.applicationDeadline(), req.recruitCount());
+        post.update(req.title(), req.description(),
+                req.workStartAt(), req.workEndAt(), req.pay(),
+                req.addressBase(), req.addressDetail(), req.bcode(),
+                req.sigunguCode(), req.sido(), req.sigungu(),
+                req.recruitCount(), req.applicationDeadline());
         // save() 호출이 없다. 트랜잭션 안에서 조회한 엔티티는 '영속 상태'라,
         // 필드를 바꾸면 커밋 시 JPA가 변경을 감지(dirty checking)해 UPDATE를 자동 실행한다.
     }
