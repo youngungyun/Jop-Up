@@ -41,13 +41,17 @@ Future<void> pumpDebugApp(
 Future<void> pumpDebugAppAsEmployer(
   WidgetTester tester, {
   Size logicalSize = const Size(390, 844),
+  ProviderScope Function(Widget child)? buildScope,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = logicalSize;
   addTearDown(tester.view.resetDevicePixelRatio);
   addTearDown(tester.view.resetPhysicalSize);
 
-  await tester.pumpWidget(const ProviderScope(child: JobUpApp()));
+  const app = JobUpApp();
+  final scope = buildScope != null ? buildScope(app) : const ProviderScope(child: app);
+
+  await tester.pumpWidget(scope);
   await tester.pumpAndSettle();
 
   await tester.tap(find.text('회원가입'));
