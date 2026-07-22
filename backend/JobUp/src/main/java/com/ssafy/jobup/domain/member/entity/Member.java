@@ -47,4 +47,8 @@ public class Member extends BaseEntity {
         this.phone = phone;
         this.status = status;
     }
+
+    public void assignOAuthAccount(OAuthAccount oAuthAccount) {
+        this.oAuthAccount = oAuthAccount;
+    }
 }

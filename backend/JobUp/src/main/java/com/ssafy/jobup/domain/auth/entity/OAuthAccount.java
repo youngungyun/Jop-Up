@@ -45,5 +45,7 @@ public class OAuthAccount {
         this.provider = provider;
         this.providerUserId = providerUserId;
         this.email = email;
+
+        member.assignOAuthAccount(this);
     }
 }
