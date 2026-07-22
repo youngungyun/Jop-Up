@@ -1,9 +1,14 @@
 .frontend-common:
-  image: ghcr.io/cirruslabs/flutter:3.44.6
+  image: ghcr.io/cirruslabs/flutter:3.44.0
   variables:
+    FLUTTER_VERSION: '3.44.6'
     PUB_CACHE: '$CI_PROJECT_DIR/.pub-cache'
   before_script:
+    - git config --global --add safe.directory "$FLUTTER_HOME"
+    - git -C "$FLUTTER_HOME" fetch --depth 1 origin "refs/tags/${FLUTTER_VERSION}:refs/tags/${FLUTTER_VERSION}"
+    - git -C "$FLUTTER_HOME" checkout --detach --force "$FLUTTER_VERSION"
     - cd frontend/jobup_flutter_proto
+    - flutter --version
     - flutter pub get
   cache:
     key:
@@ -16,21 +21,27 @@
         - frontend/jobup_flutter_proto/**/*
         - .gitlab-ci.yml
 
-frontend-test:
+frontend-analyze:
   extends: .frontend-common
   stage: verify
   script:
     - flutter analyze
+
+frontend-test:
+  extends: .frontend-common
+  stage: verify
+  script:
     - flutter test
 
 frontend-build:
   extends: .frontend-common
   stage: build
   needs:
+    - frontend-analyze
     - frontend-test
   script:
-    - flutter build apk --release
+    - flutter build apk --debug
   artifacts:
     expire_in: 1 week
     paths:
-      - frontend/jobup_flutter_proto/build/app/outputs/flutter-apk/*.apk
+      - frontend/jobup_flutter_proto/build/app/outputs/flutter-apk/app-debug.apk
