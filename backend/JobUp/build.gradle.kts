@@ -19,6 +19,10 @@ repositories {
 }
 
 dependencies {
+    // Source: https://mvnrepository.com/artifact/org.flywaydb/flyway-mysql
+    // Flyway
+    implementation("org.flywaydb:flyway-mysql:12.10.0")
+
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
     implementation("org.springframework.boot:spring-boot-starter-jdbc")
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
