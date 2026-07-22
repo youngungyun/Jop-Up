@@ -29,3 +29,15 @@ def test_pdf_upload_is_allowed(monkeypatch):
     )
 
     assert response.status_code == 200
+
+
+def test_audio_upload_returns_transcription(monkeypatch):
+    monkeypatch.setattr(api, "transcribe", lambda _: {"language": "ko", "text": "안녕하세요"})
+
+    response = TestClient(app).post(
+        "/api/stt",
+        files={"file": ("voice.wav", b"audio", "audio/wav")},
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"language": "ko", "text": "안녕하세요"}

@@ -4,13 +4,27 @@ from tempfile import NamedTemporaryFile
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 
 from app.OCR import extract_certificate_names, extract_text
-from app.schemas import OCRResponse
+from app.STT import transcribe
+from app.schemas import OCRResponse, STTResponse
 
 router = APIRouter()
 
 MAX_FILE_SIZE = 10 * 1024 * 1024
+MAX_AUDIO_SIZE = 25 * 1024 * 1024
 ALLOWED_FILE_TYPES = {"application/pdf", "image/jpeg", "image/png", "image/webp"}
 ALLOWED_FILE_SUFFIXES = {".jpg", ".jpeg", ".pdf", ".png", ".webp"}
+ALLOWED_AUDIO_TYPES = {
+    "audio/aac",
+    "audio/flac",
+    "audio/mpeg",
+    "audio/mp4",
+    "audio/ogg",
+    "audio/wav",
+    "audio/webm",
+    "audio/x-m4a",
+    "audio/x-wav",
+}
+ALLOWED_AUDIO_SUFFIXES = {".aac", ".flac", ".m4a", ".mp3", ".ogg", ".opus", ".wav", ".webm"}
 
 @router.get("/agent/messages")
 def get_messages():
@@ -40,6 +54,33 @@ def recognize_text(file: UploadFile = File(...), crop_body: bool = Form(True)):
 
         texts = extract_text(temp_path, crop_body=crop_body)
         return {"certificate_names": extract_certificate_names(texts)}
+    finally:
+        if temp_path is not None:
+            temp_path.unlink(missing_ok=True)
+
+
+@router.post("/stt", response_model=STTResponse)
+def recognize_speech(file: UploadFile = File(...)):
+    """업로드한 오디오 파일을 텍스트로 변환한다."""
+    suffix = Path(file.filename or "").suffix.lower()
+    if file.content_type not in ALLOWED_AUDIO_TYPES or suffix not in ALLOWED_AUDIO_SUFFIXES:
+        raise HTTPException(status_code=400, detail="지원하지 않는 오디오 파일 형식입니다.")
+
+    temp_path: Path | None = None
+    size = 0
+    try:
+        with NamedTemporaryFile(delete=False, suffix=suffix) as temp_file:
+            temp_path = Path(temp_file.name)
+            while chunk := file.file.read(1024 * 1024):
+                size += len(chunk)
+                if size > MAX_AUDIO_SIZE:
+                    raise HTTPException(status_code=413, detail="오디오 파일은 25MB 이하여야 합니다.")
+                temp_file.write(chunk)
+
+        if size == 0:
+            raise HTTPException(status_code=400, detail="빈 파일은 업로드할 수 없습니다.")
+
+        return transcribe(temp_path)
     finally:
         if temp_path is not None:
             temp_path.unlink(missing_ok=True)
