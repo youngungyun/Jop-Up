@@ -11,6 +11,7 @@ enum JobFilter {
 
 class Job {
   const Job({
+    required this.id,
     required this.type,
     required this.day,
     required this.distance,
@@ -23,6 +24,7 @@ class Job {
     required this.task,
   });
 
+  final String id;
   final String type;
   final String day;
   final String distance;

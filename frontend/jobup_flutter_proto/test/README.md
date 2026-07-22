@@ -12,6 +12,7 @@
 - 목 데이터에 빈 값, 잘못된 형식, 중복 값이 존재하는지 확인함
 - 이름 기반 경로와 잘못된 경로 복구가 정상 동작하는지 확인함
 - API 설정, 응답 판별, 토큰 저장소, 공고 Repository의 기본 계약을 확인함
+- 신청 결과 분기, 취소, 오류 재시도와 중복 요청 방지를 확인함
 - 테스트 동작 전후에 디버그 로그를 출력하여 실패 단계를 식별함
 - 로그인 화면의 역할 선택에 따라 구직자·구인자 홈으로 올바르게 진입하는지 확인함
 - 고용주 공고 등록·관리 흐름과 마감·취소 중복 요청 방지가 정상 동작하는지 확인함
@@ -27,7 +28,10 @@ test/
 ├─ core/
 │  └─ app_foundation_test.dart
 ├─ features/
-│  ├─ jobs/job_providers_test.dart
+│  ├─ jobs/
+│     ├─ job_application_providers_test.dart
+│     ├─ job_application_result_test.dart
+│     └─ job_providers_test.dart
 │  └─ employer/
 │     ├─ employer_job_posting_providers_test.dart
 │     └─ job_posting_form_validation_test.dart
@@ -53,6 +57,8 @@ test/
 | `app/app_router_test.dart` | 이름 기반 프로필 경로와 알 수 없는 경로의 홈 복구 화면을 확인함 |
 | `core/app_foundation_test.dart` | API 설정·응답, 인증 토큰 저장소, Mock 공고 Repository 계약을 확인함 |
 | `features/jobs/job_providers_test.dart` | Provider override, 필터 변경에 따른 재조회, Repository 오류의 `AsyncError` 변환을 확인함 |
+| `features/jobs/job_application_providers_test.dart` | 신청 중 중복 요청 방지와 실패 요청 재시도를 확인함 |
+| `features/jobs/job_application_result_test.dart` | 대기 순번·신청 불가·취소·오류 재시도 화면을 확인함 |
 | `features/employer/employer_job_posting_providers_test.dart` | Provider override, 공고 작성·마감·취소에 따른 목록 상태 변화, 동시 중복 마감·취소 요청 가드를 확인함 |
 | `features/employer/job_posting_form_validation_test.dart` | 공고 작성 폼 검증 순수 함수의 필수값·형식·숫자 범위를 확인함 |
 | `debug_test_harness.dart` | 앱 부팅, 화면 크기 설정, 단계별 로그, Flutter 예외 확인, 화면 문구 출력을 담당함 |
@@ -90,6 +96,8 @@ flutter test test/widget_test.dart
 flutter test test/app/app_router_test.dart
 flutter test test/core/app_foundation_test.dart
 flutter test test/features/jobs/job_providers_test.dart
+flutter test test/features/jobs/job_application_providers_test.dart
+flutter test test/features/jobs/job_application_result_test.dart
 flutter test test/features/employer/employer_job_posting_providers_test.dart
 flutter test test/features/employer/job_posting_form_validation_test.dart
 flutter test test/debug/app_smoke_debug_test.dart
@@ -517,15 +525,15 @@ expect(job.type.trim(), isNotEmpty, reason: '${job.title}: type');
 
 대상 파일은 `test/debug/job_application_flow_test.dart`임.
 
-다음 두 경로를 확인함.
+`test/debug/job_application_flow_test.dart`는 다음 두 기본 경로를 확인함.
 
 - 일자리 상세 열기 → 신청 전 확인 → 신청 확정 → 성공 화면 → 홈 복귀 경로를 확인함
 - 일자리 상세 열기 → 신청 전 확인 → 돌아가기 → 신청되지 않은 홈 화면 복귀 경로를 확인함
 
-신청 완료 경로의 핵심 검증 코드는 다음과 같음.
+신청 확정 경로의 핵심 검증 코드는 다음과 같음.
 
 ```dart
-await tester.tap(find.widgetWithText(FilledButton, '신청하고 확정하기'));
+await tester.tap(find.widgetWithText(FilledButton, '신청하기'));
 await tester.pumpAndSettle();
 expect(find.text('근무가 확정됐어요!'), findsOneWidget);
 ```
@@ -543,13 +551,28 @@ expect(find.text('근무가 확정됐어요!'), findsOneWidget);
 [DEBUG] 완료: 신청 완료 후 홈 복귀
 ```
 
-신청 완료 화면이 나타나지 않는 경우의 실패 출력 예시임.
+신청 확정 화면이 나타나지 않는 경우의 실패 출력 예시임.
 
 ```text
 Expected: exactly one matching candidate
   Actual: Found 0 widgets with text "근무가 확정됐어요!"
 The test description was: 일자리 상세 확인부터 신청 확정과 홈 복귀까지 완료한다
 ```
+
+추가 신청 상태 테스트 대상은 다음 두 파일임.
+
+- `test/features/jobs/job_application_providers_test.dart`
+- `test/features/jobs/job_application_result_test.dart`
+
+Mock `JobApplicationRepository`를 Provider override로 주입하여 다음 계약을 확인함.
+
+- 첫 번째 요청이 끝나기 전에 같은 신청을 다시 보내지 않음
+- 실패한 신청을 같은 조건으로 다시 시도함
+- 마감 결과의 대기 순번을 표시함
+- 서버가 전달한 신청 불가 사유를 그대로 표시함
+- 확정 또는 대기 신청을 사용자 확인 후 취소함
+- 신청 오류 화면에서 재시도하면 정상 결과로 전환됨
+- 확정 화면의 개발용 미리보기에서 대기·신청 불가·오류 결과로 전환됨
 
 ### 8.2 음성 검색 흐름
 
@@ -739,6 +762,12 @@ expect(find.text('내 소개 카드'), findsOneWidget);
 - 필터가 변경되면 공고 목록 Provider가 Repository를 다시 호출함
 - Repository 예외가 `AsyncValue`의 오류 상태로 노출됨
 
+대상 파일 `test/features/jobs/job_application_providers_test.dart`와 `job_application_result_test.dart`는 신청 Repository를 override하여 다음 상태 흐름을 검증함.
+
+- `JobApplicationOutcome`의 확정·대기·신청 불가·취소 결과가 해당 화면으로 변환됨
+- 신청 중 추가 입력이 Repository의 중복 호출로 이어지지 않음
+- 신청 오류 후 마지막 요청을 재시도할 수 있음
+
 대상 파일 `test/features/employer/employer_job_posting_providers_test.dart`도 같은 `ProviderContainer.overrideWithValue` 방식을 사용해 다음을 확인함.
 
 - 공고 작성이 목록 맨 앞에 반영됨
@@ -870,7 +899,7 @@ await tester.tap(find.widgetWithText(NavigationDestination, '내 일정'));
 [DEBUG] 완료: 알림 탭 이동
 [DEBUG] 시작: 내 정보 탭 이동
 [DEBUG] 완료: 내 정보 탭 이동
-00:10 +65: All tests passed!
+00:12 +72: All tests passed!
 ```
 
-`+65`는 실행된 전체 테스트 수를 의미함. 테스트가 추가되거나 삭제되면 숫자가 달라지는 것이 정상임.
+`+72`는 실행된 전체 테스트 수를 의미함. 테스트가 추가되거나 삭제되면 숫자가 달라지는 것이 정상임.
