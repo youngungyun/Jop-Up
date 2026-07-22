@@ -5,6 +5,7 @@ import com.ssafy.jobup.domain.auth.entity.OAuthAccount;
 import com.ssafy.jobup.global.entity.BaseEntity;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import java.util.ArrayList;
@@ -13,6 +14,7 @@ import java.util.List;
 @Entity
 @Table(name = "member")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Getter
 public class Member extends BaseEntity {
 
     @Id
@@ -30,9 +32,11 @@ public class Member extends BaseEntity {
     @Column(nullable = false, length = 10)
     private MemberStatus status;
 
-    @OneToOne(mappedBy = "member", fetch = FetchType.LAZY)
+    @OneToOne(mappedBy = "member", fetch = FetchType.LAZY,
+    cascade = CascadeType.PERSIST)
     private OAuthAccount oAuthAccount;
 
-    @OneToMany(mappedBy = "member", fetch = FetchType.LAZY)
+    @OneToMany(mappedBy = "member", fetch = FetchType.LAZY,
+    cascade = CascadeType.PERSIST)
     private List<MemberRefreshToken> refreshTokens = new ArrayList<>();
 }

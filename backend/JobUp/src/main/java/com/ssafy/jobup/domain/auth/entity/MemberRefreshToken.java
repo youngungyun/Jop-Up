@@ -3,12 +3,14 @@ package com.ssafy.jobup.domain.auth.entity;
 import com.ssafy.jobup.domain.member.entity.Member;
 import jakarta.annotation.Nullable;
 import jakarta.persistence.*;
+import lombok.Getter;
 import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.Instant;
 
 @Entity
 @Table(name = "member_refresh_token")
+@Getter
 public class MemberRefreshToken {
 
     @Id

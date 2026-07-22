@@ -1,17 +1,19 @@
 package com.ssafy.jobup.domain.auth.entity;
 
 import com.ssafy.jobup.domain.member.entity.Member;
-import com.ssafy.jobup.global.entity.BaseEntity;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.Instant;
 
 @Entity
-@Table(name = "oauth_account")
+@Table(name = "oauth_account",
+uniqueConstraints = @UniqueConstraint(columnNames = {"provider", "provider_user_id"}))
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Getter
 public class OAuthAccount {
 
     @Id
@@ -19,7 +21,7 @@ public class OAuthAccount {
     private Long id;
 
     @OneToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "member_id")
+    @JoinColumn(name = "member_id", unique = true)
     private Member member;
 
     @Enumerated(EnumType.STRING)
