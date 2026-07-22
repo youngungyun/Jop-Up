@@ -17,7 +17,9 @@ void main() {
   }
 
   group('S15P11C205-84 Core Journey Tests', () {
-    testWidgets('1. 신규 구직자 회원가입 흐름 (역할 선택 -> 프로필 입력 -> 완료)', (WidgetTester tester) async {
+    testWidgets('1. 신규 구직자 회원가입 흐름 (역할 선택 -> 프로필 입력 -> 완료)', (
+      WidgetTester tester,
+    ) async {
       await tester.pumpWidget(createTestApp());
 
       // 로그인 화면에서 '회원가입' 버튼 탭
@@ -39,11 +41,11 @@ void main() {
 
       // 구직자 정보 입력 폼
       expect(find.text('구직자 정보 입력'), findsOneWidget);
-      
+
       // 이름, 전화번호 입력
       await tester.enterText(find.byType(TextFormField).first, '문성준');
       await tester.enterText(find.byType(TextFormField).last, '01012345678');
-      
+
       await tester.tap(find.text('가입 완료'));
       await tester.pumpAndSettle();
 
@@ -79,20 +81,20 @@ void main() {
       await tester.tap(find.text('이 일 신청하기'));
       await tester.pumpAndSettle();
 
-      // Navigator를 통해 확인 화면(ActionPage)으로 이동
+      // Navigator를 통해 신청 확인 화면으로 이동
       expect(find.text('이 일자리를 신청할까요?'), findsOneWidget);
-      
-      // 신청하고 확정하기 탭
-      await tester.tap(find.text('신청하고 확정하기'));
+
+      // 신청하기 탭
+      await tester.tap(find.text('신청하기'));
       await tester.pumpAndSettle();
 
       // 성공 화면 확인
       expect(find.text('근무가 확정됐어요!'), findsOneWidget);
-      
+
       // 홈으로 돌아가기 탭
       await tester.tap(find.text('홈으로 돌아가기'));
       await tester.pumpAndSettle();
-      
+
       expect(find.byType(AppFrame), findsOneWidget);
     });
 
@@ -114,11 +116,11 @@ void main() {
 
       // AI 바텀시트 열림 확인
       expect(find.text('어떤 일을 찾으세요?'), findsOneWidget);
-      
+
       // 제안 문구 탭 -> filter 변경 및 닫힘
       await tester.tap(find.text('제가 신청할 수 있는 일만 보여줘'));
       await tester.pumpAndSettle();
-      
+
       // 바텀시트가 닫혔는지 확인
       expect(find.text('어떤 일을 찾으세요?'), findsNothing);
       expect(find.byType(AppFrame), findsOneWidget);
