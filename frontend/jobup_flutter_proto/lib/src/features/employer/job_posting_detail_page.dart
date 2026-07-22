@@ -1,0 +1,187 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/theme/app_theme.dart';
+import '../../shared/widgets/common_widgets.dart';
+import 'models/job_posting.dart';
+import 'providers/employer_job_posting_providers.dart';
+
+/// 공고 상세 + 확정자 명단 + 마감/취소.
+///
+/// posting 객체가 아니라 id만 받는다 — 마감/취소로 목록 provider의 상태가
+/// 바뀌면 이 화면도 항상 최신 값을 그대로 반영해야 하기 때문이다.
+class JobPostingDetailPage extends ConsumerWidget {
+  const JobPostingDetailPage({super.key, required this.postingId});
+
+  final String postingId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final postingsState = ref.watch(employerJobPostingListProvider);
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('공고 상세')),
+      body: SafeArea(
+        child: postingsState.when(
+          data: (postings) {
+            final posting = _findById(postings, postingId);
+            if (posting == null) {
+              return const Center(child: Text('공고를 찾을 수 없어요.'));
+            }
+            return _DetailBody(posting: posting);
+          },
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, stackTrace) => Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('공고 정보를 불러오지 못했어요.'),
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  onPressed: () => ref.read(employerJobPostingListProvider.notifier).retry(),
+                  child: const Text('다시 시도'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+JobPosting? _findById(List<JobPosting> postings, String id) {
+  for (final posting in postings) {
+    if (posting.id == id) return posting;
+  }
+  return null;
+}
+
+class _DetailBody extends ConsumerWidget {
+  const _DetailBody({required this.posting});
+
+  final JobPosting posting;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isPending = ref.watch(
+      employerPendingActionIdsProvider.select((ids) => ids.contains(posting.id)),
+    );
+    final canAct = posting.status.isActionable && !isPending;
+
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(posting.title, style: Theme.of(context).textTheme.headlineSmall),
+            ),
+            StatusChip(posting.status.label),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(posting.description),
+                const Divider(height: 28),
+                InfoRow('일시', posting.workTimeRangeLabel),
+                InfoRow('장소', posting.location),
+                InfoRow('급여', posting.payLabel),
+                InfoRow('정원', posting.capacityLabel),
+                if (posting.requiredQualification != null)
+                  InfoRow('자격 조건', posting.requiredQualification!),
+                if (posting.minTrustScore != null)
+                  InfoRow('신뢰 점수 하한', '${posting.minTrustScore}점 이상'),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 24),
+        SectionTitle(kicker: '확정자', title: '확정자 명단 (${posting.confirmedCount}명)'),
+        const SizedBox(height: 12),
+        if (posting.confirmedApplicants.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 16),
+            child: Text('아직 확정된 근로자가 없어요.', style: TextStyle(color: muted)),
+          )
+        else
+          for (final applicant in posting.confirmedApplicants)
+            Card(
+              child: ListTile(
+                leading: const CircleAvatar(child: Icon(Icons.person_outline)),
+                title: Text(applicant.name),
+                subtitle: Text('확정 ${_formatConfirmedAt(applicant.confirmedAt)}'),
+              ),
+            ),
+        const SizedBox(height: 28),
+        if (posting.status.isActionable) ...[
+          OutlinedButton(
+            onPressed: canAct ? () => _handleClose(context, ref) : null,
+            child: isPending
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Text('공고 마감'),
+          ),
+          const SizedBox(height: 10),
+          TextButton(
+            onPressed: canAct ? () => _handleCancel(context, ref) : null,
+            child: const Text('공고 취소', style: TextStyle(color: Color(0xFFBA1A1A))),
+          ),
+        ] else
+          Text('이 공고는 이미 ${posting.status.label} 처리되었어요.', style: const TextStyle(color: muted)),
+      ],
+    );
+  }
+
+  Future<void> _handleClose(BuildContext context, WidgetRef ref) async {
+    final confirmed = await _confirmDialog(
+      context,
+      title: '공고를 마감할까요?',
+      message: '마감하면 더 이상 새로운 지원을 받을 수 없어요.',
+    );
+    if (!confirmed) return;
+    await ref.read(employerJobPostingListProvider.notifier).closeJobPosting(posting.id);
+    if (context.mounted) showAppSnackBar(context, '공고를 마감했어요.');
+  }
+
+  Future<void> _handleCancel(BuildContext context, WidgetRef ref) async {
+    final confirmed = await _confirmDialog(
+      context,
+      title: '공고를 취소할까요?',
+      message: '취소하면 이 공고는 다시 모집할 수 없어요.',
+    );
+    if (!confirmed) return;
+    await ref.read(employerJobPostingListProvider.notifier).cancelJobPosting(posting.id);
+    if (context.mounted) showAppSnackBar(context, '공고를 취소했어요.');
+  }
+}
+
+Future<bool> _confirmDialog(
+  BuildContext context, {
+  required String title,
+  required String message,
+}) async {
+  final result = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(title),
+      content: Text(message),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('아니요')),
+        FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('네, 진행할게요')),
+      ],
+    ),
+  );
+  return result ?? false;
+}
+
+String _formatConfirmedAt(DateTime dateTime) =>
+    '${dateTime.month}월 ${dateTime.day}일 ${dateTime.hour.toString().padLeft(2, '0')}:${dateTime.minute.toString().padLeft(2, '0')}';
