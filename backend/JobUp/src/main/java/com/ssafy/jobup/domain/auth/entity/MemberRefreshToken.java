@@ -1,5 +1,6 @@
 package com.ssafy.jobup.domain.auth.entity;
 
+import com.ssafy.jobup.domain.member.entity.Member;
 import jakarta.annotation.Nullable;
 import jakarta.persistence.*;
 import org.hibernate.annotations.CreationTimestamp;
@@ -13,6 +14,10 @@ public class MemberRefreshToken {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "member_id")
+    private  Member member;
 
     @Column(name = "token_hash", nullable = false,
     comment = "해싱된 리프레시 토큰")

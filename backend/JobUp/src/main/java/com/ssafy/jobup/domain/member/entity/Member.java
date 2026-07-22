@@ -1,9 +1,14 @@
 package com.ssafy.jobup.domain.member.entity;
 
+import com.ssafy.jobup.domain.auth.entity.MemberRefreshToken;
+import com.ssafy.jobup.domain.auth.entity.OAuthAccount;
 import com.ssafy.jobup.global.entity.BaseEntity;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
+
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "member")
@@ -24,4 +29,10 @@ public class Member extends BaseEntity {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)
     private MemberStatus status;
+
+    @OneToOne(mappedBy = "member", fetch = FetchType.LAZY)
+    private OAuthAccount oAuthAccount;
+
+    @OneToMany(mappedBy = "member", fetch = FetchType.LAZY)
+    private List<MemberRefreshToken> refreshTokens = new ArrayList<>();
 }
