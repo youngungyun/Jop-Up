@@ -5,6 +5,7 @@ import com.ssafy.jobup.domain.auth.entity.OAuthAccount;
 import com.ssafy.jobup.global.entity.BaseEntity;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
@@ -39,4 +40,11 @@ public class Member extends BaseEntity {
     @OneToMany(mappedBy = "member", fetch = FetchType.LAZY,
     cascade = CascadeType.PERSIST)
     private List<MemberRefreshToken> refreshTokens = new ArrayList<>();
+
+    @Builder
+    private Member(MemberRole role, String phone, MemberStatus status) {
+        this.role = role;
+        this.phone = phone;
+        this.status = status;
+    }
 }

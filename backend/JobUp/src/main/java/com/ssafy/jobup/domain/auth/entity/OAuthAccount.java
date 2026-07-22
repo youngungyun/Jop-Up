@@ -3,6 +3,7 @@ package com.ssafy.jobup.domain.auth.entity;
 import com.ssafy.jobup.domain.member.entity.Member;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
@@ -37,4 +38,12 @@ public class OAuthAccount {
     @CreationTimestamp
     @Column(name = "connected_at", nullable = false)
     private Instant connectedAt;
+
+    @Builder
+    private OAuthAccount(Member member, OAuthProvider provider, String providerUserId, String email) {
+        this.member = member;
+        this.provider = provider;
+        this.providerUserId = providerUserId;
+        this.email = email;
+    }
 }

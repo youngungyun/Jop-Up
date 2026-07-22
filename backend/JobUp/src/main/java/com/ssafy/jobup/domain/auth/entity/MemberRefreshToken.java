@@ -3,7 +3,10 @@ package com.ssafy.jobup.domain.auth.entity;
 import com.ssafy.jobup.domain.member.entity.Member;
 import jakarta.annotation.Nullable;
 import jakarta.persistence.*;
+import lombok.AccessLevel;
+import lombok.Builder;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.Instant;
@@ -11,6 +14,7 @@ import java.time.Instant;
 @Entity
 @Table(name = "member_refresh_token")
 @Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class MemberRefreshToken {
 
     @Id
@@ -34,4 +38,11 @@ public class MemberRefreshToken {
 
     @Column(name = "revoked_at")
     private @Nullable Instant revokedAt;
+
+    @Builder
+    private MemberRefreshToken(Member member, String tokenHash, Instant expiresAt) {
+        this.member = member;
+        this.tokenHash = tokenHash;
+        this.expiresAt = expiresAt;
+    }
 }
