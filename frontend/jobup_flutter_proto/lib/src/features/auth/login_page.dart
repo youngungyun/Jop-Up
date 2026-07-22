@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/app_frame.dart';
 import '../../core/theme/app_theme.dart';
+import '../employer/employer_home_page.dart';
 import 'auth_session.dart';
 
 class AuthGate extends ConsumerWidget {
@@ -24,26 +25,36 @@ class AuthGate extends ConsumerWidget {
       AuthStage.profileEntry => const RecruiterSignUpPage(),
       AuthStage.signedIn when session.role == UserRole.worker =>
         const AppFrame(),
-      AuthStage.signedIn => const _RecruiterStartPage(),
+      AuthStage.signedIn => const EmployerHomePage(),
     };
   }
 }
 
-class LoginPage extends ConsumerWidget {
+class LoginPage extends ConsumerStatefulWidget {
   const LoginPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
+  ConsumerState<LoginPage> createState() => _LoginPageState();
+}
+
+class _LoginPageState extends ConsumerState<LoginPage> {
+  // 실제로는 OAuth 콜백에서 서버가 계정의 역할을 판정하지만, 백엔드가
+  // 없는 지금은 로그인 화면에서 구직자/구인자를 직접 선택하게 한다.
+  // (이전에는 로그인이 항상 구직자로만 고정되던 문제를 고침)
+  UserRole _loginRole = UserRole.worker;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
     body: SafeArea(
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 520),
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Spacer(flex: 2),
+                const SizedBox(height: 24),
                 Container(
                   width: 56,
                   height: 56,
@@ -66,7 +77,31 @@ class LoginPage extends ConsumerWidget {
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
-                const Spacer(flex: 3),
+                const SizedBox(height: 28),
+                Text(
+                  '어떤 회원으로 로그인할까요?',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+                const SizedBox(height: 10),
+                SegmentedButton<UserRole>(
+                  segments: const [
+                    ButtonSegment(
+                      value: UserRole.worker,
+                      label: Text('구직자로 로그인'),
+                      icon: Icon(Icons.search),
+                    ),
+                    ButtonSegment(
+                      value: UserRole.employer,
+                      label: Text('구인자로 로그인'),
+                      icon: Icon(Icons.campaign_outlined),
+                    ),
+                  ],
+                  selected: {_loginRole},
+                  onSelectionChanged: (selection) =>
+                      setState(() => _loginRole = selection.first),
+                ),
+                const SizedBox(height: 20),
                 _OAuthButton(
                   label: '카카오로 로그인',
                   icon: Icons.chat_bubble_outline,
@@ -74,7 +109,7 @@ class LoginPage extends ConsumerWidget {
                   foreground: const Color(0xFF191919),
                   onPressed: () => ref
                       .read(authSessionProvider.notifier)
-                      .beginLogin(AuthProvider.kakao),
+                      .beginLogin(AuthProvider.kakao, _loginRole),
                 ),
                 const SizedBox(height: 10),
                 _OAuthButton(
@@ -84,7 +119,7 @@ class LoginPage extends ConsumerWidget {
                   foreground: Colors.white,
                   onPressed: () => ref
                       .read(authSessionProvider.notifier)
-                      .beginLogin(AuthProvider.naver),
+                      .beginLogin(AuthProvider.naver, _loginRole),
                 ),
                 const SizedBox(height: 16),
                 OutlinedButton(
@@ -98,7 +133,7 @@ class LoginPage extends ConsumerWidget {
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
-                const Spacer(),
+                const SizedBox(height: 24),
                 TextButton(
                   onPressed: () => ref.read(authSessionProvider.notifier).simulateLoginFailure(),
                   child: const Text('🛠 테스트: 로그인 실패 화면 보기', style: TextStyle(color: Colors.grey)),
@@ -718,25 +753,6 @@ class _OAuthButton extends StatelessWidget {
       backgroundColor: color,
       foregroundColor: foreground,
     ),
-  );
-}
-
-class _RecruiterStartPage extends ConsumerWidget {
-  const _RecruiterStartPage();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
-    appBar: AppBar(
-      title: const Text('구인자 홈'),
-      actions: [
-        IconButton(
-          tooltip: '로그아웃',
-          onPressed: () => ref.read(authSessionProvider.notifier).signOut(),
-          icon: const Icon(Icons.logout),
-        ),
-      ],
-    ),
-    body: const Center(child: Text('구인자 공고 등록 화면을 준비하고 있어요.')),
   );
 }
 
