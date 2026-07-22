@@ -32,13 +32,15 @@ class AuthSessionController extends Notifier<AuthSession> {
   @override
   AuthSession build() => const AuthSession();
 
-  // 실제 구현에서는 OAuth 콜백의 providerUserId로 기존 가입자를 조회합니다.
-  void beginLogin(AuthProvider provider) {
+  // 실제 구현에서는 OAuth 콜백의 providerUserId로 기존 가입자를 조회해
+  // 역할을 서버가 판정합니다. 백엔드가 없는 동안은 로그인 화면에서 고른
+  // 역할을 그대로 사용합니다.
+  void beginLogin(AuthProvider provider, UserRole role) {
     state = AuthSession(
       stage: AuthStage.signedIn,
-      name: '잡업 사용자',
+      name: role == UserRole.worker ? '잡업 사용자' : '잡업 구인자',
       provider: provider,
-      role: UserRole.worker,
+      role: role,
     );
   }
 

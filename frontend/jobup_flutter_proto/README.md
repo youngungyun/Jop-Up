@@ -26,6 +26,10 @@
 - 회원가입 필수값·입력 형식 검증과 항목별 오류 테두리·안내 문구
 - 구인자 전화번호 SMS 인증 UI와 3분 만료·재전송·인증 확인 흐름
 - 메모리 세션 기반 로그인·로그아웃 및 역할별 시작 화면 분리
+- 로그인 화면에서 구직자·구인자 역할을 먼저 선택한 뒤 로그인하는 기능
+- 구인자 홈 화면과 "내 공고" 목록(로딩·빈 상태·오류·재시도)
+- 공고 작성 폼(근무 시작·종료 일시, 장소, 급여, 정원, 선택 자격 조건·신뢰 점수 하한)과 등록 전 확인 화면
+- 공고 상세, 확정자 명단 표시, 마감·취소(확인 다이얼로그와 처리 중 중복 요청 방지)
 
 카카오·네이버 버튼은 현재 화면 흐름 검증을 위한 메모리 세션만 생성함. 실제 OAuth 인증, 운영 API 연동, 보안 토큰 저장, 음성 인식, 푸시 알림, 결제·정산, 영구 데이터 저장은 구현되어 있지 않음.
 
@@ -70,6 +74,7 @@ flutter run -d <ANDROID_DEVICE_ID>
 JobUpApp
 └─ AuthGate
    ├─ 로그인 화면
+   │  ├─ 구직자·구인자 역할 선택
    │  ├─ 카카오로 로그인
    │  ├─ 네이버로 로그인
    │  └─ 회원가입
@@ -79,10 +84,15 @@ JobUpApp
       │  ├─ 내 일정
       │  ├─ 알림
       │  └─ 내 정보
-      └─ 구인자 → 구인자 정보 입력 → 구인자 시작 화면
+      └─ 구인자 → 구인자 정보 입력 → 구인자 홈(EmployerHomePage)
+         ├─ 내 공고 목록
+         ├─ 공고 등록 폼 → 등록 전 확인 → 등록 완료
+         └─ 공고 상세 → 확정자 명단 · 마감 · 취소
 ```
 
-`AuthGate`는 로그인 세션 상태를 구독하여 로그아웃 상태에는 잡업 OAuth 로그인 화면을 표시함. 기존 사용자는 카카오·네이버 로그인으로 진입하고, 신규 사용자는 회원가입 화면에서 OAuth 계정을 선택한 뒤 최초 1회 역할을 정함. 구직자는 이름·연락처, 구인자는 성명·SMS 전화번호 인증과 선택 사업자 정보를 입력한 뒤 역할별 시작 화면으로 이동함. 별도 잡업 계정·비밀번호는 제공하지 않음. 현재 OAuth와 SMS 버튼은 화면 흐름 검증용 메모리 동작이며, 세션은 앱 실행 중에만 유지되고 로그아웃하면 즉시 로그인 화면으로 돌아감.
+`AuthGate`는 로그인 세션 상태를 구독하여 로그아웃 상태에는 잡업 OAuth 로그인 화면을 표시함. 기존 사용자는 로그인 화면에서 구직자·구인자 역할을 먼저 선택한 뒤 카카오·네이버 로그인으로 진입함. 실제 서버 연동 전까지는 OAuth 콜백이 계정의 역할을 판정하는 대신, 화면에서 고른 값을 그대로 세션 role로 사용함. 신규 사용자는 회원가입 화면에서 OAuth 계정을 선택한 뒤 최초 1회 역할을 정함. 구직자는 이름·연락처, 구인자는 성명·SMS 전화번호 인증과 선택 사업자 정보를 입력한 뒤 역할별 시작 화면으로 이동함. 별도 잡업 계정·비밀번호는 제공하지 않음. 현재 OAuth와 SMS 버튼은 화면 흐름 검증용 메모리 동작이며, 세션은 앱 실행 중에만 유지되고 로그아웃하면 즉시 로그인 화면으로 돌아감.
+
+구인자 시작 화면(`EmployerHomePage`)은 등록한 공고 목록을 보여주고, 공고 작성·등록 전 확인·상세·마감·취소까지 기능 내부에서 자체적으로 화면을 전환함. 중앙 라우팅(`AppRouter`)에는 아직 등록하지 않았으며, 이유는 "중앙 라우팅" 절에서 설명함.
 
 하단 내비게이션은 `AppFrame`에서 관리함. 탭 화면은 `IndexedStack`으로 유지하여 홈 필터, 알림 응답과 같은 화면 상태가 탭 이동만으로 초기화되지 않도록 함.
 
@@ -109,6 +119,18 @@ lib/
    │  │  ├─ auth_session.dart
    │  │  ├─ login_page.dart
    │  │  └─ data/auth_token_storage.dart
+   │  ├─ employer/
+   │  │  ├─ employer_home_page.dart
+   │  │  ├─ job_posting_form_page.dart
+   │  │  ├─ job_posting_review_page.dart
+   │  │  ├─ job_posting_detail_page.dart
+   │  │  ├─ data/
+   │  │  │  ├─ job_posting_repository.dart
+   │  │  │  ├─ mock_job_posting_repository.dart
+   │  │  │  └─ mock_job_postings.dart
+   │  │  ├─ models/job_posting.dart
+   │  │  ├─ providers/employer_job_posting_providers.dart
+   │  │  └─ widgets/job_posting_card.dart
    │  ├─ jobs/
    │  │  ├─ home_page.dart
    │  │  ├─ job_application_flow.dart
@@ -186,6 +208,8 @@ lib/
 
 `authSessionProvider`는 로그인·회원가입 단계, OAuth 제공자와 선택 역할을 관리하는 `Notifier`임. 기존 사용자 로그인과 신규 사용자 OAuth 가입 흐름을 분리하며, 신규 사용자는 역할별 필수 정보 입력을 완료해야 앱에 진입함. 실제 OAuth 연동 시에는 인증 콜백의 제공자 사용자 식별자로 가입 상태를 조회하고, 인증 Repository 및 보안 토큰 저장소 결과에 Provider를 연결함.
 
+`features/employer`는 `app_router.dart`(성준 소유)를 수정하지 않음. `AppRoutes`에는 아직 이름 기반 공고 경로가 없고, 대신 `AuthGate`가 `session.role`에 따라 `AppFrame` 또는 `EmployerHomePage`를 직접 스위칭함. 공고 목록 → 작성 → 확인 → 상세로 이어지는 화면 전환은 `EmployerHomePage`부터 `Navigator.push(MaterialPageRoute(...))`로 기능 내부에서만 처리함. 알림 기능에서 특정 공고로 딥링크가 필요해지면 그때 `AppRoutes.employer*` 이름 기반 경로 추가를 라우팅 담당자에게 별도로 요청하는 것으로 남겨둠.
+
 ### 앱 의존성과 API 경계
 
 `app_providers.dart`가 환경 설정, `ApiClient`, `AuthTokenStorage`를 Provider로 조립함. `ProviderScope`가 생명주기를 관리하며 `HttpApiClient`가 폐기될 때 내부 HTTP 자원도 정리함. 화면이나 Repository가 구체 HTTP 구현을 직접 생성하지 않으므로 Mock과 실제 구현을 교체할 수 있음.
@@ -193,6 +217,12 @@ lib/
 공고 기능의 `job_providers.dart`는 Repository, 필터 상태, 비동기 공고 목록 상태를 기능 경계 안에서 관리함. 필터가 변경되면 `AsyncNotifier`가 Repository를 다시 조회하고 화면은 `AsyncValue`를 통해 로딩, 빈 상태, 오류, 재시도를 표시함.
 
 `job_application_providers.dart`는 신청 Repository와 신청 요청 상태를 관리함. 신청 중에는 추가 요청을 무시하고, 실패 시 같은 요청을 재시도하며, 신청 화면을 벗어나면 `autoDispose`로 임시 상태를 정리함. Mock과 실제 API 구현은 Provider override 또는 Repository 구현 교체로 전환함.
+
+구인자 공고 기능의 `employer_job_posting_providers.dart`는 같은 구조(`Provider<Repository>` → `AsyncNotifierProvider`)를 그대로 따르되, 마감·취소 처리 중인 공고 id 집합을 `employerPendingActionIdsProvider`라는 별도 `Notifier`로 분리함. 이 값을 공고 목록 상태에 얹지 않은 이유는, Dart 컬렉션이 참조 동일성으로 비교되어 같은 리스트 인스턴스를 재대입하면 구독 화면이 다시 그려지지 않기 때문임. 별도 Provider로 두면 매 처리마다 새 `Set`을 만들어 화면이 항상 즉시 반영되고, 컨트롤러도 Repository를 호출하기 전에 이 집합을 먼저 확인해 같은 공고에 대한 중복 마감·취소 요청을 Repository에 도달하기 전에 걸러냄.
+
+### 근무 시작·종료 일시 모델
+
+`JobPosting`과 `JobPostingDraft`는 근무 일시를 `workStartAt`/`workEndAt` 두 개의 `DateTime`으로 나누어 보관함. 공고 작성 폼에서 종료 일시를 선택할 때는 `showDatePicker`의 기본 선택값을 근무 시작 날짜로 맞추고, `firstDate`를 시작 날짜로 제한해 종료 날짜가 시작보다 앞설 수 없게 함. 대부분인 "당일 근무" 입력은 날짜 화면에서 확인만 누르면 되고, 여러 날에 걸친 근무는 날짜를 직접 바꿔서 입력할 수 있음. 검증은 `종료.isAfter(시작)` 하나로 단순화함. 화면 표시(`workTimeRangeLabel`)는 시작·종료 날짜가 같으면 종료 쪽에 날짜를 반복하지 않고 시간만 표시함.
 
 `HttpApiClient`는 다음 공통 처리를 담당함.
 
@@ -237,7 +267,7 @@ lib/
 
 ### 2. 기능별 구조가 완전히 일관되지는 않음
 
-일자리 기능에는 `data`, `models`, `widgets`가 있지만 일정·알림·프로필 데이터는 아직 화면 파일에 직접 들어 있음. API 연결 전까지는 허용 가능한 단순화이지만, 기능이 커지면 각 기능도 동일한 규칙으로 확장해야 함.
+일자리 기능에는 `data`, `models`, `widgets`가 있지만 일정·알림·프로필 데이터는 아직 화면 파일에 직접 들어 있음. API 연결 전까지는 허용 가능한 단순화이지만, 기능이 커지면 각 기능도 동일한 규칙으로 확장해야 함. `features/employer`는 처음부터 `jobs`와 같은 `data`/`models`/`providers`/`widgets` 구조로 작성해, 새 기능이 커질 때 따라야 할 기준으로 삼을 수 있음.
 
 ### 3. `job_application_flow.dart`가 여러 책임을 가짐
 
@@ -315,6 +345,11 @@ features/jobs/
 - 신청 확정·대기 순번·신청 불가·취소 결과 표시
 - 신청 중 중복 요청 방지와 실패 요청 재시도
 - 알림, 음성 검색, 반응형 레이아웃, 접근성 흐름
+- 로그인 화면의 구직자·구인자 역할 선택과 역할별 로그인 결과
+- 구인자 공고 목록의 로딩·빈 상태·오류·재시도
+- 공고 작성 폼 검증, 등록 전 확인, 등록 완료 후 목록 반영
+- 공고 상세의 확정자 명단 표시와 마감·취소(확인 다이얼로그, 처리 중 중복 요청 방지)
+- 공고 작성 폼에 성별·연령 조건 입력란이 존재하지 않는지 확인
 
 실행 명령은 다음과 같음.
 
@@ -326,7 +361,7 @@ flutter test
 최근 검증 결과는 다음과 같음.
 
 - Dart 정적 분석 오류 및 경고 없음
-- 전체 테스트 47개 통과
+- 전체 테스트 72개 통과
 - `lib`, `test` 전체 Dart 포맷 적용 완료
 
 ## Flutter 실행 주의사항

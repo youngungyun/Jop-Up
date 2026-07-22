@@ -92,6 +92,31 @@ void main() {
     expect(find.text('구인자 홈'), findsOneWidget);
   });
 
+  testWidgets('로그인 화면에서 구인자를 선택하면 구인자 홈으로 로그인된다', (tester) async {
+    await tester.pumpWidget(const ProviderScope(child: JobUpApp()));
+    await tester.pumpAndSettle();
+
+    // 기본값은 구직자이므로, 로그인 전에 구인자로 바꿔야 한다.
+    await tester.tap(find.text('구인자로 로그인'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('카카오로 로그인'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('구인자 홈'), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
+  });
+
+  testWidgets('로그인 화면의 기본 선택은 구직자이며, 그대로 로그인하면 구직자 홈으로 이동한다', (tester) async {
+    await tester.pumpWidget(const ProviderScope(child: JobUpApp()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('네이버로 로그인'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.text('구인자 홈'), findsNothing);
+  });
+
   testWidgets('로그인 후 홈을 열고 로그아웃할 수 있다', (tester) async {
     await tester.pumpWidget(const ProviderScope(child: JobUpApp()));
     await tester.pumpAndSettle();
