@@ -7,9 +7,11 @@ import com.ssafy.jobup.domain.auth.dto.response.SignupRequiredResponse;
 import com.ssafy.jobup.domain.auth.entity.OAuthAccount;
 import com.ssafy.jobup.domain.auth.entity.OAuthProvider;
 import com.ssafy.jobup.domain.auth.jwt.JwtProvider;
+import com.ssafy.jobup.domain.auth.jwt.RefreshTokenInfo;
 import com.ssafy.jobup.domain.auth.oauth.exception.InvalidIdTokenException;
 import com.ssafy.jobup.domain.auth.oauth.exception.OAuthException;
-import com.ssafy.jobup.domain.auth.oauth.extractor.ProviderUserIdExtractorManager;
+import com.ssafy.jobup.domain.auth.oauth.extractor.ProviderTokenExtractorManager;
+import com.ssafy.jobup.domain.auth.oauth.extractor.ProviderUserInfo;
 import com.ssafy.jobup.domain.auth.repository.OAuthAccountRepository;
 import com.ssafy.jobup.domain.member.entity.Member;
 import com.ssafy.jobup.domain.member.entity.MemberRole;
@@ -22,6 +24,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import java.time.Instant;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.*;
@@ -34,7 +37,7 @@ class AuthServiceTest {
     private JwtProvider jwtProvider;
 
     @Mock
-    private ProviderUserIdExtractorManager extractorManager;
+    private ProviderTokenExtractorManager extractorManager;
 
     @Mock
     private OAuthAccountRepository oAuthAccountRepository;
@@ -58,12 +61,13 @@ class AuthServiceTest {
     void loginIfExistingMember_nonexsistent_member() {
         var request = createRequest();
         String providerUserId = "provider_user_id";
+        String email = "test@example.com";
         given(extractorManager.extract(OAuthProvider.KAKAO, "token"))
-                .willReturn(providerUserId);
+                .willReturn(new ProviderUserInfo(providerUserId, email));
         given(oAuthAccountRepository.findByProviderAndProviderUserId(
                 request.provider(), providerUserId))
                 .willReturn(Optional.empty());
-        given(jwtProvider.createSignupToken(request.provider(), providerUserId))
+        given(jwtProvider.createSignupToken(request.provider(), providerUserId, email))
                 .willReturn("signup-token");
 
         AuthResult result = authService.loginIfExistingMember(request);
@@ -80,19 +84,20 @@ class AuthServiceTest {
         String providerUserId = "provider_user_id";
         Long memberId = 1L;
         given(extractorManager.extract(OAuthProvider.KAKAO, "token"))
-                .willReturn(providerUserId);
+                .willReturn(new ProviderUserInfo(providerUserId, "test@example.com"));
         given(oAuthAccountRepository.findByProviderAndProviderUserId(
                 request.provider(), providerUserId))
                 .willReturn(Optional.of(createOAuthAccount(memberId, request.provider(), providerUserId)));
         given(jwtProvider.createAccessToken(memberId)).willReturn("access-token");
-        given(jwtProvider.createRefreshToken(memberId)).willReturn("refresh-token");
+        given(jwtProvider.createRefreshToken(memberId))
+                .willReturn(new RefreshTokenInfo("refresh-token", Instant.now(), Instant.now().plusSeconds(3600)));
 
         AuthResult result = authService.loginIfExistingMember(request);
 
         assertThat(result).isInstanceOfSatisfying(LoginResponse.class, response -> {
             assertThat(response.isSigned()).isTrue();
-            assertThat(response.accessToken()).isEqualTo("access-token");
-            assertThat(response.refreshToken()).isEqualTo("refresh-token");
+            assertThat(response.tokens().accessToken()).isEqualTo("access-token");
+            assertThat(response.tokens().refreshToken()).isEqualTo("refresh-token");
         });
     }
 

@@ -20,6 +20,7 @@ public class JwtProvider {
 
     private static final String CLAIM_TYPE = "type";
     private static final String CLAIM_PROVIDER = "provider";
+    private static final String CLAIM_EMAIL = "email";
     private static final String SIGNUP_TOKEN_TYPE = "SIGNUP";
 
     private final SecretKey secretKey;
@@ -44,20 +45,34 @@ public class JwtProvider {
                 .compact();
     }
 
-    public String createRefreshToken(Long memberId) {
-        return buildToken(String.valueOf(memberId), refreshTokenExpirationMillis)
+    /**
+     * Refresh token 발급.
+     * 서비스 계층에서 토큰을 재파싱하지 않고 발급/만료 시간을 알 수 있도록
+     * 토큰 문자열과 함께 issuedAt, expiresAt을 담은 {@link RefreshTokenInfo}를 반환한다.
+     * @param memberId
+     * @return 발급된 refresh token 정보
+     */
+    public RefreshTokenInfo createRefreshToken(Long memberId) {
+        Instant issuedAt = Instant.now();
+        Instant expiresAt = issuedAt.plusMillis(refreshTokenExpirationMillis);
+
+        String token = buildToken(String.valueOf(memberId), issuedAt, expiresAt)
                 .compact();
+
+        return new RefreshTokenInfo(token, issuedAt, expiresAt);
     }
 
-    public String createSignupToken(OAuthProvider provider, String providerUserId) {
+    public String createSignupToken(OAuthProvider provider, String providerUserId, String email) {
         return buildToken(providerUserId, signupTokenExpirationMillis)
                 .claim(CLAIM_PROVIDER, provider.name())
                 .claim(CLAIM_TYPE, SIGNUP_TOKEN_TYPE)
+                .claim(CLAIM_EMAIL, email)
                 .compact();
     }
 
     /**
      * Signup Token 검증
+     * type, provider, email 클레임이 모두 유효해야 하며,
      * 유효하지 않은 토큰이면 InvalidSignupTokenException 발생
      * @param token
      * @return
@@ -67,12 +82,13 @@ public class JwtProvider {
 
         String type = claims.get(CLAIM_TYPE, String.class);
         String providerName = claims.get(CLAIM_PROVIDER, String.class);
-        if (!SIGNUP_TOKEN_TYPE.equals(type) || providerName == null) {
+        String email = claims.get(CLAIM_EMAIL, String.class);
+        if (!SIGNUP_TOKEN_TYPE.equals(type) || providerName == null || email == null) {
             throw new InvalidSignupTokenException(token);
         }
 
         try {
-            return new SignupTokenClaims(OAuthProvider.valueOf(providerName), claims.getSubject());
+            return new SignupTokenClaims(OAuthProvider.valueOf(providerName), claims.getSubject(), email);
         } catch (IllegalArgumentException e) {
             throw new InvalidSignupTokenException(token);
         }
@@ -92,10 +108,14 @@ public class JwtProvider {
 
     private JwtBuilder buildToken(String subject, long expirationMillis) {
         Instant now = Instant.now();
+        return buildToken(subject, now, now.plusMillis(expirationMillis));
+    }
+
+    private JwtBuilder buildToken(String subject, Instant issuedAt, Instant expiresAt) {
         return Jwts.builder()
                 .subject(subject)
-                .issuedAt(Date.from(now))
-                .expiration(Date.from(now.plusMillis(expirationMillis)))
+                .issuedAt(Date.from(issuedAt))
+                .expiration(Date.from(expiresAt))
                 .signWith(secretKey);
     }
 }

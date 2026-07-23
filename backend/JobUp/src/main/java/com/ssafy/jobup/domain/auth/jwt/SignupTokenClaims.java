@@ -4,6 +4,7 @@ import com.ssafy.jobup.domain.auth.entity.OAuthProvider;
 
 public record SignupTokenClaims(
         OAuthProvider provider,
-        String providerUserId
+        String providerUserId,
+        String email
 ) {
 }

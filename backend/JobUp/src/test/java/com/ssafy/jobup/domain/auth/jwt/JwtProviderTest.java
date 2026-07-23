@@ -43,8 +43,8 @@ class JwtProviderTest {
     void createRefreshToken_containsMemberIdAndExpiration() {
         Long memberId = 1L;
 
-        String refreshToken = jwtProvider.createRefreshToken(memberId);
-        Claims claims = parseWithTestKey(refreshToken);
+        RefreshTokenInfo refreshTokenInfo = jwtProvider.createRefreshToken(memberId);
+        Claims claims = parseWithTestKey(refreshTokenInfo.token());
 
         assertThat(claims.getSubject()).isEqualTo(String.valueOf(memberId));
         assertThat(claims.getExpiration())
@@ -52,15 +52,33 @@ class JwtProviderTest {
     }
 
     @Test
-    @DisplayName("signup token을 만들고 파싱하면 provider와 providerUserId를 그대로 돌려받는다")
+    @DisplayName("refresh token 발급 시 반환되는 issuedAt/expiresAt이 토큰의 실제 클레임과 일치한다")
+    void createRefreshToken_returnsMatchingIssuedAtAndExpiresAt() {
+        Long memberId = 1L;
+
+        RefreshTokenInfo refreshTokenInfo = jwtProvider.createRefreshToken(memberId);
+        Claims claims = parseWithTestKey(refreshTokenInfo.token());
+
+        assertThat(refreshTokenInfo.issuedAt().getEpochSecond())
+                .isEqualTo(claims.getIssuedAt().toInstant().getEpochSecond());
+        assertThat(refreshTokenInfo.expiresAt().getEpochSecond())
+                .isEqualTo(claims.getExpiration().toInstant().getEpochSecond());
+        assertThat(refreshTokenInfo.expiresAt())
+                .isEqualTo(refreshTokenInfo.issuedAt().plusMillis(REFRESH_TOKEN_EXPIRATION));
+    }
+
+    @Test
+    @DisplayName("signup token을 만들고 파싱하면 provider, providerUserId, email을 그대로 돌려받는다")
     void createSignupToken_then_parse_returnsOriginalClaims() {
         String providerUserId = "provider_user_id";
+        String email = "test@example.com";
 
-        String signupToken = jwtProvider.createSignupToken(OAuthProvider.KAKAO, providerUserId);
+        String signupToken = jwtProvider.createSignupToken(OAuthProvider.KAKAO, providerUserId, email);
         SignupTokenClaims claims = jwtProvider.validateSignupToken(signupToken);
 
         assertThat(claims.provider()).isEqualTo(OAuthProvider.KAKAO);
         assertThat(claims.providerUserId()).isEqualTo(providerUserId);
+        assertThat(claims.email()).isEqualTo(email);
     }
 
     @Test
@@ -73,11 +91,21 @@ class JwtProviderTest {
     }
 
     @Test
+    @DisplayName("email 클레임이 없는 signup token을 파싱하면 예외가 발생한다")
+    void validateSignupToken_missingEmailClaim_throwsException() {
+        String signupTokenWithoutEmail = jwtProvider.createSignupToken(OAuthProvider.KAKAO, "provider_user_id", null);
+
+        assertThatThrownBy(() -> jwtProvider.validateSignupToken(signupTokenWithoutEmail))
+                .isInstanceOf(InvalidSignupTokenException.class);
+    }
+
+    @Test
     @DisplayName("만료된 signup token을 파싱하면 예외가 발생한다")
     void validateSignupToken_expired_throwsException() {
         JwtProvider expiredTokenProvider = new JwtProvider(
                 SECRET, ACCESS_TOKEN_EXPIRATION, REFRESH_TOKEN_EXPIRATION, -1_000L);
-        String expiredSignupToken = expiredTokenProvider.createSignupToken(OAuthProvider.KAKAO, "provider_user_id");
+        String expiredSignupToken = expiredTokenProvider.createSignupToken(
+                OAuthProvider.KAKAO, "provider_user_id", "test@example.com");
 
         assertThatThrownBy(() -> jwtProvider.validateSignupToken(expiredSignupToken))
                 .isInstanceOf(InvalidSignupTokenException.class);
@@ -89,7 +117,8 @@ class JwtProviderTest {
         JwtProvider otherKeyProvider = new JwtProvider(
                 "other-secret-key-that-is-also-long-enough-1234567890",
                 ACCESS_TOKEN_EXPIRATION, REFRESH_TOKEN_EXPIRATION, SIGNUP_TOKEN_EXPIRATION);
-        String tokenSignedWithOtherKey = otherKeyProvider.createSignupToken(OAuthProvider.KAKAO, "provider_user_id");
+        String tokenSignedWithOtherKey = otherKeyProvider.createSignupToken(
+                OAuthProvider.KAKAO, "provider_user_id", "test@example.com");
 
         assertThatThrownBy(() -> jwtProvider.validateSignupToken(tokenSignedWithOtherKey))
                 .isInstanceOf(InvalidSignupTokenException.class);
