@@ -15,14 +15,18 @@ import org.springframework.web.client.RestClient;
  * access token으로 Naver 엔드포인트에 요청하여 provider_user_id와 email 추출
  */
 @Component
-@RequiredArgsConstructor
 @Slf4j
 public class NaverProviderTokenExtractor implements ProviderTokenExtractor {
 
     private static final String SUCCESS_RESULT_CODE = "00";
 
-    @Qualifier(value = "naverUserInfoRestClient")
     private final RestClient restClient;
+
+    public NaverProviderTokenExtractor(
+            @Qualifier(value = "naverUserInfoRestClient")
+            RestClient restClient) {
+        this.restClient = restClient;
+    }
 
     @Override
     public OAuthProvider getProvider() {

@@ -105,7 +105,7 @@ class AuthControllerIntegrationTest {
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 
-        String signupToken = objectMapper.readTree(loginResponseBody).get("signupToken").asText();
+        String signupToken = objectMapper.readTree(loginResponseBody).get("signupToken").asString();
 
         // 2) 발급받은 signup token으로 회원가입 완료
         SignupRequest signupRequest =

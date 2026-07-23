@@ -10,6 +10,8 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
+
 /**
  * Kakao 담당
  * id token에서 provider_user_id와 email 추출.
@@ -45,8 +47,9 @@ public class KakaoProviderTokenExtractor implements ProviderTokenExtractor {
     }
 
     private void validateAudience(Jwt jwt) {
-        if (!jwt.getAudience().contains(clientId)) {
-            log.warn("Kakao ID token audience mismatch. expected={}, actual={}", clientId, jwt.getAudience());
+        List<String> audience = jwt.getAudience();
+        if (audience == null || !audience.contains(clientId)) {
+            log.warn("Kakao ID token audience mismatch. expected={}, actual={}", clientId, audience);
             throw new InvalidTokenException(jwt.toString());
         }
     }
