@@ -36,13 +36,20 @@ class EmployerHomePage extends ConsumerWidget {
         label: const Text('공고 등록'),
       ),
       body: SafeArea(
-        child: postingsState.when(
-          data: (postings) => postings.isEmpty
-              ? const _EmptyJobPostings()
-              : _JobPostingList(postings: postings),
-          loading: () => const _JobPostingsLoading(),
-          error: (error, stackTrace) => _JobPostingsError(
-            onRetry: () => ref.read(employerJobPostingListProvider.notifier).retry(),
+        // 목록을 아래로 당기면 서버에서 다시 조회한다.
+        // 빈 목록·에러 화면에서도 당길 수 있도록 when() 바깥을 감싼다.
+        child: RefreshIndicator(
+          onRefresh: () =>
+              ref.read(employerJobPostingListProvider.notifier).refresh(),
+          child: postingsState.when(
+            data: (postings) => postings.isEmpty
+                ? const _EmptyJobPostings()
+                : _JobPostingList(postings: postings),
+            loading: () => const _JobPostingsLoading(),
+            error: (error, stackTrace) => _JobPostingsError(
+              onRetry: () =>
+                  ref.read(employerJobPostingListProvider.notifier).retry(),
+            ),
           ),
         ),
       ),
@@ -93,7 +100,7 @@ class _EmptyJobPostings extends StatelessWidget {
   const _EmptyJobPostings();
 
   @override
-  Widget build(BuildContext context) => Center(
+  Widget build(BuildContext context) => _PullToRefreshArea(
     child: Padding(
       padding: const EdgeInsets.symmetric(horizontal: 32),
       child: Column(
@@ -123,7 +130,7 @@ class _JobPostingsError extends StatelessWidget {
   final VoidCallback onRetry;
 
   @override
-  Widget build(BuildContext context) => Center(
+  Widget build(BuildContext context) => _PullToRefreshArea(
     child: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -131,6 +138,26 @@ class _JobPostingsError extends StatelessWidget {
         const SizedBox(height: 8),
         OutlinedButton(onPressed: onRetry, child: const Text('다시 시도')),
       ],
+    ),
+  );
+}
+
+/// 내용이 화면보다 짧아도 당겨서 새로고침이 되도록 만드는 영역.
+/// RefreshIndicator는 스크롤 가능한 자식이 있어야 제스처를 인식하는데,
+/// 빈 목록·에러 화면은 Center라 스크롤이 없어 그냥은 당겨지지 않는다.
+class _PullToRefreshArea extends StatelessWidget {
+  const _PullToRefreshArea({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) => SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: constraints.maxHeight),
+        child: Center(child: child),
+      ),
     ),
   );
 }
