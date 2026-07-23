@@ -1,13 +1,15 @@
 package com.ssafy.jobup.domain.auth.oauth.extractor;
 
 import com.ssafy.jobup.domain.auth.entity.OAuthProvider;
-import com.ssafy.jobup.domain.auth.oauth.exception.ProviderException;
+import com.ssafy.jobup.domain.auth.oauth.exception.InternalProviderException;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
 /**
+ * Naver 담당
  * access token으로 Naver 엔드포인트에 요청하여 provider_user_id 추출
  */
 @Component
@@ -25,7 +27,7 @@ public class NaverProviderUserIdExtractor implements ProviderUserIdExtractor {
     }
 
     @Override
-    public String extract(String token) {
+    public String extract(@NonNull String token) {
         var profile = restClient.get().header("Authorization",
                 "Bearer %s".formatted(token))
                 .retrieve()
@@ -40,7 +42,7 @@ public class NaverProviderUserIdExtractor implements ProviderUserIdExtractor {
                 || !SUCCESS_RESULT_CODE.equals(profile.resultCode())
                 || profile.response() == null
                 || profile.response().id() == null) {
-            throw new ProviderException(String.valueOf(profile));
+            throw new InternalProviderException(String.valueOf(profile));
         }
     }
 

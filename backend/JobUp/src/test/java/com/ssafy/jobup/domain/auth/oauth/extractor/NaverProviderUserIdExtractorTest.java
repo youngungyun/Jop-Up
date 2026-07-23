@@ -1,6 +1,6 @@
 package com.ssafy.jobup.domain.auth.oauth.extractor;
 
-import com.ssafy.jobup.domain.auth.oauth.exception.ProviderException;
+import com.ssafy.jobup.domain.auth.oauth.exception.InternalProviderException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -52,7 +52,7 @@ class NaverProviderUserIdExtractorTest {
                 .andRespond(withSuccess());
 
         assertThatThrownBy(() -> extractor.extract(ACCESS_TOKEN))
-                .isInstanceOf(ProviderException.class);
+                .isInstanceOf(InternalProviderException.class);
     }
 
     @Test
@@ -68,7 +68,7 @@ class NaverProviderUserIdExtractorTest {
                         """, MediaType.APPLICATION_JSON));
 
         assertThatThrownBy(() -> extractor.extract(ACCESS_TOKEN))
-                .isInstanceOf(ProviderException.class);
+                .isInstanceOf(InternalProviderException.class);
     }
 
     @Test
@@ -86,7 +86,7 @@ class NaverProviderUserIdExtractorTest {
                         """, MediaType.APPLICATION_JSON));
 
         assertThatThrownBy(() -> extractor.extract(ACCESS_TOKEN))
-                .isInstanceOf(ProviderException.class);
+                .isInstanceOf(InternalProviderException.class);
     }
 
     @Test
@@ -102,6 +102,6 @@ class NaverProviderUserIdExtractorTest {
                         """, MediaType.APPLICATION_JSON));
 
         assertThatThrownBy(() -> extractor.extract(ACCESS_TOKEN))
-                .isInstanceOf(ProviderException.class);
+                .isInstanceOf(InternalProviderException.class);
     }
 }
