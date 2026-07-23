@@ -7,6 +7,7 @@ import com.ssafy.jobup.domain.auth.dto.response.LoginResponse;
 import com.ssafy.jobup.domain.auth.dto.response.SignupRequiredResponse;
 import com.ssafy.jobup.domain.auth.dto.response.SignupResponse;
 import com.ssafy.jobup.domain.auth.entity.OAuthProvider;
+import com.ssafy.jobup.domain.auth.exception.DuplicatePhoneException;
 import com.ssafy.jobup.domain.auth.jwt.AuthTokens;
 import com.ssafy.jobup.domain.auth.oauth.exception.InternalProviderException;
 import com.ssafy.jobup.domain.auth.oauth.exception.InvalidTokenException;
@@ -124,9 +125,24 @@ class AuthControllerTest {
         mockMvc.perform(post("/api/auth/oauth/signup")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isOk())
+                .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.tokens.accessToken").value("access-token"))
                 .andExpect(jsonPath("$.tokens.refreshToken").value("refresh-token"));
+    }
+
+    @Test
+    @DisplayName("회원가입 - 이미 존재하는 전화번호면 409와 ProblemDetail 반환")
+    void oAuthSignUp_duplicatePhone_returns409() throws Exception {
+        var request = new SignupRequest("signup-token", MemberRole.WORKER, "홍길동", "010-1234-5678");
+        given(authService.signup(request))
+                .willThrow(new DuplicatePhoneException());
+
+        mockMvc.perform(post("/api/auth/oauth/signup")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.title").value("Duplicate Phone"))
+                .andExpect(jsonPath("$.detail").value("이미 가입된 전화번호입니다."));
     }
 
     @Test

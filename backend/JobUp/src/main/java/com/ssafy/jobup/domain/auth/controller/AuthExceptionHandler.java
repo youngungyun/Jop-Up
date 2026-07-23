@@ -1,5 +1,6 @@
 package com.ssafy.jobup.domain.auth.controller;
 
+import com.ssafy.jobup.domain.auth.exception.DuplicatePhoneException;
 import com.ssafy.jobup.domain.auth.oauth.exception.InternalProviderException;
 import com.ssafy.jobup.domain.auth.oauth.exception.InvalidTokenException;
 import com.ssafy.jobup.domain.auth.oauth.exception.OAuthException;
@@ -35,6 +36,15 @@ public class AuthExceptionHandler {
                 HttpStatus.BAD_REQUEST, "알 수 없는 에러가 발생했습니다."
         );
         problem.setTitle("OAuth Error");
+        return problem;
+    }
+
+    @ExceptionHandler(DuplicatePhoneException.class)
+    public ProblemDetail handleDuplicatePhoneException(DuplicatePhoneException e) {
+        var problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.CONFLICT, e.getMessage()
+        );
+        problem.setTitle("Duplicate Phone");
         return problem;
     }
 }

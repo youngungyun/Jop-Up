@@ -8,6 +8,7 @@ import com.ssafy.jobup.domain.auth.dto.response.SignupRequiredResponse;
 import com.ssafy.jobup.domain.auth.dto.response.SignupResponse;
 import com.ssafy.jobup.domain.auth.entity.MemberRefreshToken;
 import com.ssafy.jobup.domain.auth.entity.OAuthAccount;
+import com.ssafy.jobup.domain.auth.exception.DuplicatePhoneException;
 import com.ssafy.jobup.domain.auth.jwt.*;
 import com.ssafy.jobup.domain.auth.oauth.extractor.ProviderTokenExtractorManager;
 import com.ssafy.jobup.domain.auth.oauth.extractor.ProviderUserInfo;
@@ -75,7 +76,10 @@ public class AuthService {
      * @return
      */
     @Transactional
-    public SignupResponse signup(SignupRequest request) {
+    public SignupResponse signup(SignupRequest request) throws
+            DuplicatePhoneException {
+        checkDuplicatePhone(request.phone());
+
         var member = createMember(request);
         var claims = jwtProvider.validateSignupToken(request.signupToken());
         var oAuthAccount = createOAuthAccount(member, claims);
@@ -96,6 +100,13 @@ public class AuthService {
                         refreshTokenInfo.token()
                 )
         );
+    }
+
+    private void checkDuplicatePhone(String phone) {
+        boolean existsPhone = memberRepository.existsByPhone(phone);
+        if (existsPhone) {
+            throw new DuplicatePhoneException();
+        }
     }
 
     private Member createMember(
