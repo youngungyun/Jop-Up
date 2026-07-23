@@ -1,50 +1,41 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/theme/app_theme.dart';
+import '../features/auth/auth_session.dart';
 import '../features/jobs/home_page.dart';
 import '../features/notifications/notifications_page.dart';
 import '../features/profile/profile_page.dart';
 import '../features/schedule/schedule_page.dart';
+import 'app_tab_controller.dart';
 
-class AppFrame extends StatefulWidget {
+class AppFrame extends ConsumerWidget {
   const AppFrame({super.key});
 
   @override
-  State<AppFrame> createState() => _AppFrameState();
-}
-
-enum AppTab { home, schedule, notifications, profile }
-
-class _AppFrameState extends State<AppFrame> {
-  AppTab _selectedTab = AppTab.home;
-  late final List<Widget> _pages;
-
-  @override
-  void initState() {
-    super.initState();
-    _pages = [
-      HomePage(openSchedule: () => _selectTab(AppTab.schedule)),
+  Widget build(BuildContext context, WidgetRef ref) {
+    final selectedTab = ref.watch(appTabProvider);
+    final pages = [
+      HomePage(
+        openSchedule: () =>
+            ref.read(appTabProvider.notifier).select(AppTab.schedule),
+      ),
       const SchedulePage(),
       const NotificationsPage(),
       const ProfilePage(),
     ];
-  }
-
-  void _selectTab(AppTab tab) => setState(() => _selectedTab = tab);
-
-  @override
-  Widget build(BuildContext context) {
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 520),
         child: Scaffold(
           appBar: const JobUpBar(),
-          body: IndexedStack(index: _selectedTab.index, children: _pages),
+          body: IndexedStack(index: selectedTab.index, children: pages),
           bottomNavigationBar: NavigationBar(
-            selectedIndex: _selectedTab.index,
+            selectedIndex: selectedTab.index,
             height: 72,
             labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-            onDestinationSelected: (value) => _selectTab(AppTab.values[value]),
+            onDestinationSelected: (value) =>
+                ref.read(appTabProvider.notifier).select(AppTab.values[value]),
             destinations: const [
               NavigationDestination(
                 icon: Icon(Icons.home_outlined),
@@ -77,13 +68,13 @@ class _AppFrameState extends State<AppFrame> {
   }
 }
 
-class JobUpBar extends StatelessWidget implements PreferredSizeWidget {
+class JobUpBar extends ConsumerWidget implements PreferredSizeWidget {
   const JobUpBar({super.key});
   @override
   Size get preferredSize => const Size.fromHeight(68);
 
   @override
-  Widget build(BuildContext context) => AppBar(
+  Widget build(BuildContext context, WidgetRef ref) => AppBar(
     automaticallyImplyLeading: false,
     backgroundColor: paper,
     surfaceTintColor: Colors.transparent,
@@ -123,5 +114,13 @@ class JobUpBar extends StatelessWidget implements PreferredSizeWidget {
         ),
       ],
     ),
+    actions: [
+      IconButton(
+        tooltip: '로그아웃',
+        onPressed: () => ref.read(authSessionProvider.notifier).signOut(),
+        icon: const Icon(Icons.logout),
+      ),
+      const SizedBox(width: 8),
+    ],
   );
 }

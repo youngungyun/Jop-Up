@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jobup_flutter_proto/main.dart';
 
@@ -12,9 +13,55 @@ Future<void> pumpDebugApp(
   addTearDown(tester.view.resetDevicePixelRatio);
   addTearDown(tester.view.resetPhysicalSize);
 
-  await tester.pumpWidget(const JobUpApp());
+  await tester.pumpWidget(const ProviderScope(child: JobUpApp()));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('카카오로 로그인'));
   await tester.pumpAndSettle();
   expectNoFlutterException(tester, step: '앱 부팅');
+}
+
+/// 고용주(구인자) 흐름 디버그 테스트에서 공통으로 사용하는 앱 부팅 도우미입니다.
+/// 회원가입 -> 역할 선택(구인자) -> 전화번호 인증 -> 가입 완료까지 진행합니다.
+///
+/// 인증번호 전송 후에는 `RecruiterSignUpPage`가 1초 주기 `Timer.periodic`으로
+/// 남은 시간을 갱신하므로, 그 구간에서는 `pumpAndSettle` 대신 `pump()`만
+/// 사용해야 합니다 (그렇지 않으면 타이머가 계속 새 프레임을 요청해 멈추지 않습니다).
+/// 이 패턴은 기존 `test/widget_test.dart`의 구인자 가입 테스트와 동일합니다.
+Future<void> pumpDebugAppAsEmployer(
+  WidgetTester tester, {
+  Size logicalSize = const Size(390, 844),
+}) async {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = logicalSize;
+  addTearDown(tester.view.resetDevicePixelRatio);
+  addTearDown(tester.view.resetPhysicalSize);
+
+  await tester.pumpWidget(const ProviderScope(child: JobUpApp()));
+  await tester.pumpAndSettle();
+
+  await tester.tap(find.text('회원가입'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('카카오로 회원가입'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('사람을 구해요'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('구인자로 계속하기'));
+  await tester.pumpAndSettle();
+
+  await tester.enterText(find.byType(TextFormField).at(0), '테스트 사장님');
+  await tester.enterText(find.byType(TextFormField).at(1), '01099998888');
+  await tester.tap(find.text('인증번호 전송'));
+  await tester.pump();
+  await tester.enterText(
+    find.byKey(const Key('recruiter-verification-code')),
+    '123456',
+  );
+  await tester.tap(find.text('확인'));
+  await tester.pump();
+  await tester.tap(find.text('가입 완료'));
+  await tester.pumpAndSettle();
+
+  expectNoFlutterException(tester, step: '고용주 앱 부팅');
 }
 
 /// 동작 전후를 콘솔에 남기고, Flutter 프레임 예외가 있으면 즉시 실패시킵니다.
