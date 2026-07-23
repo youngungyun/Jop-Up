@@ -1,8 +1,9 @@
 package com.ssafy.jobup.domain.auth.dto.response;
 
+import com.ssafy.jobup.domain.auth.jwt.AuthTokens;
+
 public record LoginResponse (
         boolean isSigned,
-        String accessToken,
-        String refreshToken
+        AuthTokens tokens
 ) implements AuthResult {
 }
