@@ -1,11 +1,18 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/app_providers.dart';
+import '../data/http_job_repository.dart';
 import '../data/job_repository.dart';
-import '../data/mock_job_repository.dart';
 import '../models/job.dart';
 
+/// 로그인·관심지역 조회가 붙기 전 임시 고정 지역(광주 광산구).
+const _temporarySigunguCode = '29200';
+
 final jobRepositoryProvider = Provider<JobRepository>(
-  (ref) => const MockJobRepository(),
+  (ref) => HttpJobRepository(
+    apiClient: ref.watch(apiClientProvider),
+    sigunguCode: _temporarySigunguCode,
+  ),
   name: 'jobRepositoryProvider',
 );
 
@@ -38,5 +45,12 @@ class JobListController extends AsyncNotifier<List<Job>> {
 
   void retry() {
     ref.invalidateSelf();
+  }
+
+  /// 당겨서 새로고침용. RefreshIndicator가 스피너를 언제 감출지 알아야 하므로
+  /// 재조회가 끝날 때까지 기다리는 Future를 돌려준다.
+  Future<void> refresh() {
+    ref.invalidateSelf();
+    return future;
   }
 }

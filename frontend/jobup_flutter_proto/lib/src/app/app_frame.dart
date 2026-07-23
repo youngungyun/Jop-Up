@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/theme/app_theme.dart';
+import '../features/auth/auth_session.dart';
 import '../features/jobs/home_page.dart';
 import '../features/notifications/notifications_page.dart';
 import '../features/profile/profile_page.dart';
@@ -67,13 +68,13 @@ class AppFrame extends ConsumerWidget {
   }
 }
 
-class JobUpBar extends StatelessWidget implements PreferredSizeWidget {
+class JobUpBar extends ConsumerWidget implements PreferredSizeWidget {
   const JobUpBar({super.key});
   @override
   Size get preferredSize => const Size.fromHeight(68);
 
   @override
-  Widget build(BuildContext context) => AppBar(
+  Widget build(BuildContext context, WidgetRef ref) => AppBar(
     automaticallyImplyLeading: false,
     backgroundColor: paper,
     surfaceTintColor: Colors.transparent,
@@ -113,5 +114,13 @@ class JobUpBar extends StatelessWidget implements PreferredSizeWidget {
         ),
       ],
     ),
+    actions: [
+      IconButton(
+        tooltip: '로그아웃',
+        onPressed: () => ref.read(authSessionProvider.notifier).signOut(),
+        icon: const Icon(Icons.logout),
+      ),
+      const SizedBox(width: 8),
+    ],
   );
 }

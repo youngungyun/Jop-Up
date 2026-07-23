@@ -1,0 +1,148 @@
+enum JobPostingStatus {
+  recruiting('모집중'),
+  closed('마감'),
+  canceled('취소');
+
+  const JobPostingStatus(this.label);
+
+  final String label;
+
+  bool get isActionable => this == JobPostingStatus.recruiting;
+}
+
+enum PayType {
+  hourly('시급'),
+  fixed('총 지급액');
+
+  const PayType(this.label);
+
+  final String label;
+}
+
+class ConfirmedApplicant {
+  const ConfirmedApplicant({
+    required this.id,
+    required this.name,
+    required this.confirmedAt,
+  });
+
+  final String id;
+  final String name;
+  final DateTime confirmedAt;
+}
+
+/// 공고 작성 폼에서 입력받는 값. 서버가 없는 동안은 이 값을 그대로
+/// [JobPostingRepository.createJobPosting]에 전달해 Mock에서 [JobPosting]을 만든다.
+///
+/// 의도적으로 성별·연령 조건 필드를 두지 않는다 (원근 작업 우선순위 문서 요구사항).
+class JobPostingDraft {
+  const JobPostingDraft({
+    required this.title,
+    required this.description,
+    required this.workStartAt,
+    required this.workEndAt,
+    required this.location,
+    required this.payType,
+    required this.payAmount,
+    required this.capacity,
+    this.requiredQualification,
+    this.minTrustScore,
+  });
+
+  final String title;
+  final String description;
+  final DateTime workStartAt;
+  final DateTime workEndAt;
+  final String location;
+  final PayType payType;
+  final int payAmount;
+  final int capacity;
+  final String? requiredQualification;
+  final int? minTrustScore;
+}
+
+class JobPosting {
+  const JobPosting({
+    required this.id,
+    required this.title,
+    required this.description,
+    required this.workStartAt,
+    required this.workEndAt,
+    required this.location,
+    required this.payType,
+    required this.payAmount,
+    required this.capacity,
+    required this.status,
+    this.requiredQualification,
+    this.minTrustScore,
+    this.confirmedApplicants = const [],
+  });
+
+  final String id;
+  final String title;
+  final String description;
+  final DateTime workStartAt;
+  final DateTime workEndAt;
+  final String location;
+  final PayType payType;
+  final int payAmount;
+  final int capacity;
+  final JobPostingStatus status;
+  final String? requiredQualification;
+  final int? minTrustScore;
+  final List<ConfirmedApplicant> confirmedApplicants;
+
+  int get confirmedCount => confirmedApplicants.length;
+
+  String get payLabel => '${payType.label} ${_withComma(payAmount)}원';
+
+  String get capacityLabel => '$confirmedCount / $capacity명 확정';
+
+  String get workTimeRangeLabel => _formatWorkRange(workStartAt, workEndAt);
+
+  JobPosting copyWith({
+    JobPostingStatus? status,
+    List<ConfirmedApplicant>? confirmedApplicants,
+  }) => JobPosting(
+    id: id,
+    title: title,
+    description: description,
+    workStartAt: workStartAt,
+    workEndAt: workEndAt,
+    location: location,
+    payType: payType,
+    payAmount: payAmount,
+    capacity: capacity,
+    status: status ?? this.status,
+    requiredQualification: requiredQualification,
+    minTrustScore: minTrustScore,
+    confirmedApplicants: confirmedApplicants ?? this.confirmedApplicants,
+  );
+}
+
+String _withComma(int value) => value
+    .toString()
+    .replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (match) => ',');
+
+const _weekdayLabels = ['월', '화', '수', '목', '금', '토', '일'];
+
+String _formatWorkAt(DateTime dateTime) {
+  final weekday = _weekdayLabels[dateTime.weekday - 1];
+  return '${dateTime.month}월 ${dateTime.day}일($weekday) ${_formatTimeOnly(dateTime)}';
+}
+
+String _formatTimeOnly(DateTime dateTime) {
+  final period = dateTime.hour < 12 ? '오전' : '오후';
+  final hour12 = dateTime.hour % 12 == 0 ? 12 : dateTime.hour % 12;
+  final minute = dateTime.minute.toString().padLeft(2, '0');
+  return '$period $hour12:$minute';
+}
+
+bool _isSameDate(DateTime a, DateTime b) =>
+    a.year == b.year && a.month == b.month && a.day == b.day;
+
+String _formatWorkRange(DateTime start, DateTime end) {
+  final startLabel = _formatWorkAt(start);
+  final endLabel = _isSameDate(start, end) ? _formatTimeOnly(end) : _formatWorkAt(end);
+  return '$startLabel ~ $endLabel';
+}

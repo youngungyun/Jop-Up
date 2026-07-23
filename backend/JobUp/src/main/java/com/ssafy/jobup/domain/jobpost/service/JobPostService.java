@@ -58,6 +58,15 @@ public class JobPostService {
                 .toList();
     }
 
+    // 구인자 관리 (F05): 본인 공고 전부 (마감·취소 포함).
+    public List<JobPostResponse> listByEmployer(Long employerId) {
+        return jobPostRepository
+                .findByEmployerIdOrderByCreatedAtDesc(employerId)
+                .stream()
+                .map(JobPostResponse::from)
+                .toList();
+    }
+
     @Transactional
     public void update(Long id, JobPostUpdateRequest req) {
         JobPost post = findOrThrow(id);

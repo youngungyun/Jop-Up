@@ -117,7 +117,7 @@ class ProfilePage extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               const Text(
-                '486,000원',
+                '486,000포인트',
                 style: TextStyle(
                   color: Colors.white,
                   fontSize: 28,

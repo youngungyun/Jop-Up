@@ -43,10 +43,18 @@ public class JobPostController {
         return jobPostService.get(id);
     }
 
-    // 시군구 기준 공고 목록 (예: /api/job-posts?sigunguCode=29200)
+    // 시군구 기준 공고 목록 — 구직자용, 모집 중(OPEN)만 (예: /api/job-posts?sigunguCode=29200)
     @GetMapping
     public List<JobPostResponse> list(@RequestParam String sigunguCode) {
         return jobPostService.listBySigungu(sigunguCode);
+    }
+
+    // 내 공고 목록 — 구인자용, 모든 상태 포함 (F05)
+    // 인증(F01) 전이라 employerId를 쿼리로 받는다. JWT 도입 시 파라미터만 빼고
+    // 로그인 주체에서 꺼내도록 바꾸면 되며, 경로는 그대로라 클라이언트 수정이 없다.
+    @GetMapping("/my")
+    public List<JobPostResponse> listMine(@RequestParam Long employerId) {
+        return jobPostService.listByEmployer(employerId);
     }
 
     // 공고 수정 — 전체 교체(보낸 값으로 전 필드를 덮어씀) → 204 No Content

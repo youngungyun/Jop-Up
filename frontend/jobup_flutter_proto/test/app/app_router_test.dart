@@ -8,6 +8,8 @@ void main() {
   testWidgets('이름이 지정된 경로로 프로필 화면을 연다', (tester) async {
     await tester.pumpWidget(const ProviderScope(child: JobUpApp()));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('카카오로 로그인'));
+    await tester.pumpAndSettle();
 
     final context = tester.element(find.byType(NavigationBar));
     Navigator.of(context).pushNamed(AppRoutes.profileResume);
@@ -18,6 +20,8 @@ void main() {
 
   testWidgets('알 수 없는 경로는 복구 화면을 표시한다', (tester) async {
     await tester.pumpWidget(const ProviderScope(child: JobUpApp()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('카카오로 로그인'));
     await tester.pumpAndSettle();
 
     final context = tester.element(find.byType(NavigationBar));
