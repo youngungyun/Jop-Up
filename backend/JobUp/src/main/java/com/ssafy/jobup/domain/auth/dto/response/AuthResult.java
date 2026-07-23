@@ -1,4 +1,5 @@
 package com.ssafy.jobup.domain.auth.dto.response;
 
-public interface AuthResult {
+public sealed interface AuthResult
+        permits LoginResponse, SignupRequiredResponse {
 }
