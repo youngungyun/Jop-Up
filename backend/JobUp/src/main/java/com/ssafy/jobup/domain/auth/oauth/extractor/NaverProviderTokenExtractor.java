@@ -10,11 +10,11 @@ import org.springframework.web.client.RestClient;
 
 /**
  * Naver 담당
- * access token으로 Naver 엔드포인트에 요청하여 provider_user_id 추출
+ * access token으로 Naver 엔드포인트에 요청하여 provider_user_id와 email 추출
  */
 @Component
 @RequiredArgsConstructor
-public class NaverProviderUserIdExtractor implements ProviderUserIdExtractor {
+public class NaverProviderTokenExtractor implements ProviderTokenExtractor {
 
     private static final String SUCCESS_RESULT_CODE = "00";
 
@@ -27,14 +27,14 @@ public class NaverProviderUserIdExtractor implements ProviderUserIdExtractor {
     }
 
     @Override
-    public String extract(@NonNull String token) {
+    public ProviderUserInfo extract(@NonNull String token) {
         var profile = restClient.get().header("Authorization",
                 "Bearer %s".formatted(token))
                 .retrieve()
                 .body(NaverProfileResponse.class);
 
         validate(profile);
-        return profile.response().id();
+        return new ProviderUserInfo(profile.response().id(), profile.response().email());
     }
 
     private void validate(NaverProfileResponse profile) {
@@ -48,5 +48,5 @@ public class NaverProviderUserIdExtractor implements ProviderUserIdExtractor {
 
     private record NaverProfileResponse(String resultCode, String message, NaverProfile response) {}
 
-    private record NaverProfile(String id) {}
+    private record NaverProfile(String id, String email) {}
 }

@@ -11,27 +11,27 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
-public class ProviderUserIdExtractorManager {
+public class ProviderTokenExtractorManager {
 
-    private final Map<OAuthProvider, ProviderUserIdExtractor> extractorMap;
+    private final Map<OAuthProvider, ProviderTokenExtractor> extractorMap;
 
-    public ProviderUserIdExtractorManager(List<ProviderUserIdExtractor> extractors) {
+    public ProviderTokenExtractorManager(List<ProviderTokenExtractor> extractors) {
         this.extractorMap = extractors.stream()
                 .collect(Collectors.toMap(
-                        ProviderUserIdExtractor::getProvider,
+                        ProviderTokenExtractor::getProvider,
                         extractor -> extractor
                 ));
     }
 
     /**
-     * Provider에 맞는 ProviderUserIdExtract에게 추출을 위임
+     * Provider에 맞는 ProviderTokenExtractor에게 추출을 위임
      * @param provider OAuth 제공자
      * @param token 제공자로부터 받은 토큰
-     * @return 토큰에서 추출한 provider_user_id
+     * @return 토큰에서 추출한 provider_user_id와 email을 담은 {@link ProviderUserInfo}
      */
-    public String extract(@NonNull OAuthProvider provider, @NonNull String token)
+    public ProviderUserInfo extract(@NonNull OAuthProvider provider, @NonNull String token)
     throws OAuthException {
-        ProviderUserIdExtractor extractor = extractorMap.get(provider);
+        ProviderTokenExtractor extractor = extractorMap.get(provider);
         if (extractor == null) {
             throw new UnsupportedProviderException(provider);
         }

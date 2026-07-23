@@ -56,7 +56,13 @@ public class JwtProvider {
                 .compact();
     }
 
-    public SignupTokenClaims parseSignupToken(String token) {
+    /**
+     * Signup Token 검증
+     * 유효하지 않은 토큰이면 InvalidSignupTokenException 발생
+     * @param token
+     * @return
+     */
+    public SignupTokenClaims validateSignupToken(String token) {
         Claims claims = parseClaims(token);
 
         String type = claims.get(CLAIM_TYPE, String.class);

@@ -57,7 +57,7 @@ class JwtProviderTest {
         String providerUserId = "provider_user_id";
 
         String signupToken = jwtProvider.createSignupToken(OAuthProvider.KAKAO, providerUserId);
-        SignupTokenClaims claims = jwtProvider.parseSignupToken(signupToken);
+        SignupTokenClaims claims = jwtProvider.validateSignupToken(signupToken);
 
         assertThat(claims.provider()).isEqualTo(OAuthProvider.KAKAO);
         assertThat(claims.providerUserId()).isEqualTo(providerUserId);
@@ -65,33 +65,33 @@ class JwtProviderTest {
 
     @Test
     @DisplayName("signup token이 아닌 토큰(access token)을 파싱하면 예외가 발생한다")
-    void parseSignupToken_missingTypeClaim_throwsException() {
+    void validateSignupToken_missingTypeClaim_throwsException() {
         String accessToken = jwtProvider.createAccessToken(1L);
 
-        assertThatThrownBy(() -> jwtProvider.parseSignupToken(accessToken))
+        assertThatThrownBy(() -> jwtProvider.validateSignupToken(accessToken))
                 .isInstanceOf(InvalidSignupTokenException.class);
     }
 
     @Test
     @DisplayName("만료된 signup token을 파싱하면 예외가 발생한다")
-    void parseSignupToken_expired_throwsException() {
+    void validateSignupToken_expired_throwsException() {
         JwtProvider expiredTokenProvider = new JwtProvider(
                 SECRET, ACCESS_TOKEN_EXPIRATION, REFRESH_TOKEN_EXPIRATION, -1_000L);
         String expiredSignupToken = expiredTokenProvider.createSignupToken(OAuthProvider.KAKAO, "provider_user_id");
 
-        assertThatThrownBy(() -> jwtProvider.parseSignupToken(expiredSignupToken))
+        assertThatThrownBy(() -> jwtProvider.validateSignupToken(expiredSignupToken))
                 .isInstanceOf(InvalidSignupTokenException.class);
     }
 
     @Test
     @DisplayName("다른 비밀키로 서명된(변조된) signup token을 파싱하면 예외가 발생한다")
-    void parseSignupToken_invalidSignature_throwsException() {
+    void validateSignupToken_invalidSignature_throwsException() {
         JwtProvider otherKeyProvider = new JwtProvider(
                 "other-secret-key-that-is-also-long-enough-1234567890",
                 ACCESS_TOKEN_EXPIRATION, REFRESH_TOKEN_EXPIRATION, SIGNUP_TOKEN_EXPIRATION);
         String tokenSignedWithOtherKey = otherKeyProvider.createSignupToken(OAuthProvider.KAKAO, "provider_user_id");
 
-        assertThatThrownBy(() -> jwtProvider.parseSignupToken(tokenSignedWithOtherKey))
+        assertThatThrownBy(() -> jwtProvider.validateSignupToken(tokenSignedWithOtherKey))
                 .isInstanceOf(InvalidSignupTokenException.class);
     }
 

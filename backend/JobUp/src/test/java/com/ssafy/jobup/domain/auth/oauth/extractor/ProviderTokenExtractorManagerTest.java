@@ -10,9 +10,9 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-class ProviderUserIdExtractorManagerTest {
+class ProviderTokenExtractorManagerTest {
 
-    ProviderUserIdExtractorManager manager = new ProviderUserIdExtractorManager(
+    ProviderTokenExtractorManager manager = new ProviderTokenExtractorManager(
             List.of()
     );
 

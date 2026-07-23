@@ -1,6 +1,8 @@
 package com.ssafy.jobup.domain.auth.jwt.exception;
 
-public class InvalidSignupTokenException extends RuntimeException {
+import com.ssafy.jobup.domain.auth.oauth.exception.OAuthException;
+
+public class InvalidSignupTokenException extends OAuthException {
     public InvalidSignupTokenException(String token) {
         super("유효하지 않은 signup token입니다: %s".formatted(token));
     }
