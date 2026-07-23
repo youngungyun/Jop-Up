@@ -80,6 +80,11 @@ public class JobPostService {
     }
 
     @Transactional
+    public void close(Long id) {
+        findOrThrow(id).close();
+    }
+
+    @Transactional
     public void cancel(Long id) {
         findOrThrow(id).cancel();
     }

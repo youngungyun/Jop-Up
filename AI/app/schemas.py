@@ -11,3 +11,8 @@ class MessageResponse(BaseModel):
 
 class OCRResponse(BaseModel):
     certificate_names: list[str]
+
+
+class STTResponse(BaseModel):
+    language: str
+    text: str

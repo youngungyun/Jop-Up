@@ -6,7 +6,6 @@ import com.ssafy.jobup.domain.jobpost.dto.JobPostUpdateRequest;
 import com.ssafy.jobup.domain.jobpost.service.JobPostService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -65,8 +64,17 @@ public class JobPostController {
         return ResponseEntity.noContent().build();
     }
 
-    // 공고 취소(상태 전환) → 204 No Content
-    @DeleteMapping("/{id}")
+    // 공고 마감 — 더 이상 지원을 받지 않음 (F05) → 204 No Content
+    // 이미 마감된 공고에 재요청해도 성공으로 처리한다(멱등). 취소·완료된 공고는 409.
+    @PostMapping("/{id}/close")
+    public ResponseEntity<Void> close(@PathVariable Long id) {
+        jobPostService.close(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    // 공고 취소 (F05) → 204 No Content
+    // 행을 지우지 않고 상태만 CANCELED로 바꾼다. 마감된 공고도 취소할 수 있다.
+    @PostMapping("/{id}/cancel")
     public ResponseEntity<Void> cancel(@PathVariable Long id) {
         jobPostService.cancel(id);
         return ResponseEntity.noContent().build();

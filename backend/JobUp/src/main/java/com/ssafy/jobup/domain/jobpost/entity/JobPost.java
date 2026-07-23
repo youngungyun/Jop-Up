@@ -133,8 +133,30 @@ public class JobPost {
         this.applicationDeadline = applicationDeadline;
     }
 
+    // 공고 마감 (F05). 더 이상 지원을 받지 않는 상태로 전환.
+    public void close() {
+        changeStatusTo(JobPostStatus.CLOSED);
+    }
+
     // 공고 취소 (F05). 행 삭제가 아니라 상태 전환.
     public void cancel() {
-        this.status = JobPostStatus.CANCELED;
+        changeStatusTo(JobPostStatus.CANCELED);
+    }
+
+    /**
+     * 상태 전이의 공통 처리.
+     * <p>
+     * 이미 목표 상태면 아무것도 하지 않는다(멱등). 응답이 유실돼 클라이언트가
+     * 재요청하거나 버튼을 두 번 눌러도 실패로 보이지 않게 하기 위함이다.
+     * 전이가 불가능한 상태(취소된 공고를 마감하려는 등)면 거부한다.
+     */
+    private void changeStatusTo(JobPostStatus target) {
+        if (this.status == target) {
+            return;
+        }
+        if (!this.status.canTransitionTo(target)) {
+            throw new IllegalStateTransitionException(this.status, target);
+        }
+        this.status = target;
     }
 }

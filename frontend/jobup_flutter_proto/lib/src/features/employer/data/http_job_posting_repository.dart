@@ -49,14 +49,15 @@ class HttpJobPostingRepository implements JobPostingRepository {
   }
 
   @override
-  Future<JobPosting> closeJobPosting(String id) {
-    // 서버에 마감 API가 아직 없다. 상태 전이 규칙이 정해지면 구현한다.
-    throw const ApiException(message: '공고 마감은 아직 준비 중이에요.');
+  Future<JobPosting> closeJobPosting(String id) async {
+    await apiClient.post('$_basePath/$id/close');
+    // 마감은 204(본문 없음)이므로 갱신된 상태를 다시 읽어온다.
+    return _getById(id);
   }
 
   @override
   Future<JobPosting> cancelJobPosting(String id) async {
-    await apiClient.delete('$_basePath/$id');
+    await apiClient.post('$_basePath/$id/cancel');
     // 취소는 204(본문 없음)이므로 갱신된 상태를 다시 읽어온다.
     return _getById(id);
   }
