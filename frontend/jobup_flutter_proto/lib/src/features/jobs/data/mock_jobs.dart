@@ -2,6 +2,7 @@ import '../models/job.dart';
 
 const jobs = [
   Job(
+    id: 'job-1',
     type: '분류',
     day: '오늘',
     distance: '1.8km',
@@ -14,6 +15,7 @@ const jobs = [
     task: '작은 소포를 번호별로 나누는 일이에요',
   ),
   Job(
+    id: 'job-2',
     type: '진열',
     day: '내일',
     distance: '2.4km',
@@ -26,6 +28,7 @@ const jobs = [
     task: '생필품을 선반에 채우고 매대를 정돈해요',
   ),
   Job(
+    id: 'job-3',
     type: '정리',
     day: '7월 17일',
     distance: '3.1km',

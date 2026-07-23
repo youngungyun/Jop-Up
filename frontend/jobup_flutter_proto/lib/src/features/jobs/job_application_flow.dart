@@ -1,8 +1,13 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/app_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/common_widgets.dart';
 import 'models/job.dart';
+import 'models/job_application.dart';
+import 'providers/job_application_providers.dart';
 
 Future<void> showVoiceSheet(
   BuildContext context,
@@ -85,7 +90,7 @@ Future<void> showJobSheet(BuildContext context, Job job) async {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              '신청하면 바로 확정',
+              '신청 전에 확인해요',
               style: TextStyle(color: blue, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 5),
@@ -108,7 +113,7 @@ Future<void> showJobSheet(BuildContext context, Job job) async {
                   SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      '김영희님은 신청할 수 있어요\n필요한 조건을 모두 갖췄어요.',
+                      '신청 가능 여부와 결과는\n신청할 때 서버에서 확인해요.',
                       style: TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),
@@ -125,7 +130,7 @@ Future<void> showJobSheet(BuildContext context, Job job) async {
             const SizedBox(height: 8),
             const Center(
               child: Text(
-                '신청과 동시에 근무가 확정돼요.',
+                '마감된 경우에는 대기 순번을 알려드려요.',
                 style: TextStyle(fontSize: 12, color: muted),
               ),
             ),
@@ -137,42 +142,68 @@ Future<void> showJobSheet(BuildContext context, Job job) async {
 }
 
 Future<void> showApplyConfirm(BuildContext context, Job job) {
-  return Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (_) => ActionPage(
-        title: '이 일자리를 신청할까요?',
-        subtitle: '신청하면 바로 확정됩니다.\n따로 연락을 기다릴 필요가 없어요.',
-        job: job,
-        notice: '근무 직전에 취소하거나 나오지 않으면 활동 점수가 깎여 다음 신청이 제한될 수 있어요.',
-        action: '신청하고 확정하기',
-        onAction: (pageContext) => Navigator.of(pageContext).pushReplacement(
-          MaterialPageRoute<void>(builder: (_) => SuccessPage(job: job)),
-        ),
-      ),
-    ),
-  );
+  return Navigator.of(
+    context,
+  ).pushNamed(AppRoutes.jobApplicationConfirm, arguments: job);
 }
 
-class ActionPage extends StatelessWidget {
-  const ActionPage({
-    super.key,
-    required this.title,
-    required this.subtitle,
-    required this.job,
-    required this.notice,
-    required this.action,
-    required this.onAction,
-  });
+class JobApplicationPage extends ConsumerWidget {
+  const JobApplicationPage({super.key, required this.job});
 
-  final String title;
-  final String subtitle;
   final Job job;
-  final String notice;
-  final String action;
-  final void Function(BuildContext) onAction;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(jobApplicationProvider);
+    final controller = ref.read(jobApplicationProvider.notifier);
+
+    if (controller.activeJobId != job.id) {
+      return _ApplicationConfirmation(job: job);
+    }
+
+    return state.when(
+      data: (outcome) => switch (outcome) {
+        JobApplicationConfirmed result => _ApplicationResultPage(
+          job: job,
+          icon: Icons.check,
+          title: '근무가 확정됐어요!',
+          message: result.message,
+          applicationId: result.applicationId,
+        ),
+        JobApplicationWaitlisted result => _ApplicationResultPage(
+          job: job,
+          icon: Icons.hourglass_top,
+          title: '대기 ${result.position}번으로 등록됐어요',
+          message: result.message,
+          applicationId: result.applicationId,
+        ),
+        JobApplicationUnavailable result => _ApplicationResultPage(
+          job: job,
+          icon: Icons.info_outline,
+          title: '지금은 신청할 수 없어요',
+          message: result.reason,
+        ),
+        JobApplicationCancelled result => _ApplicationResultPage(
+          job: job,
+          icon: Icons.check_circle_outline,
+          title: result.message,
+          message: result.penaltyNotice ?? '취소 결과가 일정에 반영됐어요.',
+        ),
+        null => _ApplicationConfirmation(job: job),
+      },
+      loading: () => const _ApplicationLoadingPage(),
+      error: (error, stackTrace) => const _ApplicationErrorPage(),
+    );
+  }
+}
+
+class _ApplicationConfirmation extends ConsumerWidget {
+  const _ApplicationConfirmation({required this.job});
+
+  final Job job;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
     appBar: AppBar(title: const Text('신청 전 확인')),
     body: Padding(
       padding: const EdgeInsets.all(20),
@@ -180,12 +211,15 @@ class ActionPage extends StatelessWidget {
         children: [
           const SizedBox(height: 18),
           Text(
-            title,
+            '이 일자리를 신청할까요?',
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.headlineMedium,
           ),
           const SizedBox(height: 10),
-          Text(subtitle, textAlign: TextAlign.center),
+          const Text(
+            '신청 결과는 확정, 대기 또는 신청 불가로 안내돼요.',
+            textAlign: TextAlign.center,
+          ),
           const SizedBox(height: 24),
           SummaryCard(job),
           const SizedBox(height: 14),
@@ -195,13 +229,17 @@ class ActionPage extends StatelessWidget {
               color: const Color(0xFFFFDAD2),
               borderRadius: BorderRadius.circular(16),
             ),
-            child: Text(
-              '꼭 알아두세요\n$notice',
-              style: const TextStyle(height: 1.5),
+            child: const Text(
+              '꼭 알아두세요\n근무 직전에 취소하거나 나오지 않으면 서버 정책에 따라 활동이 제한될 수 있어요.',
+              style: TextStyle(height: 1.5),
             ),
           ),
           const Spacer(),
-          FilledButton(onPressed: () => onAction(context), child: Text(action)),
+          FilledButton(
+            onPressed: () =>
+                ref.read(jobApplicationProvider.notifier).submit(job),
+            child: const Text('신청하기'),
+          ),
           TextButton(
             onPressed: () => Navigator.pop(context),
             child: const Text('돌아가기'),
@@ -212,43 +250,260 @@ class ActionPage extends StatelessWidget {
   );
 }
 
-class SuccessPage extends StatelessWidget {
-  const SuccessPage({super.key, required this.job});
-
-  final Job job;
+class _ApplicationLoadingPage extends StatelessWidget {
+  const _ApplicationLoadingPage();
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(automaticallyImplyLeading: false),
+    body: const Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CircularProgressIndicator(),
+          SizedBox(height: 18),
+          Text('신청 결과를 확인하고 있어요.'),
+        ],
+      ),
+    ),
+  );
+}
+
+class _ApplicationErrorPage extends ConsumerWidget {
+  const _ApplicationErrorPage();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
+    appBar: AppBar(automaticallyImplyLeading: false),
+    body: Padding(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(Icons.wifi_off, size: 64, color: muted),
+          const SizedBox(height: 18),
+          Text(
+            '신청 결과를 확인하지 못했어요',
+            style: Theme.of(context).textTheme.headlineMedium,
+          ),
+          const SizedBox(height: 8),
+          const Text('연결을 확인한 뒤 다시 시도해 주세요.'),
+          const SizedBox(height: 24),
+          FilledButton(
+            onPressed: () => ref.read(jobApplicationProvider.notifier).retry(),
+            child: const Text('다시 시도'),
+          ),
+          const SizedBox(height: 10),
+          const _DebugApplicationPreviewButton(),
+          TextButton(
+            onPressed: () {
+              ref.read(jobApplicationProvider.notifier).reset();
+              Navigator.of(context).popUntil((route) => route.isFirst);
+            },
+            child: const Text('홈으로 돌아가기'),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _ApplicationResultPage extends ConsumerWidget {
+  const _ApplicationResultPage({
+    required this.job,
+    required this.icon,
+    required this.title,
+    required this.message,
+    this.applicationId,
+  });
+
+  final Job job;
+  final IconData icon;
+  final String title;
+  final String message;
+  final String? applicationId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
     appBar: AppBar(automaticallyImplyLeading: false),
     body: Padding(
       padding: const EdgeInsets.all(20),
       child: Column(
         children: [
           const Spacer(),
-          const CircleAvatar(
+          CircleAvatar(
             radius: 42,
             backgroundColor: blue,
-            child: Icon(Icons.check, size: 48, color: Colors.white),
+            child: Icon(icon, size: 48, color: Colors.white),
           ),
           const SizedBox(height: 20),
-          Text('근무가 확정됐어요!', style: Theme.of(context).textTheme.headlineMedium),
-          const SizedBox(height: 8),
-          const Text(
-            '이제 시간에 맞춰 가시기만 하면 돼요.\n시작 전에 다시 알려드릴게요.',
+          Text(
+            title,
             textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.headlineMedium,
           ),
+          const SizedBox(height: 8),
+          Text(message, textAlign: TextAlign.center),
           const SizedBox(height: 24),
           SummaryCard(job),
           const Spacer(),
+          const _DebugApplicationPreviewButton(),
+          if (kDebugMode) const SizedBox(height: 10),
           FilledButton(
-            onPressed: () =>
-                Navigator.of(context).popUntil((route) => route.isFirst),
+            onPressed: () {
+              ref.read(jobApplicationProvider.notifier).reset();
+              Navigator.of(context).popUntil((route) => route.isFirst);
+            },
             child: const Text('홈으로 돌아가기'),
           ),
-          const SizedBox(height: 12),
+          if (applicationId case final id?)
+            TextButton(
+              onPressed: () => _confirmCancellation(context, ref, id),
+              child: const Text('신청 취소하기'),
+            )
+          else
+            const SizedBox(height: 12),
         ],
       ),
     ),
+  );
+
+  Future<void> _confirmCancellation(
+    BuildContext context,
+    WidgetRef ref,
+    String applicationId,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('신청을 취소할까요?'),
+        content: const Text('취소 시점에 따른 제한이나 불이익은 서버의 취소 결과로 안내해요.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('계속 참여하기'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('신청 취소'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      await ref.read(jobApplicationProvider.notifier).cancel(applicationId);
+    }
+  }
+}
+
+class _DebugApplicationPreviewButton extends ConsumerWidget {
+  const _DebugApplicationPreviewButton();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!kDebugMode) return const SizedBox.shrink();
+
+    return OutlinedButton.icon(
+      onPressed: () => _showPreviewSheet(context, ref),
+      icon: const Icon(Icons.visibility_outlined),
+      label: const Text('다른 신청 결과 미리보기'),
+    );
+  }
+
+  Future<void> _showPreviewSheet(BuildContext context, WidgetRef ref) {
+    final controller = ref.read(jobApplicationProvider.notifier);
+    final applicationId = 'preview-${controller.activeJobId ?? 'application'}';
+
+    return showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '개발용 신청 결과 미리보기',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 8),
+              const Text('실제 신청이나 서버 데이터는 변경하지 않아요.'),
+              const SizedBox(height: 12),
+              _PreviewTile(
+                label: '확정 결과 보기',
+                icon: Icons.check_circle_outline,
+                onTap: () => _select(
+                  sheetContext,
+                  () => controller.debugPreview(
+                    JobApplicationConfirmed(applicationId: applicationId),
+                  ),
+                ),
+              ),
+              _PreviewTile(
+                label: '대기 결과 보기',
+                icon: Icons.hourglass_top,
+                onTap: () => _select(
+                  sheetContext,
+                  () => controller.debugPreview(
+                    JobApplicationWaitlisted(
+                      applicationId: applicationId,
+                      position: 3,
+                    ),
+                  ),
+                ),
+              ),
+              _PreviewTile(
+                label: '신청 불가 결과 보기',
+                icon: Icons.info_outline,
+                onTap: () => _select(
+                  sheetContext,
+                  () => controller.debugPreview(
+                    const JobApplicationUnavailable(
+                      reason: '필수 자격 조건을 충족하지 못했어요.',
+                    ),
+                  ),
+                ),
+              ),
+              _PreviewTile(
+                label: '오류 결과 보기',
+                icon: Icons.wifi_off,
+                onTap: () =>
+                    _select(sheetContext, controller.debugPreviewError),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _select(BuildContext context, VoidCallback update) {
+    Navigator.pop(context);
+    update();
+  }
+}
+
+class _PreviewTile extends StatelessWidget {
+  const _PreviewTile({
+    required this.label,
+    required this.icon,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    contentPadding: EdgeInsets.zero,
+    leading: Icon(icon, color: blue),
+    title: Text(label),
+    trailing: const Icon(Icons.chevron_right),
+    onTap: onTap,
   );
 }
 

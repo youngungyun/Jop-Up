@@ -1,31 +1,30 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/common_widgets.dart';
-import 'data/mock_jobs.dart';
 import 'job_application_flow.dart';
 import 'models/job.dart';
+import 'providers/job_providers.dart';
 import 'widgets/job_card.dart';
 
-class HomePage extends StatefulWidget {
+class HomePage extends ConsumerWidget {
   const HomePage({super.key, required this.openSchedule});
 
   final VoidCallback openSchedule;
 
   @override
-  State<HomePage> createState() => _HomePageState();
-}
+  Widget build(BuildContext context, WidgetRef ref) {
+    final selectedFilter = ref.watch(jobFilterProvider);
+    final jobsState = ref.watch(jobListProvider);
 
-class _HomePageState extends State<HomePage> {
-  JobFilter _selectedFilter = JobFilter.all;
-
-  @override
-  Widget build(BuildContext context) {
-    final visibleJobs = jobs.where(
-      (job) => job.filters.contains(_selectedFilter),
-    );
-
-    return ListView(
+    // 목록을 아래로 당기면 서버에서 다시 조회한다.
+    // 다른 사용자가 공고를 올리거나 취소해도 화면이 낡은 채로 남지 않도록.
+    return RefreshIndicator(
+      onRefresh: () => ref.read(jobListProvider.notifier).refresh(),
+      child: ListView(
+      // 내용이 짧아도 당길 수 있도록.
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
       children: [
         const Text(
@@ -40,12 +39,14 @@ class _HomePageState extends State<HomePage> {
         const SizedBox(height: 18),
         const _LocationCard(),
         const SizedBox(height: 16),
-        _TodayScheduleCard(onOpenSchedule: widget.openSchedule),
+        _TodayScheduleCard(onOpenSchedule: openSchedule),
         const SizedBox(height: 16),
         _VoiceSearchButton(
           onPressed: () => showVoiceSheet(
             context,
-            () => setState(() => _selectedFilter = JobFilter.available),
+            () => ref
+                .read(jobFilterProvider.notifier)
+                .select(JobFilter.available),
           ),
         ),
         const SizedBox(height: 28),
@@ -60,9 +61,9 @@ class _HomePageState extends State<HomePage> {
                     padding: const EdgeInsets.only(right: 8),
                     child: ChoiceChip(
                       label: Text(filter.label),
-                      selected: _selectedFilter == filter,
+                      selected: selectedFilter == filter,
                       onSelected: (_) =>
-                          setState(() => _selectedFilter = filter),
+                          ref.read(jobFilterProvider.notifier).select(filter),
                     ),
                   ),
                 )
@@ -70,15 +71,127 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
         const SizedBox(height: 12),
-        ...visibleJobs.map(
-          (job) => Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: JobCard(job: job, onTap: () => showJobSheet(context, job)),
-          ),
+        ...jobsState.when(
+          data: (jobs) => jobs.isEmpty
+              ? [
+                  _EmptyJobs(
+                    isFiltered: selectedFilter != JobFilter.all,
+                    onResetFilter: () => ref
+                        .read(jobFilterProvider.notifier)
+                        .select(JobFilter.all),
+                  )
+                ]
+              : jobs
+                    .map(
+                      (job) => Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: JobCard(
+                          job: job,
+                          onTap: () => showJobSheet(context, job),
+                        ),
+                      ),
+                    )
+                    .toList(),
+          loading: () => const [_JobsLoading()],
+          error: (error, stackTrace) => [
+            _JobsError(
+              onRetry: () => ref.read(jobListProvider.notifier).retry(),
+            ),
+          ],
         ),
       ],
+      ),
     );
   }
+}
+
+class _JobsLoading extends StatelessWidget {
+  const _JobsLoading();
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.symmetric(vertical: 32),
+    child: Center(child: CircularProgressIndicator()),
+  );
+}
+
+class _EmptyJobs extends StatelessWidget {
+  const _EmptyJobs({required this.isFiltered, required this.onResetFilter});
+
+  final bool isFiltered;
+  final VoidCallback onResetFilter;
+
+  @override
+  Widget build(BuildContext context) {
+    if (isFiltered) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 40),
+        child: Column(
+          children: [
+            const Icon(Icons.search_off, size: 48, color: Colors.black26),
+            const SizedBox(height: 16),
+            Text(
+              '선택한 기준에 맞는 공고가 없어요',
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              '다른 지역에는 모집 중인 공고가 있어요.\n기준을 바꾸거나 전체 공고를 확인해 보세요.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.black54, height: 1.5),
+            ),
+            const SizedBox(height: 24),
+            OutlinedButton(
+              onPressed: onResetFilter,
+              child: const Text('조건 초기화'),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 48),
+      child: Column(
+        children: [
+          const Icon(Icons.assignment_late_outlined, size: 48, color: Colors.black26),
+          const SizedBox(height: 16),
+          Text(
+            '아직 등록된 공고가 없어요',
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            '새 공고가 올라오면 여기에서 볼 수 있어요.\n잠시 후 다시 확인해 주세요.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.black54, height: 1.5),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _JobsError extends StatelessWidget {
+  const _JobsError({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 24),
+    child: Column(
+      children: [
+        const Text('일자리를 불러오지 못했어요.'),
+        const SizedBox(height: 8),
+        OutlinedButton(onPressed: onRetry, child: const Text('다시 시도')),
+      ],
+    ),
+  );
 }
 
 class _LocationCard extends StatelessWidget {
