@@ -18,11 +18,13 @@ import com.ssafy.jobup.domain.member.entity.Member;
 import com.ssafy.jobup.domain.member.entity.MemberStatus;
 import com.ssafy.jobup.domain.member.repository.MemberRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class AuthService {
 
     private final ProviderTokenExtractorManager extractorManager;
@@ -56,6 +58,7 @@ public class AuthService {
                     var accessToken = jwtProvider.createAccessToken(memberId);
                     var refreshTokenInfo = jwtProvider.createRefreshToken(memberId);
 
+                    log.info("Existing Member. Member ID: {}", memberId);
                     return new LoginResponse(
                             true,
                             new AuthTokens(
@@ -64,10 +67,13 @@ public class AuthService {
                             )
                     );
                 })
-                .orElseGet(() -> new SignupRequiredResponse(
-                        false,
-                        jwtProvider.createSignupToken(
-                                request.provider(), providerUserId, email)));
+                .orElseGet(() -> {
+                    log.info("Signup Required.");
+                    return new SignupRequiredResponse(
+                            false,
+                            jwtProvider.createSignupToken(
+                                    request.provider(), providerUserId, email));
+                });
     }
 
     /**
@@ -105,6 +111,7 @@ public class AuthService {
     private void checkDuplicatePhone(String phone) {
         boolean existsPhone = memberRepository.existsByPhone(phone);
         if (existsPhone) {
+            log.warn("Signed reject. Duplicated Phone");
             throw new DuplicatePhoneException();
         }
     }

@@ -3,6 +3,7 @@ package com.ssafy.jobup.domain.auth.oauth.extractor;
 import com.ssafy.jobup.domain.auth.entity.OAuthProvider;
 import com.ssafy.jobup.domain.auth.oauth.exception.OAuthException;
 import com.ssafy.jobup.domain.auth.oauth.exception.UnsupportedProviderException;
+import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
 import org.springframework.stereotype.Service;
 
@@ -11,6 +12,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
+@Slf4j
 public class ProviderTokenExtractorManager {
 
     private final Map<OAuthProvider, ProviderTokenExtractor> extractorMap;
@@ -33,8 +35,10 @@ public class ProviderTokenExtractorManager {
     throws OAuthException {
         ProviderTokenExtractor extractor = extractorMap.get(provider);
         if (extractor == null) {
+            log.warn("Unsupported Provider: {}", provider);
             throw new UnsupportedProviderException(provider);
         }
+        log.info("OAuth Provider: {}", provider);
         return extractor.extract(token);
     }
 }

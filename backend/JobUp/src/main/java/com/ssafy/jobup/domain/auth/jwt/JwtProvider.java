@@ -7,6 +7,7 @@ import io.jsonwebtoken.JwtBuilder;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -16,6 +17,7 @@ import java.time.Instant;
 import java.util.Date;
 
 @Component
+@Slf4j
 public class JwtProvider {
 
     private static final String CLAIM_TYPE = "type";
@@ -90,6 +92,7 @@ public class JwtProvider {
         try {
             return new SignupTokenClaims(OAuthProvider.valueOf(providerName), claims.getSubject(), email);
         } catch (IllegalArgumentException e) {
+            log.warn("Signup token parsing failed: {}", e.getMessage());
             throw new InvalidSignupTokenException(token);
         }
     }

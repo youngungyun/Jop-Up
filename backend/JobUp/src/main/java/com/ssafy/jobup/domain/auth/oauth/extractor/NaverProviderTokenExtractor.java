@@ -4,6 +4,7 @@ import com.ssafy.jobup.domain.auth.entity.OAuthProvider;
 import com.ssafy.jobup.domain.auth.oauth.exception.InternalProviderException;
 import com.ssafy.jobup.domain.auth.oauth.exception.InvalidTokenException;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
@@ -15,6 +16,7 @@ import org.springframework.web.client.RestClient;
  */
 @Component
 @RequiredArgsConstructor
+@Slf4j
 public class NaverProviderTokenExtractor implements ProviderTokenExtractor {
 
     private static final String SUCCESS_RESULT_CODE = "00";
@@ -47,14 +49,20 @@ public class NaverProviderTokenExtractor implements ProviderTokenExtractor {
             InvalidTokenException, InternalProviderException
     {
         if (profile == null) {
+            log.error("Naver profile is null. token prefix = {}", getTokenPrefix(token));
             throw new InternalProviderException(String.valueOf(profile));
         }
         if (!SUCCESS_RESULT_CODE.equals(profile.resultCode())) {
             throw new InvalidTokenException(token);
         }
         if (profile.response() == null || profile.response().id() == null) {
+            log.error("Naver profile response is null. token prefix = {}", getTokenPrefix(token));
             throw new InternalProviderException(String.valueOf(profile));
         }
+    }
+
+    private String getTokenPrefix(String token) {
+        return token.substring(0, Math.min(8, token.length()));
     }
 
     private record NaverProfileResponse(String resultCode, String message, NaverProfile response) {}
