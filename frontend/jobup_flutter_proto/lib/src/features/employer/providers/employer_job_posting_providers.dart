@@ -1,12 +1,20 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/app_providers.dart';
+import '../data/http_job_posting_repository.dart';
 import '../data/job_posting_repository.dart';
-import '../data/mock_job_posting_repository.dart';
 import '../models/job_posting.dart';
 
+/// 인증(F01) 도입 전 임시 고용주 id. 로그인이 붙으면 서버가 토큰에서 꺼내므로 제거한다.
+/// member 테이블의 실제 id와 일치해야 한다 — 다르면 공고 생성 시 FK 위반이 난다.
+const _temporaryEmployerId = 1;
+
 final jobPostingRepositoryProvider = Provider<JobPostingRepository>(
-  (ref) => MockJobPostingRepository(),
+  (ref) => HttpJobPostingRepository(
+    apiClient: ref.watch(apiClientProvider),
+    employerId: _temporaryEmployerId,
+  ),
   name: 'jobPostingRepositoryProvider',
 );
 
@@ -45,6 +53,13 @@ class EmployerJobPostingListController extends AsyncNotifier<List<JobPosting>> {
 
   void retry() {
     ref.invalidateSelf();
+  }
+
+  /// 당겨서 새로고침용. RefreshIndicator가 스피너를 언제 감출지 알아야 하므로
+  /// 재조회가 끝날 때까지 기다리는 Future를 돌려준다.
+  Future<void> refresh() {
+    ref.invalidateSelf();
+    return future;
   }
 
   Future<void> createJobPosting(JobPostingDraft draft) async {

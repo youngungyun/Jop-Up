@@ -21,6 +21,17 @@
 backend-test:
   extends: .backend-common
   stage: verify
+  services:
+    - name: mysql:8.4
+      alias: mysql
+  variables:
+    MYSQL_DATABASE: jobup
+    MYSQL_USER: jobup_ci
+    MYSQL_PASSWORD: jobup_ci_password
+    MYSQL_ROOT_PASSWORD: root_ci_password
+    SPRING_DATASOURCE_URL: 'jdbc:mysql://mysql:3306/jobup?serverTimezone=Asia/Seoul&characterEncoding=UTF-8&allowPublicKeyRetrieval=true&useSSL=false'
+    SPRING_DATASOURCE_USERNAME: jobup_ci
+    SPRING_DATASOURCE_PASSWORD: jobup_ci_password
   script:
     - ./gradlew check --no-daemon
   artifacts:

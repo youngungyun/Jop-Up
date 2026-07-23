@@ -18,7 +18,13 @@ class HomePage extends ConsumerWidget {
     final selectedFilter = ref.watch(jobFilterProvider);
     final jobsState = ref.watch(jobListProvider);
 
-    return ListView(
+    // 목록을 아래로 당기면 서버에서 다시 조회한다.
+    // 다른 사용자가 공고를 올리거나 취소해도 화면이 낡은 채로 남지 않도록.
+    return RefreshIndicator(
+      onRefresh: () => ref.read(jobListProvider.notifier).refresh(),
+      child: ListView(
+      // 내용이 짧아도 당길 수 있도록.
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
       children: [
         const Text(
@@ -94,6 +100,7 @@ class HomePage extends ConsumerWidget {
           ],
         ),
       ],
+      ),
     );
   }
 }

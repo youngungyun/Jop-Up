@@ -5,11 +5,31 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
+import cv2
 from paddleocr import PaddleOCR
 from pypdf import PdfReader
 
 
 PDF_PATH = Path(__file__).parent.parent / "image" / "adsp자격증.pdf"
+# ponytail: 고정 5% 여백 제거; 촬영 각도가 큰 경우 문서 윤곽선 검출로 교체한다.
+BODY_CROP_MARGIN = 0.05
+CERTIFICATE_SUFFIXES = (
+    "산업기사",
+    "기술사",
+    "기능장",
+    "기능사",
+    "관리사",
+    "조리사",
+    "상담사",
+    "지도사",
+    "전문가",
+    "개발자",
+    "기사",
+    "1급",
+    "2급",
+    "3급",
+)
+CERTIFICATE_LABELS = ("종목및등급", "자격종목", "자격증명", "자격명", "종목명", "취득당시")
 ocr: PaddleOCR | None = None
 
 
@@ -21,7 +41,7 @@ def _get_ocr() -> PaddleOCR:
             text_detection_model_name="PP-OCRv5_server_det",
             text_recognition_model_name="korean_PP-OCRv5_mobile_rec",
             text_det_limit_side_len=1536,
-            enable_mkldnn=False,
+            use_textline_orientation=True,
             device="gpu:0"
         )
     return ocr
@@ -37,7 +57,60 @@ def _extract_pdf_text(path: Path) -> list[dict[str, float | int | str]]:
     ]
 
 
-def extract_text(source_path: str | Path) -> list[dict[str, float | int | str]]:
+def _crop_body(path: Path):
+    """이미지 가장자리의 장식과 테두리를 제외한 본문 영역을 반환한다."""
+    image = cv2.imread(str(path))
+    if image is None:
+        raise ValueError(f"이미지를 읽을 수 없습니다: {path}")
+
+    height, width = image.shape[:2]
+    margin_x = int(width * BODY_CROP_MARGIN)
+    margin_y = int(height * BODY_CROP_MARGIN)
+    return image[margin_y : height - margin_y, margin_x : width - margin_x]
+
+
+def extract_certificate_names(texts: list[dict[str, float | int | str]]) -> list[str]:
+    """OCR 결과에서 자격증 접미사로 끝나는 자격증명만 반환한다."""
+    names = []
+    for item in texts:
+        text = "".join(str(item["text"]).split())
+        for label in CERTIFICATE_LABELS:
+            if text.startswith(label):
+                text = text.removeprefix(label).lstrip(":-")
+                break
+        if text.endswith(CERTIFICATE_SUFFIXES):
+            names.append(text)
+
+    refined_names = []
+    for name in names:
+        shared_names = [
+            _common_suffix(name, other)
+            for other in names
+            if other != name
+        ]
+        shared_names = [
+            shared_name
+            for shared_name in shared_names
+            if shared_name.endswith(CERTIFICATE_SUFFIXES)
+            and len(shared_name) > max(len(suffix) for suffix in CERTIFICATE_SUFFIXES)
+        ]
+        refined_names.append(max(shared_names, key=len) if shared_names else name)
+    return list(dict.fromkeys(refined_names))
+
+
+def _common_suffix(left: str, right: str) -> str:
+    """두 문자열의 가장 긴 공통 접미사를 반환한다."""
+    length = 0
+    for left_char, right_char in zip(reversed(left), reversed(right)):
+        if left_char != right_char:
+            break
+        length += 1
+    return left[-length:] if length else ""
+
+
+def extract_text(
+    source_path: str | Path, crop_body: bool = True
+) -> list[dict[str, float | int | str]]:
     """PDF 텍스트를 우선 추출하고, 비어 있으면 OCR 결과를 반환한다."""
     path = Path(source_path)
     if not path.is_file():
@@ -46,9 +119,10 @@ def extract_text(source_path: str | Path) -> list[dict[str, float | int | str]]:
     if path.suffix.lower() == ".pdf" and (pdf_text := _extract_pdf_text(path)):
         return pdf_text
 
+    ocr_input = _crop_body(path) if crop_body and path.suffix.lower() != ".pdf" else str(path)
     return [
         {"page": (result["page_index"] or 0) + 1, "text": text, "confidence": float(score)}
-        for result in _get_ocr().predict(str(path))
+        for result in _get_ocr().predict(ocr_input)
         for text, score in zip(result["rec_texts"], result["rec_scores"])
     ]
 
