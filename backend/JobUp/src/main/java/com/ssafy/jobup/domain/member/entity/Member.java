@@ -29,6 +29,9 @@ public class Member extends BaseEntity {
     @Column(nullable = false, length = 100)
     private String phone;
 
+    @Column(nullable = false, length = 100)
+    private String name;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)
     private MemberStatus status;
@@ -42,9 +45,14 @@ public class Member extends BaseEntity {
     private List<MemberRefreshToken> refreshTokens = new ArrayList<>();
 
     @Builder
-    private Member(MemberRole role, String phone, MemberStatus status) {
+    private Member(MemberRole role, String phone, String name, MemberStatus status) {
         this.role = role;
         this.phone = phone;
+        this.name = name;
         this.status = status;
+    }
+
+    public void assignOAuthAccount(OAuthAccount oAuthAccount) {
+        this.oAuthAccount = oAuthAccount;
     }
 }
