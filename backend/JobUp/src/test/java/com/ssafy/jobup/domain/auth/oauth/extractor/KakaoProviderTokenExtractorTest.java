@@ -3,7 +3,7 @@ package com.ssafy.jobup.domain.auth.oauth.extractor;
 import java.util.Date;
 import javax.crypto.SecretKey;
 
-import com.ssafy.jobup.domain.auth.oauth.exception.InvalidIdTokenException;
+import com.ssafy.jobup.domain.auth.oauth.exception.InvalidTokenException;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -50,7 +50,7 @@ class KakaoProviderTokenExtractorTest {
 
 
         assertThatThrownBy(() -> extractor.extract(idToken))
-                .isInstanceOf(InvalidIdTokenException.class);
+                .isInstanceOf(InvalidTokenException.class);
     }
 
     /**

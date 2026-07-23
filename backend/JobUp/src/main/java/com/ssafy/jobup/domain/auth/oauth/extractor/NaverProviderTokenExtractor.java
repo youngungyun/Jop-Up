@@ -2,6 +2,7 @@ package com.ssafy.jobup.domain.auth.oauth.extractor;
 
 import com.ssafy.jobup.domain.auth.entity.OAuthProvider;
 import com.ssafy.jobup.domain.auth.oauth.exception.InternalProviderException;
+import com.ssafy.jobup.domain.auth.oauth.exception.InvalidTokenException;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -33,15 +34,25 @@ public class NaverProviderTokenExtractor implements ProviderTokenExtractor {
                 .retrieve()
                 .body(NaverProfileResponse.class);
 
-        validate(profile);
+        validate(profile, token);
         return new ProviderUserInfo(profile.response().id(), profile.response().email());
     }
 
-    private void validate(NaverProfileResponse profile) {
-        if (profile == null
-                || !SUCCESS_RESULT_CODE.equals(profile.resultCode())
-                || profile.response() == null
-                || profile.response().id() == null) {
+    /**
+     * Naver 응답 검증.
+     * profile 자체가 없거나 성공인데도 응답 형태가 이상하면 provider 쪽 문제로 보고 InternalProviderException을,
+     * resultCode가 실패면 토큰 자체가 유효하지 않다는 뜻이라 InvalidTokenException을 던진다.
+     */
+    private void validate(NaverProfileResponse profile, String token) throws
+            InvalidTokenException, InternalProviderException
+    {
+        if (profile == null) {
+            throw new InternalProviderException(String.valueOf(profile));
+        }
+        if (!SUCCESS_RESULT_CODE.equals(profile.resultCode())) {
+            throw new InvalidTokenException(token);
+        }
+        if (profile.response() == null || profile.response().id() == null) {
             throw new InternalProviderException(String.valueOf(profile));
         }
     }

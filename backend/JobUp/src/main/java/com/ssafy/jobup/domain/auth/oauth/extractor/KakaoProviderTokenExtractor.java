@@ -1,7 +1,7 @@
 package com.ssafy.jobup.domain.auth.oauth.extractor;
 
 import com.ssafy.jobup.domain.auth.entity.OAuthProvider;
-import com.ssafy.jobup.domain.auth.oauth.exception.InvalidIdTokenException;
+import com.ssafy.jobup.domain.auth.oauth.exception.InvalidTokenException;
 import org.jspecify.annotations.NonNull;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -29,7 +29,7 @@ public class KakaoProviderTokenExtractor implements ProviderTokenExtractor {
     }
 
     @Override
-    public ProviderUserInfo extract(@NonNull String token) throws InvalidIdTokenException {
+    public ProviderUserInfo extract(@NonNull String token) throws InvalidTokenException {
         Jwt jwt = jwtDecoder.decode(token);
         validateAudience(jwt);
         return new ProviderUserInfo(jwt.getSubject(), jwt.getClaimAsString("email"));
@@ -37,7 +37,7 @@ public class KakaoProviderTokenExtractor implements ProviderTokenExtractor {
 
     private void validateAudience(Jwt jwt) {
         if (!jwt.getAudience().contains(clientId)) {
-            throw new InvalidIdTokenException(jwt.toString());
+            throw new InvalidTokenException(jwt.toString());
         }
     }
 }

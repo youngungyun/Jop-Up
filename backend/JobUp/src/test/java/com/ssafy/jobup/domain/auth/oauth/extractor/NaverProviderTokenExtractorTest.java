@@ -1,6 +1,7 @@
 package com.ssafy.jobup.domain.auth.oauth.extractor;
 
 import com.ssafy.jobup.domain.auth.oauth.exception.InternalProviderException;
+import com.ssafy.jobup.domain.auth.oauth.exception.InvalidTokenException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -93,7 +94,7 @@ class NaverProviderTokenExtractorTest {
     }
 
     @Test
-    @DisplayName("resultCode가 성공(00)이 아니면 예외가 발생한다")
+    @DisplayName("resultCode가 성공(00)이 아니면 토큰이 유효하지 않다는 예외가 발생한다")
     void extract_failureResultCode_throwsException() {
         mockServer.expect(requestTo(USER_INFO_URI))
                 .andRespond(withSuccess("""
@@ -105,6 +106,6 @@ class NaverProviderTokenExtractorTest {
                         """, MediaType.APPLICATION_JSON));
 
         assertThatThrownBy(() -> extractor.extract(ACCESS_TOKEN))
-                .isInstanceOf(InternalProviderException.class);
+                .isInstanceOf(InvalidTokenException.class);
     }
 }

@@ -8,7 +8,7 @@ import com.ssafy.jobup.domain.auth.entity.OAuthAccount;
 import com.ssafy.jobup.domain.auth.entity.OAuthProvider;
 import com.ssafy.jobup.domain.auth.jwt.JwtProvider;
 import com.ssafy.jobup.domain.auth.jwt.RefreshTokenInfo;
-import com.ssafy.jobup.domain.auth.oauth.exception.InvalidIdTokenException;
+import com.ssafy.jobup.domain.auth.oauth.exception.InvalidTokenException;
 import com.ssafy.jobup.domain.auth.oauth.exception.OAuthException;
 import com.ssafy.jobup.domain.auth.oauth.extractor.ProviderTokenExtractorManager;
 import com.ssafy.jobup.domain.auth.oauth.extractor.ProviderUserInfo;
@@ -49,7 +49,7 @@ class AuthServiceTest {
     @DisplayName("잘못된 토큰으로 OAuthException 예외 발생")
     void loginIfExistingMember_invalid_token_extract_exception() {
         given(extractorManager.extract(OAuthProvider.KAKAO, "token"))
-                .willThrow(InvalidIdTokenException.class);
+                .willThrow(InvalidTokenException.class);
         var request = createRequest();
         assertThatThrownBy(() -> {
             authService.loginIfExistingMember(request);
