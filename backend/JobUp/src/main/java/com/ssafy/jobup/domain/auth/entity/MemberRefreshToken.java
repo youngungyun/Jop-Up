@@ -29,7 +29,6 @@ public class MemberRefreshToken {
     comment = "해싱된 리프레시 토큰")
     private String tokenHash;
 
-    @CreationTimestamp
     @Column(name = "issued_at", nullable = false, updatable = false)
     private Instant issuedAt;
 
@@ -40,9 +39,12 @@ public class MemberRefreshToken {
     private @Nullable Instant revokedAt;
 
     @Builder
-    private MemberRefreshToken(Member member, String tokenHash, Instant expiresAt) {
+    private MemberRefreshToken(Member member, String tokenHash,
+                               Instant issuedAt,
+                               Instant expiresAt) {
         this.member = member;
         this.tokenHash = tokenHash;
+        this.issuedAt = issuedAt;
         this.expiresAt = expiresAt;
     }
 }

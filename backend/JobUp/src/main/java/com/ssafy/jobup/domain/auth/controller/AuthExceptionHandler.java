@@ -1,0 +1,40 @@
+package com.ssafy.jobup.domain.auth.controller;
+
+import com.ssafy.jobup.domain.auth.oauth.exception.InternalProviderException;
+import com.ssafy.jobup.domain.auth.oauth.exception.InvalidTokenException;
+import com.ssafy.jobup.domain.auth.oauth.exception.OAuthException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+@RestControllerAdvice
+public class AuthExceptionHandler {
+
+    @ExceptionHandler(InvalidTokenException.class)
+    public ProblemDetail handleInvalidTokenException(InvalidTokenException exception) {
+        var problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.BAD_REQUEST, "유효하지 않은 토큰입니다."
+        );
+        problem.setTitle("Invalid Token");
+        return problem;
+    }
+
+    @ExceptionHandler(InternalProviderException.class)
+    public ProblemDetail handleInternalProviderException(InternalProviderException e) {
+        var problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.INTERNAL_SERVER_ERROR, "서버에 문제가 발생했습니다."
+        );
+        problem.setTitle("OAuth Provider Error");
+        return problem;
+    }
+
+    @ExceptionHandler(OAuthException.class)
+    public ProblemDetail handleOAuthException(OAuthException e) {
+        var problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.BAD_REQUEST, "알 수 없는 에러가 발생했습니다."
+        );
+        problem.setTitle("OAuth Error");
+        return problem;
+    }
+}
