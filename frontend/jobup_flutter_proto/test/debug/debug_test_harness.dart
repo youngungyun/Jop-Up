@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jobup_flutter_proto/main.dart';
+import 'package:jobup_flutter_proto/src/features/address/data/mock_address_repository.dart';
+import 'package:jobup_flutter_proto/src/features/address/providers/address_providers.dart';
 import 'package:jobup_flutter_proto/src/features/employer/data/mock_job_posting_repository.dart';
 import 'package:jobup_flutter_proto/src/features/employer/providers/employer_job_posting_providers.dart';
 import 'package:jobup_flutter_proto/src/features/jobs/data/mock_job_repository.dart';
@@ -72,6 +74,9 @@ Future<void> pumpDebugAppAsEmployer(
             jobRepositoryProvider.overrideWithValue(const MockJobRepository()),
             jobPostingRepositoryProvider.overrideWithValue(
               MockJobPostingRepository(),
+            ),
+            addressRepositoryProvider.overrideWithValue(
+              const MockAddressRepository(),
             ),
           ],
           child: app,

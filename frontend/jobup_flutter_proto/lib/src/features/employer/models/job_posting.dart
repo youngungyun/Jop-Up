@@ -47,6 +47,11 @@ class JobPostingDraft {
     required this.capacity,
     this.requiredQualification,
     this.minTrustScore,
+    this.zipCode,
+    this.bcode,
+    this.sigunguCode,
+    this.sido,
+    this.sigungu,
   });
 
   final String title;
@@ -59,6 +64,15 @@ class JobPostingDraft {
   final int capacity;
   final String? requiredQualification;
   final int? minTrustScore;
+
+  /// 주소 검색에서 항목을 선택했을 때만 채워진다. 직접 타이핑만 하고 검색
+  /// 결과를 고르지 않았다면 전부 null — 이 경우 서버 요청 시 기본 행정구역
+  /// 코드로 대체된다([HttpJobPostingRepository._toCreateBody] 참고).
+  final String? zipCode;
+  final String? bcode;
+  final String? sigunguCode;
+  final String? sido;
+  final String? sigungu;
 }
 
 class JobPosting {

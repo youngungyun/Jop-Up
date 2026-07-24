@@ -73,7 +73,8 @@ class HttpJobPostingRepository implements JobPostingRepository {
 
   Map<String, Object?> _toCreateBody(JobPostingDraft draft) {
     // 폼의 location 한 줄을 서버의 주소 필드들로 나눠 담는다.
-    // 주소 검색 연동 전이라 행정구역 코드는 기본값(광주 광산구)을 쓴다.
+    // 주소 검색(GET /api/addresses)에서 항목을 선택했으면 그 값을 쓰고,
+    // 직접 타이핑만 했다면(검색 결과를 고르지 않음) 기본값(광주 광산구)으로 채운다.
     return {
       'employerId': employerId,
       'title': draft.title,
@@ -83,10 +84,10 @@ class HttpJobPostingRepository implements JobPostingRepository {
       'pay': draft.payAmount,
       'addressBase': draft.location,
       'addressDetail': null,
-      'bcode': _defaultBcode,
-      'sigunguCode': _defaultSigunguCode,
-      'sido': _defaultSido,
-      'sigungu': _defaultSigungu,
+      'bcode': draft.bcode ?? _defaultBcode,
+      'sigunguCode': draft.sigunguCode ?? _defaultSigunguCode,
+      'sido': draft.sido ?? _defaultSido,
+      'sigungu': draft.sigungu ?? _defaultSigungu,
       'recruitCount': draft.capacity,
       'applicationDeadline': _toServerDateTime(draft.workStartAt),
     };
