@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jobup_flutter_proto/main.dart';
 import 'package:jobup_flutter_proto/src/features/jobs/data/job_application_repository.dart';
+import 'package:jobup_flutter_proto/src/features/jobs/data/mock_job_repository.dart';
 import 'package:jobup_flutter_proto/src/features/jobs/models/job.dart';
 import 'package:jobup_flutter_proto/src/features/jobs/models/job_application.dart';
 import 'package:jobup_flutter_proto/src/features/jobs/providers/job_application_providers.dart';
+import 'package:jobup_flutter_proto/src/features/jobs/providers/job_providers.dart';
 
 void main() {
   testWidgets('마감된 공고 신청 결과로 대기 순번을 표시한다', (tester) async {
@@ -119,6 +121,7 @@ Future<void> _openApplication(
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        jobRepositoryProvider.overrideWithValue(const MockJobRepository()),
         jobApplicationRepositoryProvider.overrideWithValue(repository),
       ],
       child: const JobUpApp(),
