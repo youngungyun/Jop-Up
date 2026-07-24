@@ -15,6 +15,7 @@ import com.ssafy.jobup.domain.auth.oauth.extractor.ProviderUserInfo;
 import com.ssafy.jobup.domain.auth.repository.MemberRefreshTokenRepository;
 import com.ssafy.jobup.domain.auth.repository.OAuthAccountRepository;
 import com.ssafy.jobup.domain.member.entity.Member;
+import com.ssafy.jobup.domain.member.entity.MemberRole;
 import com.ssafy.jobup.domain.member.entity.MemberStatus;
 import com.ssafy.jobup.domain.member.repository.MemberRepository;
 import lombok.RequiredArgsConstructor;
@@ -53,9 +54,11 @@ public class AuthService {
 
         return oAuthAccountRepository.findByProviderAndProviderUserId(request.provider(), providerUserId)
                 .<AuthResult>map(oAuthAccount -> {
-                    Long memberId = oAuthAccount.getMember().getId();
+                    Member member = oAuthAccount.getMember();
+                    Long memberId = member.getId();
+                    MemberRole role = member.getRole();
 
-                    var accessToken = jwtProvider.createAccessToken(memberId);
+                    var accessToken = jwtProvider.createAccessToken(memberId, role);
                     var refreshTokenInfo = jwtProvider.createRefreshToken(memberId);
 
                     log.info("Existing Member. Member ID: {}", memberId);
@@ -93,7 +96,7 @@ public class AuthService {
         // cascade로 oAuthAccount까지 함께 저장
         var savedMember = memberRepository.save(member);
 
-        var accessToken = jwtProvider.createAccessToken(savedMember.getId());
+        var accessToken = jwtProvider.createAccessToken(savedMember.getId(), savedMember.getRole());
         var refreshTokenInfo = jwtProvider.createRefreshToken(savedMember.getId());
 
         var memberRefreshToken = createMemberRefreshToken(member, refreshTokenInfo);

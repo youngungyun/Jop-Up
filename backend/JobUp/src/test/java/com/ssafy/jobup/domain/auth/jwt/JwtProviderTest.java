@@ -2,6 +2,8 @@ package com.ssafy.jobup.domain.auth.jwt;
 
 import com.ssafy.jobup.domain.auth.entity.OAuthProvider;
 import com.ssafy.jobup.domain.auth.jwt.exception.InvalidSignupTokenException;
+import com.ssafy.jobup.domain.member.entity.MemberRole;
+import com.ssafy.jobup.global.security.exception.InvalidAccessTokenException;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
@@ -26,14 +28,15 @@ class JwtProviderTest {
             SECRET, ACCESS_TOKEN_EXPIRATION, REFRESH_TOKEN_EXPIRATION, SIGNUP_TOKEN_EXPIRATION);
 
     @Test
-    @DisplayName("access token의 subject는 memberId, 만료시간은 설정값대로 발급된다")
-    void createAccessToken_containsMemberIdAndExpiration() {
+    @DisplayName("access token의 subject는 memberId, role 클레임과 만료시간은 설정값대로 발급된다")
+    void createAccessToken_containsMemberIdAndRoleAndExpiration() {
         Long memberId = 1L;
 
-        String accessToken = jwtProvider.createAccessToken(memberId);
+        String accessToken = jwtProvider.createAccessToken(memberId, MemberRole.WORKER);
         Claims claims = parseWithTestKey(accessToken);
 
         assertThat(claims.getSubject()).isEqualTo(String.valueOf(memberId));
+        assertThat(claims.get("role", String.class)).isEqualTo(MemberRole.WORKER.name());
         assertThat(claims.getExpiration())
                 .isCloseTo(new Date(System.currentTimeMillis() + ACCESS_TOKEN_EXPIRATION), 5_000);
     }
@@ -84,7 +87,7 @@ class JwtProviderTest {
     @Test
     @DisplayName("signup token이 아닌 토큰(access token)을 파싱하면 예외가 발생한다")
     void validateSignupToken_missingTypeClaim_throwsException() {
-        String accessToken = jwtProvider.createAccessToken(1L);
+        String accessToken = jwtProvider.createAccessToken(1L, MemberRole.WORKER);
 
         assertThatThrownBy(() -> jwtProvider.validateSignupToken(accessToken))
                 .isInstanceOf(InvalidSignupTokenException.class);
@@ -122,6 +125,64 @@ class JwtProviderTest {
 
         assertThatThrownBy(() -> jwtProvider.validateSignupToken(tokenSignedWithOtherKey))
                 .isInstanceOf(InvalidSignupTokenException.class);
+    }
+
+    @Test
+    @DisplayName("access token을 만들고 검증하면 원래의 memberId와 role을 그대로 돌려받는다")
+    void createAccessToken_then_validate_returnsOriginalMemberIdAndRole() {
+        Long memberId = 1L;
+
+        String accessToken = jwtProvider.createAccessToken(memberId, MemberRole.WORKER);
+        JwtProvider.AccessTokenClaims claims = jwtProvider.validateAccessToken(accessToken);
+
+        assertThat(claims.memberId()).isEqualTo(memberId);
+        assertThat(claims.role()).isEqualTo(MemberRole.WORKER.name());
+    }
+
+    @Test
+    @DisplayName("access token이 아닌 토큰(signup token)을 검증하면 예외가 발생한다")
+    void validateAccessToken_signupToken_throwsException() {
+        String signupToken = jwtProvider.createSignupToken(OAuthProvider.KAKAO, "provider_user_id", "test@example.com");
+
+        assertThatThrownBy(() -> jwtProvider.validateAccessToken(signupToken))
+                .isInstanceOf(InvalidAccessTokenException.class);
+    }
+
+    @Test
+    @DisplayName("만료된 access token을 검증하면 예외가 발생한다")
+    void validateAccessToken_expired_throwsException() {
+        JwtProvider expiredTokenProvider = new JwtProvider(
+                SECRET, -1_000L, REFRESH_TOKEN_EXPIRATION, SIGNUP_TOKEN_EXPIRATION);
+        String expiredAccessToken = expiredTokenProvider.createAccessToken(1L, MemberRole.WORKER);
+
+        assertThatThrownBy(() -> jwtProvider.validateAccessToken(expiredAccessToken))
+                .isInstanceOf(InvalidAccessTokenException.class);
+    }
+
+    @Test
+    @DisplayName("다른 비밀키로 서명된(변조된) access token을 검증하면 예외가 발생한다")
+    void validateAccessToken_invalidSignature_throwsException() {
+        JwtProvider otherKeyProvider = new JwtProvider(
+                "other-secret-key-that-is-also-long-enough-1234567890",
+                ACCESS_TOKEN_EXPIRATION, REFRESH_TOKEN_EXPIRATION, SIGNUP_TOKEN_EXPIRATION);
+        String tokenSignedWithOtherKey = otherKeyProvider.createAccessToken(1L, MemberRole.WORKER);
+
+        assertThatThrownBy(() -> jwtProvider.validateAccessToken(tokenSignedWithOtherKey))
+                .isInstanceOf(InvalidAccessTokenException.class);
+    }
+
+    @Test
+    @DisplayName("형식이 잘못된 문자열을 access token으로 검증하면 예외가 발생한다")
+    void validateAccessToken_malformedToken_throwsException() {
+        assertThatThrownBy(() -> jwtProvider.validateAccessToken("this-is-not-a-jwt"))
+                .isInstanceOf(InvalidAccessTokenException.class);
+    }
+
+    @Test
+    @DisplayName("빈 문자열을 access token으로 검증하면 예외가 발생한다")
+    void validateAccessToken_blankToken_throwsException() {
+        assertThatThrownBy(() -> jwtProvider.validateAccessToken(""))
+                .isInstanceOf(InvalidAccessTokenException.class);
     }
 
     private Claims parseWithTestKey(String token) {

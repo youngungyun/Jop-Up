@@ -2,6 +2,9 @@ package com.ssafy.jobup.domain.auth.jwt;
 
 import com.ssafy.jobup.domain.auth.entity.OAuthProvider;
 import com.ssafy.jobup.domain.auth.jwt.exception.InvalidSignupTokenException;
+import com.ssafy.jobup.domain.auth.jwt.exception.JwtParseException;
+import com.ssafy.jobup.domain.member.entity.MemberRole;
+import com.ssafy.jobup.global.security.exception.InvalidAccessTokenException;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtBuilder;
 import io.jsonwebtoken.JwtException;
@@ -23,6 +26,7 @@ public class JwtProvider {
     private static final String CLAIM_TYPE = "type";
     private static final String CLAIM_PROVIDER = "provider";
     private static final String CLAIM_EMAIL = "email";
+    private static final String CLAIM_ROLE = "role";
     private static final String SIGNUP_TOKEN_TYPE = "SIGNUP";
 
     private final SecretKey secretKey;
@@ -42,8 +46,9 @@ public class JwtProvider {
         this.signupTokenExpirationMillis = signupTokenExpirationMillis;
     }
 
-    public String createAccessToken(Long memberId) {
+    public String createAccessToken(Long memberId, MemberRole role) {
         return buildToken(String.valueOf(memberId), accessTokenExpirationMillis)
+                .claim(CLAIM_ROLE, role.name())
                 .compact();
     }
 
@@ -79,9 +84,13 @@ public class JwtProvider {
      * @param token
      * @return
      */
-    public SignupTokenClaims validateSignupToken(String token) {
-        Claims claims = parseClaims(token);
-
+    public SignupTokenClaims validateSignupToken(String token) throws InvalidSignupTokenException {
+        Claims claims;
+        try {
+            claims = parseToken(token);
+        } catch (JwtParseException exception) {
+            throw new InvalidSignupTokenException(token);
+        }
         String type = claims.get(CLAIM_TYPE, String.class);
         String providerName = claims.get(CLAIM_PROVIDER, String.class);
         String email = claims.get(CLAIM_EMAIL, String.class);
@@ -97,15 +106,31 @@ public class JwtProvider {
         }
     }
 
-    private Claims parseClaims(String token) {
+    /**
+     * 액세스 토큰 검증
+     * @return 검증 후 토큰에서 추출한 memberId와 role
+     */
+    public AccessTokenClaims validateAccessToken(String accessToken) throws InvalidAccessTokenException {
+        try {
+            Claims claims = parseToken(accessToken);
+            return new AccessTokenClaims(
+                    Long.parseLong(claims.getSubject()),
+                    claims.get("role", String.class)
+            );
+        } catch (JwtParseException | NumberFormatException exception) {
+            throw new InvalidAccessTokenException(accessToken);
+        }
+    }
+
+    private Claims parseToken(String token) throws JwtParseException {
         try {
             return Jwts.parser()
                     .verifyWith(secretKey)
                     .build()
                     .parseSignedClaims(token)
                     .getPayload();
-        } catch (JwtException | IllegalArgumentException e) {
-            throw new InvalidSignupTokenException(token);
+        } catch (JwtException | IllegalArgumentException exception) {
+            throw new JwtParseException(token);
         }
     }
 
@@ -120,5 +145,11 @@ public class JwtProvider {
                 .issuedAt(Date.from(issuedAt))
                 .expiration(Date.from(expiresAt))
                 .signWith(secretKey);
+    }
+
+    public record AccessTokenClaims(
+            Long memberId,
+            String role
+    ) {
     }
 }

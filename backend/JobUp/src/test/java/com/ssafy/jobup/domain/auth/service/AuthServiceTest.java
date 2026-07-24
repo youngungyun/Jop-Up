@@ -88,7 +88,7 @@ class AuthServiceTest {
         given(oAuthAccountRepository.findByProviderAndProviderUserId(
                 request.provider(), providerUserId))
                 .willReturn(Optional.of(createOAuthAccount(memberId, request.provider(), providerUserId)));
-        given(jwtProvider.createAccessToken(memberId)).willReturn("access-token");
+        given(jwtProvider.createAccessToken(memberId, MemberRole.WORKER)).willReturn("access-token");
         given(jwtProvider.createRefreshToken(memberId))
                 .willReturn(new RefreshTokenInfo("refresh-token", Instant.now(), Instant.now().plusSeconds(3600)));
 
