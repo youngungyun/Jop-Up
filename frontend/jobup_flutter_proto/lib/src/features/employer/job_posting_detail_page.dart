@@ -70,7 +70,7 @@ class _DetailBody extends ConsumerWidget {
     final isPending = ref.watch(
       employerPendingActionIdsProvider.select((ids) => ids.contains(posting.id)),
     );
-    final canAct = posting.status.isActionable && !isPending;
+    final canAct = posting.status.isCancelable && !isPending;
 
     return ListView(
       padding: const EdgeInsets.all(20),
@@ -129,44 +129,30 @@ class _DetailBody extends ConsumerWidget {
           label: const Text('출퇴근 QR 표시'),
         ),
         const SizedBox(height: 28),
-        if (posting.status.isActionable) ...[
-          OutlinedButton(
-            onPressed: canAct ? () => _handleClose(context, ref) : null,
+        // 마감 버튼은 두지 않는다. 공고 등록 시 정한 모집 마감기한에 서버가 자동으로 마감한다.
+        // 취소는 마감된 뒤에도 근무 시작 전까지 가능하다.
+        if (posting.status.isCancelable) ...[
+          TextButton(
+            onPressed: canAct ? () => _handleCancel(context, ref) : null,
             child: isPending
                 ? const SizedBox(
                     width: 18,
                     height: 18,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Text('공고 마감'),
-          ),
-          const SizedBox(height: 10),
-          TextButton(
-            onPressed: canAct ? () => _handleCancel(context, ref) : null,
-            child: const Text('공고 취소', style: TextStyle(color: Color(0xFFBA1A1A))),
+                : const Text('공고 취소', style: TextStyle(color: Color(0xFFBA1A1A))),
           ),
         ] else
-          Text('이 공고는 이미 ${posting.status.label} 처리되었어요.', style: const TextStyle(color: muted)),
+          const Text('취소된 공고예요.', style: TextStyle(color: muted)),
       ],
     );
-  }
-
-  Future<void> _handleClose(BuildContext context, WidgetRef ref) async {
-    final confirmed = await _confirmDialog(
-      context,
-      title: '공고를 마감할까요?',
-      message: '마감하면 더 이상 새로운 지원을 받을 수 없어요.',
-    );
-    if (!confirmed) return;
-    await ref.read(employerJobPostingListProvider.notifier).closeJobPosting(posting.id);
-    if (context.mounted) showAppSnackBar(context, '공고를 마감했어요.');
   }
 
   Future<void> _handleCancel(BuildContext context, WidgetRef ref) async {
     final confirmed = await _confirmDialog(
       context,
       title: '공고를 취소할까요?',
-      message: '취소하면 이 공고는 다시 모집할 수 없어요.',
+      message: '취소하면 이 공고는 다시 모집할 수 없어요. 확정자에게 안내가 나가요.',
     );
     if (!confirmed) return;
     await ref.read(employerJobPostingListProvider.notifier).cancelJobPosting(posting.id);

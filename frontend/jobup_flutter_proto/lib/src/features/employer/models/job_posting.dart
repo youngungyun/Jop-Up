@@ -7,7 +7,13 @@ enum JobPostingStatus {
 
   final String label;
 
-  bool get isActionable => this == JobPostingStatus.recruiting;
+  /// 아직 지원을 받는 중인지. 배지 강조 등 표시용.
+  bool get isRecruiting => this == JobPostingStatus.recruiting;
+
+  /// 구인자가 아직 취소할 수 있는 상태인지.
+  /// 마감된 공고도 근무 시작 전까지는 취소할 수 있다(26.07.23 확정).
+  /// 실제 가능 여부는 서버가 근무 시작 시각까지 보고 최종 판정한다.
+  bool get isCancelable => this != JobPostingStatus.canceled;
 }
 
 enum PayType {
@@ -41,6 +47,7 @@ class JobPostingDraft {
     required this.description,
     required this.workStartAt,
     required this.workEndAt,
+    required this.applicationDeadline,
     required this.location,
     required this.payType,
     required this.payAmount,
@@ -58,6 +65,11 @@ class JobPostingDraft {
   final String description;
   final DateTime workStartAt;
   final DateTime workEndAt;
+
+  /// 모집 마감 일시. 이 시각이 지나면 서버가 공고를 자동으로 마감한다(26.07.23 확정).
+  /// 구인자가 직접 마감하는 기능은 없으므로, 이 값이 모집 종료의 유일한 기준이다.
+  final DateTime applicationDeadline;
+
   final String location;
   final PayType payType;
   final int payAmount;

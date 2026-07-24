@@ -35,8 +35,10 @@ class _JobPostingFormPageState extends State<JobPostingFormPage> {
   PayType _payType = PayType.hourly;
   DateTime? _workStartAt;
   DateTime? _workEndAt;
+  DateTime? _applicationDeadline;
   String? _workStartError;
   String? _workEndError;
+  String? _deadlineError;
 
   /// 주소 검색에서 항목을 고르면 채워진다. 고른 뒤 텍스트를 더 고치면
   /// 표시된 문구와 어긋나므로 [_onLocationEdited]에서 비운다.
@@ -128,27 +130,73 @@ class _JobPostingFormPageState extends State<JobPostingFormPage> {
     });
   }
 
+  /// 모집 마감 일시. 근무 시작보다 늦을 수 없다(서버 CHECK 제약과 동일한 규칙).
+  Future<void> _pickDeadline() async {
+    final now = DateTime.now();
+    final date = await showDatePicker(
+      context: context,
+      initialDate: _applicationDeadline ?? _workStartAt ?? now,
+      firstDate: now,
+      lastDate: now.add(const Duration(days: 365)),
+    );
+    if (date == null || !mounted) return;
+
+    final time = await showTimePicker(
+      context: context,
+      initialTime: _applicationDeadline != null
+          ? TimeOfDay(
+              hour: _applicationDeadline!.hour,
+              minute: _applicationDeadline!.minute,
+            )
+          : TimeOfDay.now(),
+    );
+    if (time == null || !mounted) return;
+
+    setState(() {
+      _applicationDeadline =
+          DateTime(date.year, date.month, date.day, time.hour, time.minute);
+      _deadlineError = null;
+    });
+  }
+
   void _submit() {
     final formIsValid = _formKey.currentState?.validate() ?? false;
 
     final start = _workStartAt;
     final end = _workEndAt;
+    final deadline = _applicationDeadline;
     String? startError = start == null ? '근무 시작 일시를 선택해 주세요.' : null;
     String? endError = end == null ? '근무 종료 일시를 선택해 주세요.' : null;
+    String? deadlineError = deadline == null ? '모집 마감 일시를 선택해 주세요.' : null;
     if (start != null && end != null && !end.isAfter(start)) {
       endError = '근무 종료는 시작 이후로 선택해 주세요.';
+    }
+    if (deadline != null && start != null && deadline.isAfter(start)) {
+      deadlineError = '모집 마감은 근무 시작 전으로 선택해 주세요.';
+    }
+    if (deadline != null && !deadline.isAfter(DateTime.now())) {
+      deadlineError = '모집 마감은 지금 이후로 선택해 주세요.';
     }
     setState(() {
       _workStartError = startError;
       _workEndError = endError;
+      _deadlineError = deadlineError;
     });
-    if (!formIsValid || start == null || end == null || endError != null) return;
+    if (!formIsValid ||
+        start == null ||
+        end == null ||
+        deadline == null ||
+        endError != null ||
+        deadlineError != null) {
+      return;
+    }
 
     final draft = JobPostingDraft(
       title: _titleController.text.trim(),
       description: _descriptionController.text.trim(),
       workStartAt: start,
       workEndAt: end,
+      applicationDeadline: deadline,
       location: _locationController.text.trim(),
       payType: _payType,
       payAmount: int.parse(_payAmountController.text.trim()),
@@ -213,6 +261,14 @@ class _JobPostingFormPageState extends State<JobPostingFormPage> {
               placeholder: '종료 날짜와 시간을 선택해 주세요',
               errorText: _workEndError,
               onTap: _pickWorkEnd,
+            ),
+            const SizedBox(height: 16),
+            _WorkAtField(
+              label: '모집 마감 (필수)',
+              text: _applicationDeadline?.toEmployerFormLabel,
+              placeholder: '언제까지 지원을 받을지 선택해 주세요',
+              errorText: _deadlineError,
+              onTap: _pickDeadline,
             ),
             const SizedBox(height: 16),
             _AddressSearchField(
