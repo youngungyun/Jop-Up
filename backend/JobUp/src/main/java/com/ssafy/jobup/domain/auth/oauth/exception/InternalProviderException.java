@@ -1,0 +1,7 @@
+package com.ssafy.jobup.domain.auth.oauth.exception;
+
+public class InternalProviderException extends OAuthException {
+    public InternalProviderException(String token) {
+        super("유저 정보를 가져오는데 실패했습니다. %s".formatted(token));
+    }
+}

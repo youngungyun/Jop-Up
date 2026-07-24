@@ -1,6 +1,7 @@
 package com.ssafy.jobup.domain.auth.oauth.extractor;
 
-import com.ssafy.jobup.domain.auth.oauth.exception.ProviderException;
+import com.ssafy.jobup.domain.auth.oauth.exception.InternalProviderException;
+import com.ssafy.jobup.domain.auth.oauth.exception.InvalidTokenException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -13,20 +14,21 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
-class NaverProviderUserIdExtractorTest {
+class NaverProviderTokenExtractorTest {
 
     private static final String USER_INFO_URI = "https://openapi.naver.com/v1/nid/me";
     private static final String ACCESS_TOKEN = "access_token";
 
     private final RestClient.Builder restClientBuilder = RestClient.builder().baseUrl(USER_INFO_URI);
     private final MockRestServiceServer mockServer = MockRestServiceServer.bindTo(restClientBuilder).build();
-    private final NaverProviderUserIdExtractor extractor =
-            new NaverProviderUserIdExtractor(restClientBuilder.build());
+    private final NaverProviderTokenExtractor extractor =
+            new NaverProviderTokenExtractor(restClientBuilder.build());
 
     @Test
-    @DisplayName("access token으로 Naver 프로필을 조회해 provider_user_id를 추출한다")
+    @DisplayName("access token으로 Naver 프로필을 조회해 provider_user_id와 email을 추출한다")
     void extract_providerUserId() {
         String providerUserId = "provider_user_id";
+        String email = "test@example.com";
 
         mockServer.expect(requestTo(USER_INFO_URI))
                 .andExpect(header("Authorization", "Bearer " + ACCESS_TOKEN))
@@ -35,14 +37,16 @@ class NaverProviderUserIdExtractorTest {
                           "resultCode": "00",
                           "message": "success",
                           "response": {
-                            "id": "%s"
+                            "id": "%s",
+                            "email": "%s"
                           }
                         }
-                        """.formatted(providerUserId), MediaType.APPLICATION_JSON));
+                        """.formatted(providerUserId, email), MediaType.APPLICATION_JSON));
 
-        String extractResult = extractor.extract(ACCESS_TOKEN);
+        ProviderUserInfo extractResult = extractor.extract(ACCESS_TOKEN);
 
-        assertThat(extractResult).isEqualTo(providerUserId);
+        assertThat(extractResult.providerUserId()).isEqualTo(providerUserId);
+        assertThat(extractResult.email()).isEqualTo(email);
     }
 
     @Test
@@ -52,7 +56,7 @@ class NaverProviderUserIdExtractorTest {
                 .andRespond(withSuccess());
 
         assertThatThrownBy(() -> extractor.extract(ACCESS_TOKEN))
-                .isInstanceOf(ProviderException.class);
+                .isInstanceOf(InternalProviderException.class);
     }
 
     @Test
@@ -68,7 +72,7 @@ class NaverProviderUserIdExtractorTest {
                         """, MediaType.APPLICATION_JSON));
 
         assertThatThrownBy(() -> extractor.extract(ACCESS_TOKEN))
-                .isInstanceOf(ProviderException.class);
+                .isInstanceOf(InternalProviderException.class);
     }
 
     @Test
@@ -86,11 +90,11 @@ class NaverProviderUserIdExtractorTest {
                         """, MediaType.APPLICATION_JSON));
 
         assertThatThrownBy(() -> extractor.extract(ACCESS_TOKEN))
-                .isInstanceOf(ProviderException.class);
+                .isInstanceOf(InternalProviderException.class);
     }
 
     @Test
-    @DisplayName("resultCode가 성공(00)이 아니면 예외가 발생한다")
+    @DisplayName("resultCode가 성공(00)이 아니면 토큰이 유효하지 않다는 예외가 발생한다")
     void extract_failureResultCode_throwsException() {
         mockServer.expect(requestTo(USER_INFO_URI))
                 .andRespond(withSuccess("""
@@ -102,6 +106,6 @@ class NaverProviderUserIdExtractorTest {
                         """, MediaType.APPLICATION_JSON));
 
         assertThatThrownBy(() -> extractor.extract(ACCESS_TOKEN))
-                .isInstanceOf(ProviderException.class);
+                .isInstanceOf(InvalidTokenException.class);
     }
 }
