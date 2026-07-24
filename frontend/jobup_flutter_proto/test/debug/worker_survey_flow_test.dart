@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:jobup_flutter_proto/src/features/employer/data/mock_job_posting_repository.dart';
+import 'package:jobup_flutter_proto/src/features/employer/providers/employer_job_posting_providers.dart';
 import 'package:jobup_flutter_proto/src/features/survey/data/mock_worker_survey_repository.dart';
 import 'package:jobup_flutter_proto/src/features/survey/data/worker_survey_repository.dart';
 import 'package:jobup_flutter_proto/src/features/survey/models/worker_survey.dart';
@@ -82,7 +84,10 @@ void main() {
     await pumpDebugAppAsEmployer(
       tester,
       buildScope: (child) => ProviderScope(
-        overrides: [workerSurveyRepositoryProvider.overrideWithValue(repository)],
+        overrides: [
+          jobPostingRepositoryProvider.overrideWithValue(MockJobPostingRepository()),
+          workerSurveyRepositoryProvider.overrideWithValue(repository),
+        ],
         child: child,
       ),
     );

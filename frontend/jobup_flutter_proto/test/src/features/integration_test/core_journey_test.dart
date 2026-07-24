@@ -5,11 +5,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jobup_flutter_proto/src/app/app_frame.dart';
 import 'package:jobup_flutter_proto/src/app/app_router.dart';
 import 'package:jobup_flutter_proto/src/features/auth/login_page.dart';
+import 'package:jobup_flutter_proto/src/features/jobs/data/mock_job_repository.dart';
+import 'package:jobup_flutter_proto/src/features/jobs/providers/job_providers.dart';
 
 void main() {
   Widget createTestApp() {
-    return const ProviderScope(
-      child: MaterialApp(
+    return ProviderScope(
+      overrides: [
+        jobRepositoryProvider.overrideWithValue(const MockJobRepository()),
+      ],
+      child: const MaterialApp(
         onGenerateRoute: AppRouter.onGenerateRoute,
         home: AuthGate(),
       ),
