@@ -1,14 +1,13 @@
 package com.ssafy.jobup.domain.auth.jwt;
 
+import com.nimbusds.jwt.proc.ExpiredJWTException;
 import com.ssafy.jobup.domain.auth.entity.OAuthProvider;
 import com.ssafy.jobup.domain.auth.jwt.exception.InvalidSignupTokenException;
 import com.ssafy.jobup.domain.auth.jwt.exception.JwtParseException;
 import com.ssafy.jobup.domain.member.entity.MemberRole;
+import com.ssafy.jobup.global.security.exception.ExpiredAccessTokenException;
 import com.ssafy.jobup.global.security.exception.InvalidAccessTokenException;
-import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.JwtBuilder;
-import io.jsonwebtoken.JwtException;
-import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.*;
 import io.jsonwebtoken.security.Keys;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -110,19 +109,23 @@ public class JwtProvider {
      * 액세스 토큰 검증
      * @return 검증 후 토큰에서 추출한 memberId와 role
      */
-    public AccessTokenClaims validateAccessToken(String accessToken) throws InvalidAccessTokenException {
+    public AccessTokenClaims validateAccessToken(String accessToken) throws
+            ExpiredAccessTokenException,
+            InvalidAccessTokenException {
         try {
             Claims claims = parseToken(accessToken);
             return new AccessTokenClaims(
                     Long.parseLong(claims.getSubject()),
                     claims.get("role", String.class)
             );
+        } catch (ExpiredJwtException exception) {
+            throw new ExpiredAccessTokenException(accessToken);
         } catch (JwtParseException | NumberFormatException exception) {
             throw new InvalidAccessTokenException(accessToken);
         }
     }
 
-    private Claims parseToken(String token) throws JwtParseException {
+    private Claims parseToken(String token) throws JwtParseException, ExpiredJwtException {
         try {
             return Jwts.parser()
                     .verifyWith(secretKey)
