@@ -16,7 +16,6 @@ public class IllegalStateTransitionException extends RuntimeException {
     private static String buildMessage(JobPostStatus from, JobPostStatus to) {
         String reason = switch (from) {
             case CANCELED -> "이미 취소된 공고예요.";
-            case COMPLETED -> "이미 완료된 공고예요.";
             default -> "지금은 처리할 수 없는 상태예요.";
         };
         return "%s (%s → %s)".formatted(reason, from, to);

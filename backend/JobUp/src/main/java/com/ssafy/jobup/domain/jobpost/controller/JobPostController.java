@@ -26,7 +26,6 @@ import java.util.List;
 @RequestMapping("/api/job-posts")
 @RequiredArgsConstructor
 public class JobPostController {
-
     private final JobPostService jobPostService;
 
     // 공고 생성 → 201 Created + Location 헤더
@@ -64,16 +63,12 @@ public class JobPostController {
         return ResponseEntity.noContent().build();
     }
 
-    // 공고 마감 — 더 이상 지원을 받지 않음 (F05) → 204 No Content
-    // 이미 마감된 공고에 재요청해도 성공으로 처리한다(멱등). 취소·완료된 공고는 409.
-    @PostMapping("/{id}/close")
-    public ResponseEntity<Void> close(@PathVariable Long id) {
-        jobPostService.close(id);
-        return ResponseEntity.noContent().build();
-    }
+    // 마감 API는 두지 않는다. 공고 등록 시 정한 모집 마감기한이 유일한 기준이고,
+    // 도달하면 JobPostCloseScheduler가 자동으로 CLOSED로 전환한다.
 
     // 공고 취소 (F05) → 204 No Content
-    // 행을 지우지 않고 상태만 CANCELED로 바꾼다. 마감된 공고도 취소할 수 있다.
+    // 행을 지우지 않고 상태만 CANCELED로 바꾼다. 마감된 공고도 근무 시작 전까지는 취소할 수 있다.
+    // 이미 취소된 공고에 재요청해도 성공으로 처리한다(멱등).
     @PostMapping("/{id}/cancel")
     public ResponseEntity<Void> cancel(@PathVariable Long id) {
         jobPostService.cancel(id);
