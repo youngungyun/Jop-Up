@@ -63,9 +63,9 @@ class MockJobPostingRepository implements JobPostingRepository {
       throw StateError('공고를 찾을 수 없습니다: $id');
     }
     final current = _postings[index];
-    if (!current.status.isActionable) {
-      // 이미 마감/취소된 공고에 대한 재요청은 서버에서도 멱등하게 처리될
-      // 동작이므로, 상태를 바꾸지 않고 현재 값을 그대로 돌려준다.
+    if (current.status == target || !current.status.isCancelable) {
+      // 이미 목표 상태이거나 종착(취소) 상태인 경우. 서버도 멱등하게 처리하므로
+      // 상태를 바꾸지 않고 현재 값을 그대로 돌려준다.
       debugPrint('[Employer] 공고 $label 무시: 이미 ${current.status.label} 상태 ($id)');
       return current;
     }
