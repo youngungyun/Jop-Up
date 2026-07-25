@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/app_theme.dart';
+
 const _stripLength = 18;
 const _settleDuration = Duration(milliseconds: 380);
 
@@ -126,8 +128,6 @@ class SlotNumberBadgeState extends State<SlotNumberBadge>
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-
     return SizedBox(
       width: widget.size + 28,
       height: widget.size + 28,
@@ -135,18 +135,18 @@ class SlotNumberBadgeState extends State<SlotNumberBadge>
         alignment: Alignment.center,
         clipBehavior: Clip.none,
         children: [
-          _buildBadge(colorScheme),
+          _buildBadge(),
           for (final alignment in _sparkleAlignments)
             Align(
               alignment: alignment,
-              child: _Sparkle(visible: _settled, color: colorScheme.error),
+              child: _Sparkle(visible: _settled, color: blue),
             ),
         ],
       ),
     );
   }
 
-  Widget _buildBadge(ColorScheme colorScheme) {
+  Widget _buildBadge() {
     return AnimatedScale(
       scale: _settled ? 1.14 : 1.0,
       duration: _settleDuration,
@@ -155,10 +155,7 @@ class SlotNumberBadgeState extends State<SlotNumberBadge>
         width: widget.size,
         height: widget.size,
         alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: colorScheme.errorContainer,
-          shape: BoxShape.circle,
-        ),
+        decoration: const BoxDecoration(color: blue, shape: BoxShape.circle),
         child: ClipRect(
           child: SizedBox(
             height: widget.itemExtent,
@@ -187,7 +184,7 @@ class SlotNumberBadgeState extends State<SlotNumberBadge>
                           child: Text(
                             '$number',
                             style: TextStyle(
-                              color: colorScheme.onErrorContainer,
+                              color: Colors.white,
                               fontSize: widget.fontSize,
                               fontWeight: FontWeight.w900,
                             ),

@@ -276,16 +276,10 @@ class _WaitlistPreviewCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     final remaining = waitlist.remaining;
 
     return Card(
-      elevation: 0,
-      color: colorScheme.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: colorScheme.errorContainer, width: 1.5),
-      ),
+      color: blue,
       child: Padding(
         padding: const EdgeInsets.all(18),
         child: Column(
@@ -294,53 +288,50 @@ class _WaitlistPreviewCard extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: colorScheme.errorContainer,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    '대기중',
-                    style: TextStyle(
-                      color: colorScheme.onErrorContainer,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 12,
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.hourglass_top,
+                      color: Colors.white,
+                      size: 18,
                     ),
-                  ),
+                    const SizedBox(width: 6),
+                    Text(
+                      '대기중',
+                      style: TextStyle(
+                        color: blueSoft,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
                 ),
                 IconButton.filledTonal(
                   tooltip: '대기 순번 새로고침',
                   onPressed: isRefreshing ? null : onRefresh,
                   style: IconButton.styleFrom(
-                    backgroundColor: colorScheme.errorContainer.withValues(
-                      alpha: 0.55,
-                    ),
-                    foregroundColor: colorScheme.onErrorContainer,
+                    backgroundColor: Colors.white24,
+                    foregroundColor: Colors.white,
                   ),
                   icon: isRefreshing
-                      ? SizedBox(
+                      ? const SizedBox(
                           height: 18,
                           width: 18,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: colorScheme.onErrorContainer,
+                            color: Colors.white,
                           ),
                         )
                       : const Icon(Icons.refresh),
                 ),
               ],
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 6),
             Text(
               waitlist.jobTitle,
-              style: TextStyle(
-                color: ink,
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 20,
+                fontWeight: FontWeight.w900,
               ),
             ),
             const SizedBox(height: 16),
@@ -350,14 +341,14 @@ class _WaitlistPreviewCard extends StatelessWidget {
                   width: 60,
                   height: 60,
                   alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: colorScheme.errorContainer,
+                  decoration: const BoxDecoration(
+                    color: Colors.white,
                     shape: BoxShape.circle,
                   ),
                   child: Text(
                     '${waitlist.position}',
                     style: TextStyle(
-                      color: colorScheme.onErrorContainer,
+                      color: blue,
                       fontSize: 24,
                       fontWeight: FontWeight.w900,
                     ),
@@ -368,14 +359,17 @@ class _WaitlistPreviewCard extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         '대기 순번',
-                        style: TextStyle(color: muted, fontSize: 12),
+                        style: TextStyle(color: blueSoft, fontSize: 12),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         remaining > 0 ? '$remaining명 남았어요' : '다음 차례예요!',
-                        style: const TextStyle(fontWeight: FontWeight.w700),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ],
                   ),
