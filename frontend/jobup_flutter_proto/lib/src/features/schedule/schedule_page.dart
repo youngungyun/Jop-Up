@@ -7,8 +7,9 @@ import '../attendance/attendance_info_page.dart';
 import '../attendance/models/attendance.dart';
 import '../jobs/models/waitlist_preview.dart';
 import '../jobs/providers/waitlist_preview_providers.dart';
-
-typedef PastJob = ({String title, String info});
+import '../settlement/models/settlement.dart';
+import '../settlement/providers/settlement_providers.dart';
+import '../settlement/settlement_history_page.dart';
 
 // 일정 항목별 식별자가 아직 없어 오늘의 확정 근무를 가리키는 임시 id다.
 // 일정 상태를 서버 값으로 갱신하는 작업(다음 우선순위)에서 실제 일정 id로 대체한다.
@@ -16,11 +17,6 @@ const _todayScheduleId = 'schedule-today';
 const _todayScheduleTitle = '송정동 반찬가게 포장 보조';
 
 const weekdays = ['월', '화', '수', '목', '금', '토', '일'];
-const pastJobs = <PastJob>[
-  (title: '신창동 꽃가게 포장', info: '3시간 · 39,000원 지급 완료'),
-  (title: '월곡동 마트 재고 정리', info: '4시간 · 52,000원 지급 완료'),
-  (title: '하남동 도시락 포장', info: '3시간 · 42,000원 지급 완료'),
-];
 
 enum ScheduleView { upcoming, waiting, past }
 
@@ -383,53 +379,101 @@ class _WaitlistPreviewCard extends StatelessWidget {
   }
 }
 
-class _PastSchedules extends StatelessWidget {
+/// "지난 일"은 정산까지 끝난(지급 완료) 근무만 보여준다. 프로필의 "정산
+/// 내역"과 같은 provider를 봐서, 두 화면의 숫자가 서로 어긋나지 않는다.
+/// 항목을 누르면 정산 화면과 똑같은 상세 팝업이 뜬다.
+class _PastSchedules extends ConsumerWidget {
   const _PastSchedules();
 
   @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      const Card(
-        color: blueSoft,
-        child: Padding(
-          padding: EdgeInsets.all(18),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text('7월에 일한 횟수\n받은 돈 182,000원'),
-              Text(
-                '4번',
-                style: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w900,
-                  color: blue,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final summaryState = ref.watch(settlementSummaryProvider);
+
+    return summaryState.when(
+      data: (summary) => _PastSchedulesContent(summary: summary),
+      loading: () => const Padding(
+        padding: EdgeInsets.symmetric(vertical: 32),
+        child: Center(child: CircularProgressIndicator()),
+      ),
+      error: (error, stackTrace) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 24),
+        child: Column(
+          children: [
+            const Text('지난 근무를 불러오지 못했어요.'),
+            const SizedBox(height: 8),
+            OutlinedButton(
+              onPressed: () => ref.read(settlementSummaryProvider.notifier).retry(),
+              child: const Text('다시 시도'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PastSchedulesContent extends StatelessWidget {
+  const _PastSchedulesContent({required this.summary});
+
+  final SettlementSummary summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final paidJobs = summary.records
+        .where((record) => record.status == SettlementStatus.paid)
+        .toList(growable: false);
+
+    return Column(
+      children: [
+        Card(
+          color: blueSoft,
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('일한 횟수\n받은 돈 ${summary.totalPaidAmountLabel}'),
+                Text(
+                  '${paidJobs.length}번',
+                  style: const TextStyle(
+                    fontSize: 28,
+                    fontWeight: FontWeight.w900,
+                    color: blue,
+                  ),
                 ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        if (paidJobs.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 24),
+            child: Text('아직 완료한 근무가 없어요.', style: TextStyle(color: muted)),
+          )
+        else
+          ...paidJobs.map(
+            (job) => Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: ListTile(
+                onTap: () => showSettlementDetailSheet(context, job),
+                tileColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                leading: const CircleAvatar(
+                  backgroundColor: Color(0xFFE0EADF),
+                  child: Icon(Icons.check, color: Color(0xFF315D3A)),
+                ),
+                title: Text(
+                  job.jobTitle,
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+                subtitle: Text('${job.workHoursLabel} · ${job.amountLabel} 지급 완료'),
               ),
-            ],
+            ),
           ),
-        ),
-      ),
-      const SizedBox(height: 12),
-      ...pastJobs.map(
-        (job) => Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: ListTile(
-            tileColor: Colors.white,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            leading: const CircleAvatar(
-              backgroundColor: Color(0xFFE0EADF),
-              child: Icon(Icons.check, color: Color(0xFF315D3A)),
-            ),
-            title: Text(
-              job.title,
-              style: const TextStyle(fontWeight: FontWeight.w800),
-            ),
-            subtitle: Text(job.info),
-          ),
-        ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 }
