@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/common_widgets.dart';
+import '../attendance/employer_qr_display_page.dart';
+import '../survey/providers/worker_survey_providers.dart';
+import '../survey/worker_survey_sheet.dart';
 import 'models/job_posting.dart';
 import 'providers/employer_job_posting_providers.dart';
 
@@ -111,13 +114,20 @@ class _DetailBody extends ConsumerWidget {
           )
         else
           for (final applicant in posting.confirmedApplicants)
-            Card(
-              child: ListTile(
-                leading: const CircleAvatar(child: Icon(Icons.person_outline)),
-                title: Text(applicant.name),
-                subtitle: Text('확정 ${_formatConfirmedAt(applicant.confirmedAt)}'),
+            _ConfirmedApplicantTile(postingId: posting.id, applicant: applicant),
+        const SizedBox(height: 16),
+        OutlinedButton.icon(
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => EmployerQrDisplayPage(
+                postingId: posting.id,
+                postingTitle: posting.title,
               ),
             ),
+          ),
+          icon: const Icon(Icons.qr_code_2),
+          label: const Text('출퇴근 QR 표시'),
+        ),
         const SizedBox(height: 28),
         // 마감 버튼은 두지 않는다. 공고 등록 시 정한 모집 마감기한에 서버가 자동으로 마감한다.
         // 취소는 마감된 뒤에도 근무 시작 전까지 가능하다.
@@ -147,6 +157,54 @@ class _DetailBody extends ConsumerWidget {
     if (!confirmed) return;
     await ref.read(employerJobPostingListProvider.notifier).cancelJobPosting(posting.id);
     if (context.mounted) showAppSnackBar(context, '공고를 취소했어요.');
+  }
+}
+
+class _ConfirmedApplicantTile extends ConsumerWidget {
+  const _ConfirmedApplicantTile({required this.postingId, required this.applicant});
+
+  final String postingId;
+  final ConfirmedApplicant applicant;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final surveyKey = (postingId: postingId, applicantId: applicant.id);
+    final submittedState = ref.watch(workerSurveySubmittedProvider(surveyKey));
+
+    return Card(
+      child: ListTile(
+        leading: const CircleAvatar(child: Icon(Icons.person_outline)),
+        title: Text(applicant.name),
+        subtitle: Text('확정 ${_formatConfirmedAt(applicant.confirmedAt)}'),
+        trailing: submittedState.when(
+          data: (submitted) => submitted
+              ? const Chip(
+                  label: Text('평가 완료'),
+                  avatar: Icon(Icons.check, size: 16),
+                )
+              : TextButton(
+                  onPressed: () async {
+                    final submitted = await showWorkerSurveySheet(
+                      context,
+                      postingId: postingId,
+                      applicantId: applicant.id,
+                      applicantName: applicant.name,
+                    );
+                    if (!context.mounted || !submitted) return;
+                    ref.invalidate(workerSurveySubmittedProvider(surveyKey));
+                    showAppSnackBar(context, '평가를 보냈어요.');
+                  },
+                  child: const Text('평가하기'),
+                ),
+          loading: () => const SizedBox(
+            width: 20,
+            height: 20,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+          error: (error, stackTrace) => const Icon(Icons.error_outline, color: muted),
+        ),
+      ),
+    );
   }
 }
 

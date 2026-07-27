@@ -1,7 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../address/models/address.dart';
+import '../address/providers/address_providers.dart';
 import 'job_posting_review_page.dart';
 import 'models/job_posting.dart';
 
@@ -35,10 +40,28 @@ class _JobPostingFormPageState extends State<JobPostingFormPage> {
   String? _workEndError;
   String? _deadlineError;
 
+  /// 주소 검색에서 항목을 고르면 채워진다. 고른 뒤 텍스트를 더 고치면
+  /// 표시된 문구와 어긋나므로 [_onLocationEdited]에서 비운다.
+  AddressSuggestion? _selectedAddress;
+
+  @override
+  void initState() {
+    super.initState();
+    _locationController.addListener(_onLocationEdited);
+  }
+
+  void _onLocationEdited() {
+    if (_selectedAddress != null &&
+        _locationController.text != _selectedAddress!.roadAddress) {
+      setState(() => _selectedAddress = null);
+    }
+  }
+
   @override
   void dispose() {
     _titleController.dispose();
     _descriptionController.dispose();
+    _locationController.removeListener(_onLocationEdited);
     _locationController.dispose();
     _payAmountController.dispose();
     _capacityController.dispose();
@@ -184,6 +207,11 @@ class _JobPostingFormPageState extends State<JobPostingFormPage> {
       minTrustScore: _trustScoreController.text.trim().isEmpty
           ? null
           : int.parse(_trustScoreController.text.trim()),
+      zipCode: _selectedAddress?.zipCode,
+      bcode: _selectedAddress?.bcode,
+      sigunguCode: _selectedAddress?.sigunguCode,
+      sido: _selectedAddress?.sido,
+      sigungu: _selectedAddress?.sigungu,
     );
 
     Navigator.of(context).push(
@@ -243,13 +271,9 @@ class _JobPostingFormPageState extends State<JobPostingFormPage> {
               onTap: _pickDeadline,
             ),
             const SizedBox(height: 16),
-            TextFormField(
-              key: const Key('employer-form-location'),
+            _AddressSearchField(
               controller: _locationController,
-              decoration: _fieldDecoration(label: '근무 장소 (필수)'),
-              textInputAction: TextInputAction.next,
-              autovalidateMode: AutovalidateMode.onUserInteraction,
-              validator: (value) => validateRequiredText(value, message: '근무 장소를 입력해 주세요.'),
+              onSelected: (address) => setState(() => _selectedAddress = address),
             ),
             const SizedBox(height: 20),
             Text('급여', style: Theme.of(context).textTheme.titleSmall),
@@ -324,6 +348,233 @@ class _JobPostingFormPageState extends State<JobPostingFormPage> {
       ),
     ),
   );
+}
+
+/// 근무 장소 입력란. 입력한 글자를 GET /api/addresses로 검색해서 드롭다운으로
+/// 후보를 보여준다. 후보를 고르면 도로명 주소로 채워지고, [onSelected]로
+/// 행정구역 코드 등 상세 정보를 부모에게 전달한다. 검색 결과를 고르지 않고
+/// 직접 입력만 해도 등록은 가능하다(필수 검증은 빈 문자열 여부만 본다).
+class _AddressSearchField extends ConsumerStatefulWidget {
+  const _AddressSearchField({required this.controller, required this.onSelected});
+
+  final TextEditingController controller;
+  final ValueChanged<AddressSuggestion> onSelected;
+
+  @override
+  ConsumerState<_AddressSearchField> createState() => _AddressSearchFieldState();
+}
+
+class _AddressSearchFieldState extends ConsumerState<_AddressSearchField> {
+  final _focusNode = FocusNode();
+  final _layerLink = LayerLink();
+  OverlayEntry? _overlayEntry;
+  Timer? _debounce;
+  List<AddressSuggestion> _suggestions = const [];
+  bool _isLoading = false;
+  String? _error;
+  int _requestId = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_onTextChanged);
+    _focusNode.addListener(_onFocusChanged);
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    widget.controller.removeListener(_onTextChanged);
+    _focusNode
+      ..removeListener(_onFocusChanged)
+      ..dispose();
+    _removeOverlay();
+    super.dispose();
+  }
+
+  void _onFocusChanged() {
+    if (!_focusNode.hasFocus) {
+      _removeOverlay();
+    } else if (_suggestions.isNotEmpty || _isLoading || _error != null) {
+      _showOverlay();
+    }
+  }
+
+  void _onTextChanged() {
+    final keyword = widget.controller.text.trim();
+    _debounce?.cancel();
+    if (keyword.isEmpty) {
+      _requestId++;
+      setState(() {
+        _suggestions = const [];
+        _isLoading = false;
+        _error = null;
+      });
+      _removeOverlay();
+      return;
+    }
+    // 타이핑할 때마다 요청하지 않고, 잠깐 멈췄을 때만 검색한다.
+    _debounce = Timer(const Duration(milliseconds: 300), () => _search(keyword));
+  }
+
+  Future<void> _search(String keyword) async {
+    final requestId = ++_requestId;
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+    _showOverlay();
+
+    try {
+      final repository = ref.read(addressRepositoryProvider);
+      final result = await repository.search(keyword: keyword);
+      if (!mounted || requestId != _requestId) return;
+      setState(() {
+        _isLoading = false;
+        _suggestions = result.items;
+      });
+    } catch (_) {
+      if (!mounted || requestId != _requestId) return;
+      setState(() {
+        _isLoading = false;
+        _error = '주소를 검색하지 못했어요.';
+        _suggestions = const [];
+      });
+    }
+    if (_focusNode.hasFocus) {
+      _showOverlay();
+    } else {
+      _removeOverlay();
+    }
+  }
+
+  void _select(AddressSuggestion address) {
+    widget.controller.text = address.roadAddress;
+    widget.controller.selection = TextSelection.collapsed(
+      offset: widget.controller.text.length,
+    );
+    widget.onSelected(address);
+    _requestId++;
+    setState(() {
+      _suggestions = const [];
+      _error = null;
+    });
+    _removeOverlay();
+    _focusNode.unfocus();
+  }
+
+  void _showOverlay() {
+    final renderObject = context.findRenderObject();
+    if (renderObject is! RenderBox || !renderObject.hasSize) return;
+
+    _overlayEntry?.markNeedsBuild();
+    if (_overlayEntry != null) return;
+
+    final width = renderObject.size.width;
+    _overlayEntry = OverlayEntry(
+      builder: (context) => Positioned(
+        width: width,
+        child: CompositedTransformFollower(
+          link: _layerLink,
+          showWhenUnlinked: false,
+          offset: Offset(0, renderObject.size.height + 4),
+          child: Material(
+            elevation: 4,
+            borderRadius: BorderRadius.circular(12),
+            child: _AddressSuggestionsList(
+              isLoading: _isLoading,
+              error: _error,
+              suggestions: _suggestions,
+              onSelected: _select,
+            ),
+          ),
+        ),
+      ),
+    );
+    Overlay.of(context).insert(_overlayEntry!);
+  }
+
+  void _removeOverlay() {
+    _overlayEntry?.remove();
+    _overlayEntry = null;
+  }
+
+  @override
+  Widget build(BuildContext context) => CompositedTransformTarget(
+    link: _layerLink,
+    child: TextFormField(
+      key: const Key('employer-form-location'),
+      controller: widget.controller,
+      focusNode: _focusNode,
+      decoration: _fieldDecoration(
+        label: '근무 장소 (필수)',
+        helperText: '주소를 입력하면 검색 결과가 나와요',
+      ),
+      textInputAction: TextInputAction.next,
+      autovalidateMode: AutovalidateMode.onUserInteraction,
+      validator: (value) => validateRequiredText(value, message: '근무 장소를 입력해 주세요.'),
+    ),
+  );
+}
+
+class _AddressSuggestionsList extends StatelessWidget {
+  const _AddressSuggestionsList({
+    required this.isLoading,
+    required this.error,
+    required this.suggestions,
+    required this.onSelected,
+  });
+
+  final bool isLoading;
+  final String? error;
+  final List<AddressSuggestion> suggestions;
+  final ValueChanged<AddressSuggestion> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    if (isLoading && suggestions.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.all(16),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+            SizedBox(width: 12),
+            Text('주소 검색 중...'),
+          ],
+        ),
+      );
+    }
+    if (error != null) {
+      return Padding(padding: const EdgeInsets.all(16), child: Text(error!));
+    }
+    if (suggestions.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.all(16),
+        child: Text('일치하는 주소가 없어요'),
+      );
+    }
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxHeight: 260),
+      child: ListView.separated(
+        shrinkWrap: true,
+        padding: EdgeInsets.zero,
+        itemCount: suggestions.length,
+        separatorBuilder: (_, _) => const Divider(height: 1),
+        itemBuilder: (context, index) {
+          final address = suggestions[index];
+          return ListTile(
+            title: Text(address.roadAddress),
+            subtitle: Text(address.jibunAddress),
+            onTap: () => onSelected(address),
+          );
+        },
+      ),
+    );
+  }
 }
 
 class _WorkAtField extends StatelessWidget {

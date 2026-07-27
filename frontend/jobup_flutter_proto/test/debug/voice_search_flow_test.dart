@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jobup_flutter_proto/src/features/jobs/models/job.dart';
 
 import 'debug_test_harness.dart';
 
@@ -36,7 +37,7 @@ void main() {
 
     expect(find.text('어떤 일을 찾으세요?'), findsNothing);
     final chip = tester.widget<ChoiceChip>(
-      find.widgetWithText(ChoiceChip, '신청 가능'),
+      find.widgetWithText(ChoiceChip, JobFilter.available.label),
     );
     expect(chip.selected, isTrue);
   });

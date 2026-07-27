@@ -2,18 +2,45 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jobup_flutter_proto/main.dart';
+import 'package:jobup_flutter_proto/src/features/address/data/mock_address_repository.dart';
+import 'package:jobup_flutter_proto/src/features/address/providers/address_providers.dart';
+import 'package:jobup_flutter_proto/src/features/employer/data/mock_job_posting_repository.dart';
+import 'package:jobup_flutter_proto/src/features/employer/providers/employer_job_posting_providers.dart';
+import 'package:jobup_flutter_proto/src/features/jobs/data/mock_job_repository.dart';
+import 'package:jobup_flutter_proto/src/features/jobs/providers/job_providers.dart';
 
 /// 디버그용 위젯 테스트에서 공통으로 사용하는 앱 부팅 도우미입니다.
+///
+/// `buildScope`로 `ProviderScope`를 직접 만들어 넘기면 Provider를 바꿔 끼울
+/// 수 있습니다. 예를 들어 카메라 권한처럼 실제 기기 기능에 의존하는
+/// Provider는 위젯 테스트에서 네이티브 채널을 타면 안 되므로, 반드시
+/// Mock으로 override해서 사용해야 합니다. (Riverpod의 `Override` 타입은
+/// 패키지 밖으로 공개 export되어 있지 않아, 여기서는 그 타입 이름을 직접
+/// 쓰지 않고 `overrides:` 리터럴을 호출부에서 그대로 추론하게 한다.)
 Future<void> pumpDebugApp(
   WidgetTester tester, {
   Size logicalSize = const Size(390, 844),
+  ProviderScope Function(Widget child)? buildScope,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = logicalSize;
   addTearDown(tester.view.resetDevicePixelRatio);
   addTearDown(tester.view.resetPhysicalSize);
 
-  await tester.pumpWidget(const ProviderScope(child: JobUpApp()));
+  const app = JobUpApp();
+  // 위젯 테스트는 실제 네트워크 요청을 모두 막기 때문에, 기본
+  // HttpJobRepository를 그대로 두면 홈 화면의 공고 목록이 절대 채워지지
+  // 않는다. buildScope를 넘기지 않는 호출부는 Mock을 기본값으로 쓴다.
+  final scope = buildScope != null
+      ? buildScope(app)
+      : ProviderScope(
+          overrides: [
+            jobRepositoryProvider.overrideWithValue(const MockJobRepository()),
+          ],
+          child: app,
+        );
+
+  await tester.pumpWidget(scope);
   await tester.pumpAndSettle();
   await tester.tap(find.text('카카오로 로그인'));
   await tester.pumpAndSettle();
@@ -30,13 +57,32 @@ Future<void> pumpDebugApp(
 Future<void> pumpDebugAppAsEmployer(
   WidgetTester tester, {
   Size logicalSize = const Size(390, 844),
+  ProviderScope Function(Widget child)? buildScope,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = logicalSize;
   addTearDown(tester.view.resetDevicePixelRatio);
   addTearDown(tester.view.resetPhysicalSize);
 
-  await tester.pumpWidget(const ProviderScope(child: JobUpApp()));
+  const app = JobUpApp();
+  // MockJobPostingRepository는 등록·마감·취소로 내부 상태가 바뀌는
+  // stateful 객체라 매번 새로 만든다 — 테스트 간에 상태가 새어나가면 안 된다.
+  final scope = buildScope != null
+      ? buildScope(app)
+      : ProviderScope(
+          overrides: [
+            jobRepositoryProvider.overrideWithValue(const MockJobRepository()),
+            jobPostingRepositoryProvider.overrideWithValue(
+              MockJobPostingRepository(),
+            ),
+            addressRepositoryProvider.overrideWithValue(
+              const MockAddressRepository(),
+            ),
+          ],
+          child: app,
+        );
+
+  await tester.pumpWidget(scope);
   await tester.pumpAndSettle();
 
   await tester.tap(find.text('회원가입'));

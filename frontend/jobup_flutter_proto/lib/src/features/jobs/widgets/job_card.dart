@@ -44,7 +44,7 @@ class JobCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '${job.day}  ·  ${job.distance}',
+                        '${job.day}  ·  ${job.district}',
                         style: const TextStyle(
                           color: blue,
                           fontSize: 13,
@@ -65,6 +65,7 @@ class JobCard extends StatelessWidget {
             ),
             const Divider(height: 26),
             Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Column(
@@ -83,14 +84,30 @@ class JobCard extends StatelessWidget {
                     ),
                   ],
                 ),
-                Text(
-                  job.remainingSlotsLabel,
-                  style: TextStyle(
-                    color: job.remainingSlots == 1
-                        ? const Color(0xFFA53B2A)
-                        : blue,
-                    fontWeight: FontWeight.w800,
-                  ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      job.remainingSlotsLabel,
+                      style: TextStyle(
+                        color: job.remainingSlots == 1
+                            ? const Color(0xFFA53B2A)
+                            : blue,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '자세히 보기',
+                          style: TextStyle(fontSize: 12, color: muted),
+                        ),
+                        Icon(Icons.chevron_right, size: 17, color: muted),
+                      ],
+                    ),
+                  ],
                 ),
               ],
             ),
