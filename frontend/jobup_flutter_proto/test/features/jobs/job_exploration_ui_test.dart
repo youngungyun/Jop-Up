@@ -15,7 +15,7 @@ void main() {
     expect(find.widgetWithText(ChoiceChip, '전체'), findsOneWidget);
     expect(find.widgetWithText(ChoiceChip, '오늘'), findsOneWidget);
     expect(find.widgetWithText(ChoiceChip, '오전'), findsOneWidget);
-    expect(find.widgetWithText(ChoiceChip, '신청 가능한 일만'), findsOneWidget);
+    expect(find.widgetWithText(ChoiceChip, '신청 가능'), findsOneWidget);
     expect(find.text('3개의 일자리를 찾았어요'), findsOneWidget);
   });
 

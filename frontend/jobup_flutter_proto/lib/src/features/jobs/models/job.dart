@@ -2,7 +2,7 @@ enum JobFilter {
   all('전체'),
   today('오늘'),
   morning('오전'),
-  available('신청 가능한 일만');
+  available('신청 가능');
 
   const JobFilter(this.label);
 

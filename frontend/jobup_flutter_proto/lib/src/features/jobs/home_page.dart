@@ -54,22 +54,25 @@ class HomePage extends ConsumerWidget {
           const SizedBox(height: 28),
           const SectionTitle(kicker: '등록 주소 기준', title: '내 동네 일자리를 찾아보세요'),
           const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: JobFilter.values
-                .map(
-                  (filter) => ChoiceChip(
-                    label: Text(filter.label),
-                    selected: selectedFilter == filter,
-                    avatar: filter == JobFilter.available
-                        ? const Icon(Icons.verified_user_outlined, size: 18)
-                        : null,
-                    onSelected: (_) =>
-                        ref.read(jobFilterProvider.notifier).select(filter),
-                  ),
-                )
-                .toList(),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: JobFilter.values
+                  .map(
+                    (filter) => Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(filter.label),
+                        selected: selectedFilter == filter,
+                        showCheckmark: false,
+                        visualDensity: VisualDensity.compact,
+                        onSelected: (_) =>
+                            ref.read(jobFilterProvider.notifier).select(filter),
+                      ),
+                    ),
+                  )
+                  .toList(),
+            ),
           ),
           const SizedBox(height: 12),
           ...jobsState.when(
