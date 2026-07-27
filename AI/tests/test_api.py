@@ -4,6 +4,15 @@ from app import api
 from app.main import app
 
 
+def test_message_returns_llm_reply(monkeypatch):
+    monkeypatch.setattr(api, "run_agent", lambda message: f"답변: {message}")
+
+    response = TestClient(app).post("/api/agent/messages", json={"message": "일자리를 찾아줘"})
+
+    assert response.status_code == 200
+    assert response.json() == {"reply": "답변: 일자리를 찾아줘"}
+
+
 def test_image_upload_returns_ocr_text(monkeypatch):
     monkeypatch.setattr(
         api,

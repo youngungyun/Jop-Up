@@ -5,7 +5,8 @@ from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 
 from app.OCR import extract_certificate_names, extract_text
 from app.STT import transcribe
-from app.schemas import OCRResponse, STTResponse
+from app.agent import run_agent
+from app.schemas import MessageRequest, MessageResponse, OCRResponse, STTResponse
 
 router = APIRouter()
 
@@ -26,9 +27,13 @@ ALLOWED_AUDIO_TYPES = {
 }
 ALLOWED_AUDIO_SUFFIXES = {".aac", ".flac", ".m4a", ".mp3", ".ogg", ".opus", ".wav", ".webm"}
 
-@router.get("/agent/messages")
-def get_messages():
-    return {"messages": []}
+@router.post("/agent/messages", response_model=MessageResponse)
+def create_message(request: MessageRequest):
+    """사용자 메시지에 대한 LLM 답변을 반환한다."""
+    try:
+        return {"reply": run_agent(request.message)}
+    except RuntimeError as error:
+        raise HTTPException(status_code=503, detail="AI 응답을 준비하지 못했습니다.") from error
 
 
 @router.post("/ocr", response_model=OCRResponse)
