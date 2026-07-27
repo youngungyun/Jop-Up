@@ -2,6 +2,7 @@ package com.ssafy.jobup.domain.address.service;
 
 import com.ssafy.jobup.domain.address.dto.AddressResponse;
 import com.ssafy.jobup.domain.address.dto.JusoApiResponse;
+import com.ssafy.jobup.domain.address.exception.AddressSearchFailedException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -52,7 +53,7 @@ public class AddressService {
         JusoApiResponse.Common common = response.results().common();
         if (!"0".equals(common.errorCode())) {
             log.warn("주소 검색 실패: code={}, message={}", common.errorCode(), common.errorMessage());
-            throw new IllegalStateException("주소 검색에 실패했습니다: " + common.errorMessage());
+            throw new AddressSearchFailedException(common.errorMessage());
         }
 
         return response.results().juso().stream()
