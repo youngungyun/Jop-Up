@@ -6,7 +6,6 @@ import 'job_repository.dart';
 ///
 /// 서버는 값(금액·일시)만 주고 표시 문구는 주지 않으므로 여기서 가공한다.
 /// 백엔드에 없는 값 처리:
-/// - distance: 위치 방식이 GPS가 아니라 행정구역이라 거리 개념이 없다 → 시군구명
 /// - type: 업종 필드가 아직 없다 → '단기'
 /// - JobFilter.available: 자격 조건(F04·F10)이 미구현이라 모두 신청 가능으로 본다
 class HttpJobRepository implements JobRepository {
@@ -45,14 +44,20 @@ class HttpJobRepository implements JobRepository {
       id: '${json['id']}',
       type: '단기',
       day: _dayLabel(start),
-      distance: json['sigungu'] as String? ?? '',
+      district: json['sigungu'] as String? ?? '',
       title: json['title'] as String? ?? '',
       time: _timeRangeLabel(start, end),
       pay: '${_withComma((json['pay'] as num?)?.toInt() ?? 0)}원',
+      recruitCount: (json['recruitCount'] as num?)?.toInt() ?? remaining,
       remainingSlots: remaining,
       filters: _filtersOf(start),
       place: json['addressBase'] as String? ?? '',
       task: json['description'] as String? ?? '',
+      qualifications: (json['qualifications'] as List<Object?>? ?? const [])
+          .map((item) => item.toString())
+          .toList(growable: false),
+      employerDisplayName: json['employerDisplayName'] as String? ?? '',
+      employerVerified: json['employerVerified'] as bool? ?? false,
     );
   }
 
@@ -95,7 +100,8 @@ class HttpJobRepository implements JobRepository {
     return '$period $hour12:$minute';
   }
 
-  String _withComma(int value) => value
-      .toString()
-      .replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (match) => ',');
+  String _withComma(int value) => value.toString().replaceAllMapped(
+    RegExp(r'\B(?=(\d{3})+(?!\d))'),
+    (match) => ',',
+  );
 }

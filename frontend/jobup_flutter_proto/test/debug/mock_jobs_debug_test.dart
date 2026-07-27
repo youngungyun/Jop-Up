@@ -18,10 +18,13 @@ void main() {
           reason: '${job.title}: pay 형식',
         );
         expect(
-          job.distance,
-          matches(RegExp(r'^\d+(\.\d+)?km$')),
-          reason: '${job.title}: distance 형식',
+          job.district,
+          contains('광산구'),
+          reason: '${job.title}: 등록 주소 기반 행정구역',
         );
+        expect(job.recruitCount, greaterThan(0), reason: job.title);
+        expect(job.qualifications, isNotEmpty, reason: job.title);
+        expect(job.employerDisplayName, isNotEmpty, reason: job.title);
       }
     });
 

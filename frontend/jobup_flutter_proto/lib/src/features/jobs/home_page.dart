@@ -8,6 +8,8 @@ import 'models/job.dart';
 import 'providers/job_providers.dart';
 import 'widgets/job_card.dart';
 
+const _weekdays = ['월요일', '화요일', '수요일', '목요일', '금요일', '토요일', '일요일'];
+
 class HomePage extends ConsumerWidget {
   const HomePage({super.key, required this.openSchedule});
 
@@ -23,66 +25,75 @@ class HomePage extends ConsumerWidget {
     return RefreshIndicator(
       onRefresh: () => ref.read(jobListProvider.notifier).refresh(),
       child: ListView(
-      // 내용이 짧아도 당길 수 있도록.
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
-      children: [
-        const Text(
-          '7월 15일 수요일',
-          style: TextStyle(color: blue, fontWeight: FontWeight.w800),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          '김영희님, 오늘도\n좋은 일 찾아볼까요?',
-          style: Theme.of(context).textTheme.headlineLarge,
-        ),
-        const SizedBox(height: 18),
-        const _LocationCard(),
-        const SizedBox(height: 16),
-        _TodayScheduleCard(onOpenSchedule: openSchedule),
-        const SizedBox(height: 16),
-        _VoiceSearchButton(
-          onPressed: () => showVoiceSheet(
-            context,
-            () => ref
-                .read(jobFilterProvider.notifier)
-                .select(JobFilter.available),
+        // 내용이 짧아도 당길 수 있도록.
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+        children: [
+          Text(
+            _todayLabel(),
+            style: TextStyle(color: blue, fontWeight: FontWeight.w800),
           ),
-        ),
-        const SizedBox(height: 28),
-        const SectionTitle(kicker: '내 동네 새 일자리', title: '지금 신청할 수 있어요'),
-        const SizedBox(height: 12),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
+          const SizedBox(height: 8),
+          Text(
+            '김영희님, 오늘도\n좋은 일 찾아볼까요?',
+            style: Theme.of(context).textTheme.headlineLarge,
+          ),
+          const SizedBox(height: 18),
+          const _LocationCard(),
+          const SizedBox(height: 16),
+          _TodayScheduleCard(onOpenSchedule: openSchedule),
+          const SizedBox(height: 16),
+          _VoiceSearchButton(
+            onPressed: () => showVoiceSheet(
+              context,
+              () => ref
+                  .read(jobFilterProvider.notifier)
+                  .select(JobFilter.available),
+            ),
+          ),
+          const SizedBox(height: 28),
+          const SectionTitle(kicker: '등록 주소 기준', title: '내 동네 일자리를 찾아보세요'),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
             children: JobFilter.values
                 .map(
-                  (filter) => Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: Text(filter.label),
-                      selected: selectedFilter == filter,
-                      onSelected: (_) =>
-                          ref.read(jobFilterProvider.notifier).select(filter),
-                    ),
+                  (filter) => ChoiceChip(
+                    label: Text(filter.label),
+                    selected: selectedFilter == filter,
+                    avatar: filter == JobFilter.available
+                        ? const Icon(Icons.verified_user_outlined, size: 18)
+                        : null,
+                    onSelected: (_) =>
+                        ref.read(jobFilterProvider.notifier).select(filter),
                   ),
                 )
                 .toList(),
           ),
-        ),
-        const SizedBox(height: 12),
-        ...jobsState.when(
-          data: (jobs) => jobs.isEmpty
-              ? [
-                  _EmptyJobs(
-                    isFiltered: selectedFilter != JobFilter.all,
-                    onResetFilter: () => ref
-                        .read(jobFilterProvider.notifier)
-                        .select(JobFilter.all),
-                  )
-                ]
-              : jobs
-                    .map(
+          const SizedBox(height: 12),
+          ...jobsState.when(
+            data: (jobs) => jobs.isEmpty
+                ? [
+                    _EmptyJobs(
+                      isFiltered: selectedFilter != JobFilter.all,
+                      onResetFilter: () => ref
+                          .read(jobFilterProvider.notifier)
+                          .select(JobFilter.all),
+                    ),
+                  ]
+                : [
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Text(
+                        '${jobs.length}개의 일자리를 찾았어요',
+                        style: const TextStyle(
+                          color: muted,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    ...jobs.map(
                       (job) => Padding(
                         padding: const EdgeInsets.only(bottom: 12),
                         child: JobCard(
@@ -90,16 +101,16 @@ class HomePage extends ConsumerWidget {
                           onTap: () => showJobSheet(context, job),
                         ),
                       ),
-                    )
-                    .toList(),
-          loading: () => const [_JobsLoading()],
-          error: (error, stackTrace) => [
-            _JobsError(
-              onRetry: () => ref.read(jobListProvider.notifier).retry(),
-            ),
-          ],
-        ),
-      ],
+                    ),
+                  ],
+            loading: () => const [_JobsLoading()],
+            error: (error, stackTrace) => [
+              _JobsError(
+                onRetry: () => ref.read(jobListProvider.notifier).retry(),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -132,13 +143,13 @@ class _EmptyJobs extends StatelessWidget {
             const SizedBox(height: 16),
             Text(
               '선택한 기준에 맞는 공고가 없어요',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 8),
             const Text(
-              '다른 지역에는 모집 중인 공고가 있어요.\n기준을 바꾸거나 전체 공고를 확인해 보세요.',
+              '조건을 바꾸거나 전체 일자리를 확인해 보세요.',
               textAlign: TextAlign.center,
               style: TextStyle(color: Colors.black54, height: 1.5),
             ),
@@ -156,13 +167,17 @@ class _EmptyJobs extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 48),
       child: Column(
         children: [
-          const Icon(Icons.assignment_late_outlined, size: 48, color: Colors.black26),
+          const Icon(
+            Icons.assignment_late_outlined,
+            size: 48,
+            color: Colors.black26,
+          ),
           const SizedBox(height: 16),
           Text(
             '아직 등록된 공고가 없어요',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
+            style: Theme.of(
+              context,
+            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 8),
           const Text(
@@ -218,6 +233,11 @@ class _LocationCard extends StatelessWidget {
                     '광주광역시 광산구',
                     style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
                   ),
+                  SizedBox(height: 2),
+                  Text(
+                    '등록한 주소의 행정구역이 자동 적용돼요',
+                    style: TextStyle(fontSize: 12, color: muted),
+                  ),
                 ],
               ),
             ),
@@ -227,6 +247,11 @@ class _LocationCard extends StatelessWidget {
       ),
     ),
   );
+}
+
+String _todayLabel() {
+  final today = DateTime.now();
+  return '${today.month}월 ${today.day}일 ${_weekdays[today.weekday - 1]}';
 }
 
 class _TodayScheduleCard extends StatelessWidget {
