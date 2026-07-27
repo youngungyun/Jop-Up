@@ -3,6 +3,7 @@ package com.ssafy.jobup.domain.address.service;
 import com.ssafy.jobup.domain.address.dto.AddressResponse;
 import com.ssafy.jobup.domain.address.dto.JusoApiResponse;
 import com.ssafy.jobup.domain.address.exception.AddressSearchFailedException;
+import com.ssafy.jobup.domain.address.exception.InvalidAddressKeywordException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
@@ -27,6 +28,9 @@ public class AddressService {
     /** 한 번에 받는 주소 개수. 모바일 한 화면에 들어오게 5개 — 부족하면 키워드를 좁히는 UX 전제. */
     private static final int SIZE = 5;
 
+    /** 검색어 최소 길이. juso가 2자 미만을 거부하므로 외부 호출 전에 거른다. */
+    private static final int MIN_KEYWORD_LENGTH = 2;
+
     private final RestClient restClient;
     private final String confmKey;
 
@@ -38,10 +42,15 @@ public class AddressService {
     }
 
     public List<AddressResponse> search(String keyword) {
+        String trimmed = (keyword == null) ? "" : keyword.strip();
+        if (trimmed.length() < MIN_KEYWORD_LENGTH) {
+            throw new InvalidAddressKeywordException();
+        }
+
         JusoApiResponse response = restClient.get()
                 .uri(uriBuilder -> uriBuilder
                         .queryParam("confmKey", confmKey)
-                        .queryParam("keyword", keyword)
+                        .queryParam("keyword", trimmed)
                         .queryParam("currentPage", PAGE)
                         .queryParam("countPerPage", SIZE)
                         .queryParam("resultType", "json")
