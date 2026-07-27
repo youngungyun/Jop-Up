@@ -20,7 +20,7 @@ void main() {
       await pumpDebugApp(tester);
 
       const destinations = <String, String>{
-        '홈': '내 동네 새 일자리',
+        '홈': '내 동네 일자리를 찾아보세요',
         '내 일정': '확정된 일과 지난 근무를 한눈에 확인하세요.',
         '알림': '새 알림 2개가 있어요.',
         '내 정보': '광주광역시 광산구 · 본인 확인 완료',

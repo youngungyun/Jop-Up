@@ -8,6 +8,7 @@ import '../../shared/widgets/common_widgets.dart';
 import 'models/job.dart';
 import 'models/job_application.dart';
 import 'providers/job_application_providers.dart';
+import 'widgets/slot_number_badge.dart';
 
 Future<void> showVoiceSheet(
   BuildContext context,
@@ -95,11 +96,38 @@ Future<void> showJobSheet(BuildContext context, Job job) async {
             ),
             const SizedBox(height: 5),
             Text(job.title, style: Theme.of(context).textTheme.headlineMedium),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                Chip(label: Text(job.day)),
+                Chip(label: Text(job.type)),
+                Chip(
+                  avatar: const Icon(Icons.people_outline, size: 18),
+                  label: Text(job.remainingSlotsLabel),
+                ),
+              ],
+            ),
             const SizedBox(height: 18),
             InfoRow('언제', job.time),
-            InfoRow('어디서', '${job.place}\n집에서 ${job.distance}'),
+            InfoRow('어디서', '${job.place}\n${job.district}'),
             InfoRow('할 일', job.task),
             InfoRow('받는 돈', '${job.pay}\n퇴근 확인 후 바로 지급'),
+            InfoRow('모집 현황', job.recruitStatusLabel),
+            InfoRow(
+              '신청 조건',
+              job.qualifications.isEmpty
+                  ? '신청할 때 서버에서 확인해요'
+                  : job.qualifications.join('\n'),
+            ),
+            if (job.employerDisplayName.isNotEmpty)
+              InfoRow(
+                '고용주',
+                job.employerVerified
+                    ? '${job.employerDisplayName}\n연락처 인증 완료'
+                    : job.employerDisplayName,
+              ),
             Container(
               margin: const EdgeInsets.symmetric(vertical: 16),
               padding: const EdgeInsets.all(15),
@@ -176,6 +204,7 @@ class JobApplicationPage extends ConsumerWidget {
           title: '대기 ${result.position}번으로 등록됐어요',
           message: result.message,
           applicationId: result.applicationId,
+          waitlistPosition: result.position,
         ),
         JobApplicationUnavailable result => _ApplicationResultPage(
           job: job,
@@ -308,13 +337,14 @@ class _ApplicationErrorPage extends ConsumerWidget {
   );
 }
 
-class _ApplicationResultPage extends ConsumerWidget {
+class _ApplicationResultPage extends ConsumerStatefulWidget {
   const _ApplicationResultPage({
     required this.job,
     required this.icon,
     required this.title,
     required this.message,
     this.applicationId,
+    this.waitlistPosition,
   });
 
   final Job job;
@@ -322,47 +352,101 @@ class _ApplicationResultPage extends ConsumerWidget {
   final String title;
   final String message;
   final String? applicationId;
+  final int? waitlistPosition;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
+  ConsumerState<_ApplicationResultPage> createState() =>
+      _ApplicationResultPageState();
+}
+
+class _ApplicationResultPageState
+    extends ConsumerState<_ApplicationResultPage> {
+  // 대기 순번이 없으면(확정/불가/취소) 롤링이 없으니 처음부터 바로 보여준다.
+  // 대기 순번이 있으면 릴이 멈춘 뒤에야 나머지 설명이 나타난다.
+  late bool _revealed = widget.waitlistPosition == null;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(automaticallyImplyLeading: false),
     body: Padding(
       padding: const EdgeInsets.all(20),
       child: Column(
         children: [
           const Spacer(),
-          CircleAvatar(
-            radius: 42,
-            backgroundColor: blue,
-            child: Icon(icon, size: 48, color: Colors.white),
-          ),
-          const SizedBox(height: 20),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.headlineMedium,
-          ),
-          const SizedBox(height: 8),
-          Text(message, textAlign: TextAlign.center),
-          const SizedBox(height: 24),
-          SummaryCard(job),
-          const Spacer(),
-          const _DebugApplicationPreviewButton(),
-          if (kDebugMode) const SizedBox(height: 10),
-          FilledButton(
-            onPressed: () {
-              ref.read(jobApplicationProvider.notifier).reset();
-              Navigator.of(context).popUntil((route) => route.isFirst);
-            },
-            child: const Text('홈으로 돌아가기'),
-          ),
-          if (applicationId case final id?)
-            TextButton(
-              onPressed: () => _confirmCancellation(context, ref, id),
-              child: const Text('신청 취소하기'),
+          if (widget.waitlistPosition case final position?)
+            SlotNumberBadge(
+              target: position,
+              size: 84,
+              itemExtent: 44,
+              fontSize: 32,
+              onSpinStart: () => setState(() => _revealed = false),
+              onSettled: () => setState(() => _revealed = true),
             )
           else
-            const SizedBox(height: 12),
+            CircleAvatar(
+              radius: 42,
+              backgroundColor: blue,
+              child: Icon(widget.icon, size: 48, color: Colors.white),
+            ),
+          const SizedBox(height: 20),
+          AnimatedOpacity(
+            opacity: _revealed ? 1 : 0,
+            // 숨길 때는 즉시, 확정돼서 보여줄 때만 부드럽게 페이드인한다.
+            // 둘 다 서서히 하면 새 숫자가 이미 도는 동안 옛 텍스트가 남아
+            // 스포일러가 된다.
+            duration: _revealed
+                ? const Duration(milliseconds: 300)
+                : Duration.zero,
+            child: Column(
+              children: [
+                Text(
+                  widget.title,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.headlineMedium,
+                ),
+                const SizedBox(height: 8),
+                Text(widget.message, textAlign: TextAlign.center),
+                const SizedBox(height: 24),
+                SummaryCard(widget.job),
+              ],
+            ),
+          ),
+          const Spacer(),
+          AnimatedOpacity(
+            opacity: _revealed ? 1 : 0,
+            // 숨길 때는 즉시, 확정돼서 보여줄 때만 부드럽게 페이드인한다.
+            // 둘 다 서서히 하면 새 숫자가 이미 도는 동안 옛 텍스트가 남아
+            // 스포일러가 된다.
+            duration: _revealed
+                ? const Duration(milliseconds: 300)
+                : Duration.zero,
+            child: Column(
+              children: [
+                const _DebugApplicationPreviewButton(),
+                if (kDebugMode) const SizedBox(height: 10),
+                FilledButton(
+                  onPressed: !_revealed
+                      ? null
+                      : () {
+                          ref.read(jobApplicationProvider.notifier).reset();
+                          Navigator.of(
+                            context,
+                          ).popUntil((route) => route.isFirst);
+                        },
+                  child: const Text('홈으로 돌아가기'),
+                ),
+                if (widget.applicationId case final id?)
+                  TextButton(
+                    onPressed: !_revealed
+                        ? null
+                        : () => _confirmCancellation(context, ref, id),
+                    child: const Text('신청 취소하기'),
+                  )
+                else
+                  const SizedBox(height: 12),
+              ],
+            ),
+          ),
         ],
       ),
     ),

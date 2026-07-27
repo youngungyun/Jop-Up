@@ -62,7 +62,7 @@ void main() {
   });
 
   group('고용주 공고 등록/관리 전체 흐름', () {
-    testWidgets('가입 후 공고를 등록하고 목록/상세를 거쳐 마감까지 완료한다', (tester) async {
+    testWidgets('가입 후 공고를 등록하고 목록/상세까지 완료한다', (tester) async {
       await pumpDebugAppAsEmployer(tester);
 
       expect(find.text('구인자 홈'), findsOneWidget);
@@ -77,32 +77,66 @@ void main() {
       expect(find.textContaining('나이'), findsNothing);
       expect(find.textContaining('연령'), findsNothing);
 
+      // find.text()는 ListView의 뷰포트에 실제로 페인트된 항목만 찾는다(캐시에만
+      // 있고 화면 밖이면 "offstage" 취급). 그래서 "근무 내용"은 지금 화면에
+      // 보이는 채로 직접 입력을 지웠다 확인하고,
+      await debugStep(tester, '근무 내용 빈 값 검증 오류 표시', () async {
+        await tester.enterText(find.byKey(const Key('employer-form-title')), 'x');
+        await tester.enterText(find.byKey(const Key('employer-form-title')), '');
+      });
+      expect(find.text('근무 내용을 입력해 주세요.'), findsOneWidget);
+
       await scrollTo(tester, find.text('확인 화면으로'));
       await debugStep(tester, '빈 폼 제출 시 검증 오류 표시', () async {
         await tester.tap(find.text('확인 화면으로'));
       });
-      // 제출 버튼까지 스크롤했던 위치를 되돌려 상단의 오류 문구를 확인한다.
-      await tester.drag(find.byType(Scrollable).first, const Offset(0, 800));
-      await tester.pumpAndSettle();
-      expect(find.text('근무 내용을 입력해 주세요.'), findsOneWidget);
-      expect(find.text('근무 시작 일시를 선택해 주세요.'), findsOneWidget);
+      // 나머지 필드들은 제출 버튼(맨 아래)에서 각자 위치로 화면을 되돌려가며
+      // 하나씩 확인한다 — 한 화면에 전부 같이 보이지 않을 수 있다.
+      await scrollTo(tester, find.text('모집 마감 일시를 선택해 주세요.'), delta: -300);
+      expect(find.text('모집 마감 일시를 선택해 주세요.'), findsOneWidget);
+      await scrollTo(tester, find.text('근무 종료 일시를 선택해 주세요.'), delta: -300);
       expect(find.text('근무 종료 일시를 선택해 주세요.'), findsOneWidget);
+      await scrollTo(tester, find.text('근무 시작 일시를 선택해 주세요.'), delta: -300);
+      expect(find.text('근무 시작 일시를 선택해 주세요.'), findsOneWidget);
 
+      await scrollTo(tester, find.byKey(const Key('employer-form-title')), delta: -300);
       await tester.enterText(find.byKey(const Key('employer-form-title')), '테스트 공고 제목');
       await tester.enterText(
         find.byKey(const Key('employer-form-description')),
         '테스트 상세 설명입니다',
       );
 
+      // 모집 마감은 서버 규칙상 "지금 이후 & 근무 시작 이전"이어야 한다.
+      // 실행 시각에 상관없이 항상 성립하도록 마감은 내일, 근무 시작은
+      // 모레로 골라서 날짜 자체로 순서를 보장한다(시:분은 각 필드 기본값을 그대로 씀).
+      final tomorrow = DateTime.now().add(const Duration(days: 1));
+      final dayAfterTomorrow = DateTime.now().add(const Duration(days: 2));
+
+      await scrollTo(tester, find.text('언제까지 지원을 받을지 선택해 주세요'));
+      await debugStep(tester, '모집 마감 일시 선택', () async {
+        await tester.tap(find.text('언제까지 지원을 받을지 선택해 주세요'));
+        await tester.pumpAndSettle();
+        await _tapCalendarDay(tester, tomorrow);
+        await tester.tap(find.text('OK')); // 날짜 선택 다이얼로그 확인
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('OK')); // 시간 선택 다이얼로그 확인
+        await tester.pumpAndSettle();
+      });
+      expect(find.text('언제까지 지원을 받을지 선택해 주세요'), findsNothing);
+
+      await scrollTo(tester, find.text('시작 날짜와 시간을 선택해 주세요'));
       await debugStep(tester, '근무 시작 일시 선택', () async {
         await tester.tap(find.text('시작 날짜와 시간을 선택해 주세요'));
+        await tester.pumpAndSettle();
+        await _tapCalendarDay(tester, dayAfterTomorrow);
+        await tester.tap(find.text('OK')); // 날짜 선택 다이얼로그 확인
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('OK')); // 시작 시간 선택 다이얼로그 확인
+        await tester.pumpAndSettle();
       });
-      await tester.tap(find.text('OK')); // 날짜 선택 다이얼로그 확인
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('OK')); // 시작 시간 선택 다이얼로그 확인
-      await tester.pumpAndSettle();
       expect(find.text('시작 날짜와 시간을 선택해 주세요'), findsNothing);
 
+      await scrollTo(tester, find.text('종료 날짜와 시간을 선택해 주세요'));
       await debugStep(tester, '근무 종료 일시 선택', () async {
         await tester.tap(find.text('종료 날짜와 시간을 선택해 주세요'));
       });
@@ -151,16 +185,7 @@ void main() {
       });
       expect(find.text('아직 확정된 근로자가 없어요.'), findsOneWidget);
       expect(find.text('모집중'), findsOneWidget);
-
-      await debugStep(tester, '공고 마감 시도', () async {
-        await tester.tap(find.text('공고 마감'));
-      });
-      expect(find.text('공고를 마감할까요?'), findsOneWidget);
-
-      await debugStep(tester, '마감 확인', () async {
-        await tester.tap(find.text('네, 진행할게요'));
-      });
-      expect(find.text('이 공고는 이미 마감 처리되었어요.'), findsOneWidget);
+      // 마감 버튼은 더 이상 없다 — 모집 마감기한이 지나면 서버가 자동으로 마감한다.
       expect(find.text('공고 마감'), findsNothing);
     });
 
@@ -191,23 +216,24 @@ void main() {
       await debugStep(tester, '취소 확인', () async {
         await tester.tap(find.text('네, 진행할게요'));
       });
-      expect(find.text('이 공고는 이미 취소 처리되었어요.'), findsOneWidget);
+      expect(find.text('취소된 공고예요.'), findsOneWidget);
+      expect(find.text('공고 취소'), findsNothing);
     });
 
-    testWidgets('마감 확인 다이얼로그에서 되돌리면 상태가 그대로 유지된다', (tester) async {
+    testWidgets('취소 확인 다이얼로그에서 되돌리면 상태가 그대로 유지된다', (tester) async {
       await pumpDebugAppAsEmployer(tester);
 
       await debugStep(tester, '공고 상세 열기', () async {
         await tester.tap(find.text('수완동 마트 진열 보조'));
       });
-      await tester.tap(find.text('공고 마감'));
+      await tester.tap(find.text('공고 취소'));
       await tester.pumpAndSettle();
 
-      await debugStep(tester, '마감 다이얼로그 취소', () async {
+      await debugStep(tester, '취소 다이얼로그 취소', () async {
         await tester.tap(find.text('아니요'));
       });
 
-      expect(find.text('공고 마감'), findsOneWidget);
+      expect(find.text('공고 취소'), findsOneWidget);
       expect(find.text('모집중'), findsOneWidget);
     });
   });
@@ -223,6 +249,18 @@ void main() {
       }
     });
   });
+}
+
+/// 열려 있는 DatePicker 달력에서 [target] 날짜의 칸을 탭한다. 실행 시각이
+/// 월말이라 [target]이 현재 보이는 달에 없으면 "다음 달"로 한 번 넘긴다.
+Future<void> _tapCalendarDay(WidgetTester tester, DateTime target) async {
+  final now = DateTime.now();
+  if (target.year != now.year || target.month != now.month) {
+    await tester.tap(find.byTooltip('Next month'));
+    await tester.pumpAndSettle();
+  }
+  await tester.tap(find.text('${target.day}').last);
+  await tester.pumpAndSettle();
 }
 
 class _EmptyRepository implements JobPostingRepository {

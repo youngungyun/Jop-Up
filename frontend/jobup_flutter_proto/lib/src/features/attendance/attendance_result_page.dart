@@ -1,0 +1,111 @@
+import 'package:flutter/material.dart';
+
+import '../../core/theme/app_theme.dart';
+import 'models/attendance.dart';
+
+class AttendanceResultPage extends StatelessWidget {
+  const AttendanceResultPage({
+    super.key,
+    required this.scheduleId,
+    required this.scheduleTitle,
+    required this.stage,
+    required this.outcome,
+  });
+
+  final String scheduleId;
+  final String scheduleTitle;
+  final AttendanceStage stage;
+  final AttendanceScanOutcome outcome;
+
+  @override
+  Widget build(BuildContext context) {
+    final content = _contentFor(stage, outcome);
+    return Scaffold(
+      appBar: AppBar(automaticallyImplyLeading: !content.isSuccess),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            children: [
+              const Spacer(),
+              CircleAvatar(
+                radius: 42,
+                backgroundColor: content.isSuccess ? blue : const Color(0xFFF1F3F5),
+                child: Icon(
+                  content.isSuccess ? Icons.check : Icons.error_outline,
+                  size: 44,
+                  color: content.isSuccess ? Colors.white : const Color(0xFFBA1A1A),
+                ),
+              ),
+              const SizedBox(height: 20),
+              Text(
+                content.title,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
+              const SizedBox(height: 10),
+              Text(
+                content.description,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: muted, height: 1.5),
+              ),
+              const SizedBox(height: 8),
+              Text(scheduleTitle, style: const TextStyle(fontWeight: FontWeight.w700)),
+              const Spacer(),
+              FilledButton(
+                onPressed: () => content.isSuccess
+                    ? Navigator.of(context).popUntil((route) => route.isFirst)
+                    : Navigator.of(context).pop(),
+                child: Text(content.isSuccess ? '일정으로 돌아가기' : '다시 스캔하기'),
+              ),
+              const SizedBox(height: 12),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ResultContent {
+  const _ResultContent({
+    required this.isSuccess,
+    required this.title,
+    required this.description,
+  });
+
+  final bool isSuccess;
+  final String title;
+  final String description;
+}
+
+_ResultContent _contentFor(AttendanceStage stage, AttendanceScanOutcome outcome) =>
+    switch (outcome) {
+      AttendanceScanOutcome.success => _ResultContent(
+        isSuccess: true,
+        title: '${stage.label}이 확인됐어요!',
+        description: stage == AttendanceStage.checkIn
+            ? '오늘 근무 잘 부탁드려요.'
+            : '오늘도 수고하셨어요. 정산 결과는 곧 확인할 수 있어요.',
+      ),
+      AttendanceScanOutcome.expiredQr => const _ResultContent(
+        isSuccess: false,
+        title: 'QR이 만료됐어요',
+        description: '화면을 새로고침한 뒤 다시 스캔해 주세요.',
+      ),
+      AttendanceScanOutcome.wrongPosting => const _ResultContent(
+        isSuccess: false,
+        title: '다른 공고의 QR이에요',
+        description: '오늘 근무와 다른 공고의 QR을 스캔했어요. 현장의 QR을 다시 확인해 주세요.',
+      ),
+      AttendanceScanOutcome.invalidFormat => const _ResultContent(
+        isSuccess: false,
+        title: '인식할 수 없는 QR이에요',
+        description: 'QR이 손상되었거나 잡업에서 발급한 QR이 아니에요. 다시 스캔해 주세요.',
+      ),
+      AttendanceScanOutcome.duplicate => const _ResultContent(
+        isSuccess: false,
+        title: '이미 인증된 근무예요',
+        description: '같은 근무에 대해 중복으로 인증할 수 없어요.',
+      ),
+    };

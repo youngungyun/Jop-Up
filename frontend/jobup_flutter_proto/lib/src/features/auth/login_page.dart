@@ -17,6 +17,7 @@ class AuthGate extends ConsumerWidget {
     final session = ref.watch(authSessionProvider);
     return switch (session.stage) {
       AuthStage.signedOut => const LoginPage(),
+      AuthStage.loading => const _AuthLoadingPage(),
       AuthStage.loginFailure => const LoginFailurePage(),
       AuthStage.signUp => const SignUpPage(),
       AuthStage.roleSelection => const RoleSelectionPage(),
@@ -28,6 +29,14 @@ class AuthGate extends ConsumerWidget {
       AuthStage.signedIn => const EmployerHomePage(),
     };
   }
+}
+
+class _AuthLoadingPage extends StatelessWidget {
+  const _AuthLoadingPage();
+
+  @override
+  Widget build(BuildContext context) =>
+      const Scaffold(body: Center(child: CircularProgressIndicator()));
 }
 
 class LoginPage extends ConsumerStatefulWidget {
@@ -135,12 +144,21 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                 ),
                 const SizedBox(height: 24),
                 TextButton(
-                  onPressed: () => ref.read(authSessionProvider.notifier).simulateLoginFailure(),
-                  child: const Text('🛠 테스트: 로그인 실패 화면 보기', style: TextStyle(color: Colors.grey)),
+                  onPressed: () => ref
+                      .read(authSessionProvider.notifier)
+                      .simulateLoginFailure(),
+                  child: const Text(
+                    '🛠 테스트: 로그인 실패 화면 보기',
+                    style: TextStyle(color: Colors.grey),
+                  ),
                 ),
                 TextButton(
-                  onPressed: () => Navigator.pushNamed(context, '/access-denied'),
-                  child: const Text('🛠 테스트: 접근 제한 화면 보기', style: TextStyle(color: Colors.grey)),
+                  onPressed: () =>
+                      Navigator.pushNamed(context, '/access-denied'),
+                  child: const Text(
+                    '🛠 테스트: 접근 제한 화면 보기',
+                    style: TextStyle(color: Colors.grey),
+                  ),
                 ),
               ],
             ),
@@ -332,7 +350,7 @@ class _JobSeekerSignUpPageState extends ConsumerState<JobSeekerSignUpPage> {
               if (!(_formKey.currentState?.validate() ?? false)) return;
               ref
                   .read(authSessionProvider.notifier)
-                  .completeSignUp(_nameController.text);
+                  .completeSignUp(_nameController.text, _phoneController.text);
             },
             child: const Text('가입 완료'),
           ),
@@ -583,7 +601,7 @@ class _RecruiterSignUpPageState extends ConsumerState<RecruiterSignUpPage> {
               if (!formIsValid || !_phoneVerified) return;
               ref
                   .read(authSessionProvider.notifier)
-                  .completeSignUp(_nameController.text);
+                  .completeSignUp(_nameController.text, _phoneController.text);
             },
             child: const Text('가입 완료'),
           ),
@@ -791,7 +809,8 @@ class LoginFailurePage extends ConsumerWidget {
                 ),
                 const Spacer(),
                 FilledButton(
-                  onPressed: () => ref.read(authSessionProvider.notifier).backToLogin(),
+                  onPressed: () =>
+                      ref.read(authSessionProvider.notifier).backToLogin(),
                   style: FilledButton.styleFrom(
                     minimumSize: const Size.fromHeight(56),
                   ),
@@ -799,11 +818,15 @@ class LoginFailurePage extends ConsumerWidget {
                 ),
                 const SizedBox(height: 12),
                 OutlinedButton(
-                  onPressed: () => ref.read(authSessionProvider.notifier).backToLogin(),
+                  onPressed: () =>
+                      ref.read(authSessionProvider.notifier).backToLogin(),
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size.fromHeight(56),
                   ),
-                  child: const Text('다른 계정으로 로그인', style: TextStyle(fontSize: 16)),
+                  child: const Text(
+                    '다른 계정으로 로그인',
+                    style: TextStyle(fontSize: 16),
+                  ),
                 ),
                 const SizedBox(height: 24),
               ],

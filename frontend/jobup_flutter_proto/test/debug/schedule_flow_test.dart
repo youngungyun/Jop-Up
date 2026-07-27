@@ -14,7 +14,7 @@ void main() {
       await tester.tap(find.text('지난 일'));
     });
 
-    expect(find.text('4번'), findsOneWidget);
+    expect(find.text('3번'), findsOneWidget);
     expect(find.text('신창동 꽃가게 포장'), findsOneWidget);
     expect(find.text('3시간 · 39,000원 지급 완료'), findsOneWidget);
     expect(find.text('송정동 반찬가게 포장 보조'), findsNothing);
@@ -24,6 +24,6 @@ void main() {
     });
 
     expect(find.text('송정동 반찬가게 포장 보조'), findsOneWidget);
-    expect(find.text('4번'), findsNothing);
+    expect(find.text('3번'), findsNothing);
   });
 }

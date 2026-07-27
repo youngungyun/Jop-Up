@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jobup_flutter_proto/main.dart';
+import 'package:jobup_flutter_proto/src/features/jobs/data/mock_job_repository.dart';
+import 'package:jobup_flutter_proto/src/features/jobs/providers/job_providers.dart';
 
 Future<void> signIn(WidgetTester tester) async {
   await tester.tap(find.text('카카오로 로그인'));
@@ -137,7 +139,14 @@ void main() {
   });
 
   testWidgets('홈 필터를 선택하면 해당 일자리만 표시된다', (tester) async {
-    await tester.pumpWidget(const ProviderScope(child: JobUpApp()));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          jobRepositoryProvider.overrideWithValue(const MockJobRepository()),
+        ],
+        child: const JobUpApp(),
+      ),
+    );
     await tester.pumpAndSettle();
     await signIn(tester);
     await tester.drag(find.byType(ListView).first, const Offset(0, -700));
