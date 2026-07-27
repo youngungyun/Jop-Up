@@ -8,4 +8,9 @@ public class InvalidAddressKeywordException extends RuntimeException {
     public InvalidAddressKeywordException() {
         super("검색어를 2자 이상 입력해주세요.");
     }
+
+    /** juso가 거부한 검색어(특수문자, SQL 예약어 등) — juso의 안내 문구를 그대로 전달한다. */
+    public InvalidAddressKeywordException(String reason) {
+        super(reason);
+    }
 }
