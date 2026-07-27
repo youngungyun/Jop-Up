@@ -2,6 +2,7 @@ package com.ssafy.jobup.domain.auth.controller;
 
 import com.ssafy.jobup.domain.auth.dto.request.LoginRequest;
 import com.ssafy.jobup.domain.auth.dto.request.SignupRequest;
+import com.ssafy.jobup.domain.auth.dto.request.VerifyRequest;
 import com.ssafy.jobup.domain.auth.entity.OAuthAccount;
 import com.ssafy.jobup.domain.auth.entity.OAuthProvider;
 import com.ssafy.jobup.domain.auth.oauth.extractor.ProviderTokenExtractorManager;
@@ -64,31 +65,72 @@ class AuthControllerIntegrationTest {
         given(extractorManager.extract(OAuthProvider.KAKAO, "fake-id-token"))
                 .willReturn(new ProviderUserInfo("provider_user_id", "test@example.com"));
 
-        saveExistingMemberWithOAuthAccount(OAuthProvider.KAKAO, "provider_user_id", "test@example.com");
+        saveExistingMemberWithOAuthAccount(OAuthProvider.KAKAO, "provider_user_id", "test@example.com", MemberRole.WORKER);
 
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
-                                new LoginRequest(OAuthProvider.KAKAO, "fake-id-token"))))
+                                new LoginRequest(MemberRole.WORKER, OAuthProvider.KAKAO, "fake-id-token"))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.isSigned").value(true))
                 .andExpect(jsonPath("$.tokens.accessToken").isNotEmpty())
                 .andExpect(jsonPath("$.tokens.refreshToken").isNotEmpty());
     }
 
     @Test
-    @DisplayName("가입되지 않은 회원이면 로그인 시 SignupRequiredResponse로 signup token을 반환한다")
-    void oAuthLogin_newMember_returnsSignupRequired() throws Exception {
+    @DisplayName("가입되지 않은 회원이 로그인을 시도하면 404를 반환한다")
+    void oAuthLogin_newMember_returns404() throws Exception {
         given(extractorManager.extract(OAuthProvider.KAKAO, "fake-id-token"))
                 .willReturn(new ProviderUserInfo("new_provider_user_id", "new@example.com"));
 
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
-                                new LoginRequest(OAuthProvider.KAKAO, "fake-id-token"))))
+                                new LoginRequest(MemberRole.WORKER, OAuthProvider.KAKAO, "fake-id-token"))))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("이미 가입된 회원이 다른 role로 로그인을 시도하면 409를 반환한다")
+    void oAuthLogin_roleMismatch_returns409() throws Exception {
+        given(extractorManager.extract(OAuthProvider.KAKAO, "fake-id-token"))
+                .willReturn(new ProviderUserInfo("provider_user_id", "test@example.com"));
+
+        saveExistingMemberWithOAuthAccount(OAuthProvider.KAKAO, "provider_user_id", "test@example.com", MemberRole.WORKER);
+
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                new LoginRequest(MemberRole.EMPLOYER, OAuthProvider.KAKAO, "fake-id-token"))))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    @DisplayName("가입되지 않은 회원이면 검증 시 signup token을 반환한다")
+    void oAuthVerify_newMember_returnsSignupToken() throws Exception {
+        given(extractorManager.extract(OAuthProvider.KAKAO, "fake-id-token"))
+                .willReturn(new ProviderUserInfo("new_provider_user_id", "new@example.com"));
+
+        mockMvc.perform(post("/api/auth/signup/verify")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                new VerifyRequest(MemberRole.WORKER, OAuthProvider.KAKAO, "fake-id-token"))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.isSigned").value(false))
                 .andExpect(jsonPath("$.signupToken").isNotEmpty());
+    }
+
+    @Test
+    @DisplayName("이미 같은 role로 가입된 회원이면 검증 시 409를 반환한다")
+    void oAuthVerify_existingMember_returns409() throws Exception {
+        given(extractorManager.extract(OAuthProvider.KAKAO, "fake-id-token"))
+                .willReturn(new ProviderUserInfo("provider_user_id", "test@example.com"));
+
+        saveExistingMemberWithOAuthAccount(OAuthProvider.KAKAO, "provider_user_id", "test@example.com", MemberRole.WORKER);
+
+        mockMvc.perform(post("/api/auth/signup/verify")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                new VerifyRequest(MemberRole.WORKER, OAuthProvider.KAKAO, "fake-id-token"))))
+                .andExpect(status().isConflict());
     }
 
     @Test
@@ -97,15 +139,15 @@ class AuthControllerIntegrationTest {
         given(extractorManager.extract(OAuthProvider.KAKAO, "fake-id-token"))
                 .willReturn(new ProviderUserInfo("signup_provider_user_id", "signup@example.com"));
 
-        // 1) 로그인 시도 → 미가입 회원이므로 signup token 발급받기
-        String loginResponseBody = mockMvc.perform(post("/api/auth/login")
+        // 1) 가입 전 OAuth 검증 → signup token 발급받기
+        String verifyResponseBody = mockMvc.perform(post("/api/auth/signup/verify")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
-                                new LoginRequest(OAuthProvider.KAKAO, "fake-id-token"))))
+                                new VerifyRequest(MemberRole.WORKER, OAuthProvider.KAKAO, "fake-id-token"))))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 
-        String signupToken = objectMapper.readTree(loginResponseBody).get("signupToken").asString();
+        String signupToken = objectMapper.readTree(verifyResponseBody).get("signupToken").asString();
 
         // 2) 발급받은 signup token으로 회원가입 완료
         SignupRequest signupRequest =
@@ -126,9 +168,10 @@ class AuthControllerIntegrationTest {
                 .satisfies(account -> assertThat(account.getEmail()).isEqualTo("signup@example.com"));
     }
 
-    private void saveExistingMemberWithOAuthAccount(OAuthProvider provider, String providerUserId, String email) {
+    private void saveExistingMemberWithOAuthAccount(
+            OAuthProvider provider, String providerUserId, String email, MemberRole role) {
         Member member = Member.builder()
-                .role(MemberRole.WORKER)
+                .role(role)
                 .phone("010-9999-9999")
                 .name("기존회원")
                 .status(MemberStatus.ACTIVE)

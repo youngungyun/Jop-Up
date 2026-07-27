@@ -2,18 +2,25 @@ package com.ssafy.jobup.domain.auth.service;
 
 import com.ssafy.jobup.domain.auth.dto.request.LoginRequest;
 import com.ssafy.jobup.domain.auth.dto.request.RefreshRequest;
-import com.ssafy.jobup.domain.auth.dto.response.AuthResult;
+import com.ssafy.jobup.domain.auth.dto.request.SignupRequest;
+import com.ssafy.jobup.domain.auth.dto.request.VerifyRequest;
 import com.ssafy.jobup.domain.auth.dto.response.LoginResponse;
 import com.ssafy.jobup.domain.auth.dto.response.RefreshResponse;
-import com.ssafy.jobup.domain.auth.dto.response.SignupRequiredResponse;
+import com.ssafy.jobup.domain.auth.dto.response.SignupResponse;
+import com.ssafy.jobup.domain.auth.dto.response.VerifyResponse;
 import com.ssafy.jobup.domain.auth.entity.MemberRefreshToken;
 import com.ssafy.jobup.domain.auth.entity.OAuthAccount;
 import com.ssafy.jobup.domain.auth.entity.OAuthProvider;
+import com.ssafy.jobup.domain.auth.exception.AlreadyExistsMemberException;
+import com.ssafy.jobup.domain.auth.exception.DuplicatePhoneException;
+import com.ssafy.jobup.domain.auth.exception.MemberNotFoundException;
+import com.ssafy.jobup.domain.auth.exception.RoleMismatchException;
 import com.ssafy.jobup.domain.auth.jwt.JwtProvider;
 import com.ssafy.jobup.domain.auth.jwt.RefreshTokenHasher;
 import com.ssafy.jobup.domain.auth.jwt.RefreshTokenInfo;
+import com.ssafy.jobup.domain.auth.jwt.SignupTokenClaims;
+import com.ssafy.jobup.domain.auth.jwt.exception.InvalidSignupTokenException;
 import com.ssafy.jobup.domain.auth.oauth.exception.InvalidTokenException;
-import com.ssafy.jobup.domain.auth.oauth.exception.OAuthException;
 import com.ssafy.jobup.domain.auth.oauth.extractor.ProviderTokenExtractorManager;
 import com.ssafy.jobup.domain.auth.oauth.extractor.ProviderUserInfo;
 import com.ssafy.jobup.domain.auth.repository.MemberRefreshTokenRepository;
@@ -21,6 +28,7 @@ import com.ssafy.jobup.domain.auth.repository.OAuthAccountRepository;
 import com.ssafy.jobup.domain.member.entity.Member;
 import com.ssafy.jobup.domain.member.entity.MemberRole;
 import com.ssafy.jobup.domain.member.entity.MemberStatus;
+import com.ssafy.jobup.domain.member.repository.MemberRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -42,6 +50,11 @@ import static org.mockito.Mockito.verify;
 @ExtendWith(MockitoExtension.class)
 class AuthServiceTest {
 
+    private static final OAuthProvider PROVIDER = OAuthProvider.KAKAO;
+    private static final String PROVIDER_USER_ID = "provider_user_id";
+    private static final String TOKEN = "token";
+    private static final String EMAIL = "test@example.com";
+
     @Mock
     private JwtProvider jwtProvider;
 
@@ -52,6 +65,9 @@ class AuthServiceTest {
     private OAuthAccountRepository oAuthAccountRepository;
 
     @Mock
+    private MemberRepository memberRepository;
+
+    @Mock
     private MemberRefreshTokenRepository refreshTokenRepository;
 
     @Mock
@@ -60,61 +76,176 @@ class AuthServiceTest {
     @InjectMocks
     private AuthService authService;
 
+    // ----- login() -----
+
     @Test
-    @DisplayName("잘못된 토큰으로 OAuthException 예외 발생")
-    void loginIfExistingMember_invalid_token_extract_exception() {
-        given(extractorManager.extract(OAuthProvider.KAKAO, "token"))
-                .willThrow(InvalidTokenException.class);
-        var request = createRequest();
-        assertThatThrownBy(() -> {
-            authService.loginIfExistingMember(request);
-        }).isInstanceOf(OAuthException.class);
+    @DisplayName("login - 잘못된 토큰이면 extractor에서 발생한 예외가 그대로 전파된다")
+    void login_invalidToken_propagatesException() {
+        given(extractorManager.extract(PROVIDER, TOKEN))
+                .willThrow(new InvalidTokenException(TOKEN));
+
+        assertThatThrownBy(() -> authService.login(loginRequest(MemberRole.WORKER)))
+                .isInstanceOf(InvalidTokenException.class);
     }
 
     @Test
-    @DisplayName("데이터베이스에 존재하지 않는 회원에게 SignupRequiredResponse 응답")
-    void loginIfExistingMember_nonexsistent_member() {
-        var request = createRequest();
-        String providerUserId = "provider_user_id";
-        String email = "test@example.com";
-        given(extractorManager.extract(OAuthProvider.KAKAO, "token"))
-                .willReturn(new ProviderUserInfo(providerUserId, email));
-        given(oAuthAccountRepository.findByProviderAndProviderUserId(
-                request.provider(), providerUserId))
+    @DisplayName("login - 존재하지 않는 회원이면 MemberNotFoundException 발생")
+    void login_memberNotFound_throwsException() {
+        given(extractorManager.extract(PROVIDER, TOKEN))
+                .willReturn(new ProviderUserInfo(PROVIDER_USER_ID, EMAIL));
+        given(oAuthAccountRepository.findByProviderAndProviderUserId(PROVIDER, PROVIDER_USER_ID))
                 .willReturn(Optional.empty());
-        given(jwtProvider.createSignupToken(request.provider(), providerUserId, email))
+
+        assertThatThrownBy(() -> authService.login(loginRequest(MemberRole.WORKER)))
+                .isInstanceOf(MemberNotFoundException.class);
+    }
+
+    @Test
+    @DisplayName("login - 존재하는 회원이지만 요청한 role과 실제 role이 다르면 RoleMismatchException 발생")
+    void login_roleMismatch_throwsException() {
+        Member member = createMember(1L, MemberRole.WORKER);
+        OAuthAccount oAuthAccount = createOAuthAccount(member, PROVIDER, PROVIDER_USER_ID, EMAIL);
+
+        given(extractorManager.extract(PROVIDER, TOKEN))
+                .willReturn(new ProviderUserInfo(PROVIDER_USER_ID, EMAIL));
+        given(oAuthAccountRepository.findByProviderAndProviderUserId(PROVIDER, PROVIDER_USER_ID))
+                .willReturn(Optional.of(oAuthAccount));
+
+        assertThatThrownBy(() -> authService.login(loginRequest(MemberRole.EMPLOYER)))
+                .isInstanceOf(RoleMismatchException.class);
+
+        verify(jwtProvider, never()).createAccessToken(anyLong(), any());
+    }
+
+    @Test
+    @DisplayName("login - 존재하는 회원이고 role이 일치하면 토큰을 발급하고 refresh token을 저장한다")
+    void login_success_returnsTokensAndPersistsRefreshToken() {
+        Member member = createMember(1L, MemberRole.WORKER);
+        OAuthAccount oAuthAccount = createOAuthAccount(member, PROVIDER, PROVIDER_USER_ID, EMAIL);
+
+        given(extractorManager.extract(PROVIDER, TOKEN))
+                .willReturn(new ProviderUserInfo(PROVIDER_USER_ID, EMAIL));
+        given(oAuthAccountRepository.findByProviderAndProviderUserId(PROVIDER, PROVIDER_USER_ID))
+                .willReturn(Optional.of(oAuthAccount));
+        given(jwtProvider.createAccessToken(1L, MemberRole.WORKER)).willReturn("access-token");
+        given(jwtProvider.createRefreshToken(1L))
+                .willReturn(new RefreshTokenInfo("refresh-token", Instant.now(), Instant.now().plusSeconds(3600)));
+        given(hasher.hash("refresh-token")).willReturn("hashed-refresh-token");
+
+        LoginResponse response = authService.login(loginRequest(MemberRole.WORKER));
+
+        assertThat(response.tokens().accessToken()).isEqualTo("access-token");
+        assertThat(response.tokens().refreshToken()).isEqualTo("refresh-token");
+        verify(refreshTokenRepository).save(any(MemberRefreshToken.class));
+    }
+
+    // ----- verify() -----
+
+    @Test
+    @DisplayName("verify - 계정이 없으면 signup token을 발급한다")
+    void verify_newAccount_returnsSignupToken() {
+        given(extractorManager.extract(PROVIDER, TOKEN))
+                .willReturn(new ProviderUserInfo(PROVIDER_USER_ID, EMAIL));
+        given(oAuthAccountRepository.findByProviderAndProviderUserId(PROVIDER, PROVIDER_USER_ID))
+                .willReturn(Optional.empty());
+        given(jwtProvider.createSignupToken(PROVIDER, PROVIDER_USER_ID, EMAIL, MemberRole.WORKER))
                 .willReturn("signup-token");
 
-        AuthResult result = authService.loginIfExistingMember(request);
+        VerifyResponse response = authService.verify(verifyRequest(MemberRole.WORKER));
 
-        assertThat(result).isInstanceOfSatisfying(SignupRequiredResponse.class, response -> {
-            assertThat(response.signupToken()).isEqualTo("signup-token");
-        });
+        assertThat(response.signupToken()).isEqualTo("signup-token");
     }
 
     @Test
-    @DisplayName("데이터베이스에 존재하는 회원에게 LoginResponse로 토큰 발급")
-    void loginIfExistingMember_existent_member() {
-        var request = createRequest();
-        String providerUserId = "provider_user_id";
-        Long memberId = 1L;
-        given(extractorManager.extract(OAuthProvider.KAKAO, "token"))
-                .willReturn(new ProviderUserInfo(providerUserId, "test@example.com"));
-        given(oAuthAccountRepository.findByProviderAndProviderUserId(
-                request.provider(), providerUserId))
-                .willReturn(Optional.of(createOAuthAccount(memberId, request.provider(), providerUserId)));
-        given(jwtProvider.createAccessToken(memberId, MemberRole.WORKER)).willReturn("access-token");
-        given(jwtProvider.createRefreshToken(memberId))
-                .willReturn(new RefreshTokenInfo("refresh-token", Instant.now(), Instant.now().plusSeconds(3600)));
+    @DisplayName("verify - 이미 같은 role로 가입된 계정이면 AlreadyExistsMemberException 발생")
+    void verify_alreadyExistsWithSameRole_throwsException() {
+        Member member = createMember(1L, MemberRole.WORKER);
+        OAuthAccount oAuthAccount = createOAuthAccount(member, PROVIDER, PROVIDER_USER_ID, EMAIL);
 
-        AuthResult result = authService.loginIfExistingMember(request);
+        given(extractorManager.extract(PROVIDER, TOKEN))
+                .willReturn(new ProviderUserInfo(PROVIDER_USER_ID, EMAIL));
+        given(oAuthAccountRepository.findByProviderAndProviderUserId(PROVIDER, PROVIDER_USER_ID))
+                .willReturn(Optional.of(oAuthAccount));
 
-        assertThat(result).isInstanceOfSatisfying(LoginResponse.class, response -> {
-            assertThat(response.isSigned()).isTrue();
-            assertThat(response.tokens().accessToken()).isEqualTo("access-token");
-            assertThat(response.tokens().refreshToken()).isEqualTo("refresh-token");
-        });
+        assertThatThrownBy(() -> authService.verify(verifyRequest(MemberRole.WORKER)))
+                .isInstanceOf(AlreadyExistsMemberException.class);
+
+        verify(jwtProvider, never()).createSignupToken(any(), any(), any(), any());
     }
+
+    @Test
+    @DisplayName("verify - 이미 다른 role로 가입된 계정이면 RoleMismatchException 발생")
+    void verify_alreadyExistsWithDifferentRole_throwsException() {
+        Member member = createMember(1L, MemberRole.WORKER);
+        OAuthAccount oAuthAccount = createOAuthAccount(member, PROVIDER, PROVIDER_USER_ID, EMAIL);
+
+        given(extractorManager.extract(PROVIDER, TOKEN))
+                .willReturn(new ProviderUserInfo(PROVIDER_USER_ID, EMAIL));
+        given(oAuthAccountRepository.findByProviderAndProviderUserId(PROVIDER, PROVIDER_USER_ID))
+                .willReturn(Optional.of(oAuthAccount));
+
+        assertThatThrownBy(() -> authService.verify(verifyRequest(MemberRole.EMPLOYER)))
+                .isInstanceOf(RoleMismatchException.class);
+
+        verify(jwtProvider, never()).createSignupToken(any(), any(), any(), any());
+    }
+
+    // ----- signup() -----
+
+    @Test
+    @DisplayName("signup - 성공 시 회원을 생성하고 refresh token을 저장한 뒤 토큰을 반환한다")
+    void signup_success_createsMemberAndReturnsTokens() {
+        var request = new SignupRequest("signup-token", MemberRole.WORKER, "홍길동", "010-1234-5678");
+        var claims = new SignupTokenClaims(PROVIDER, PROVIDER_USER_ID, EMAIL, MemberRole.WORKER);
+
+        given(memberRepository.existsByPhone("010-1234-5678")).willReturn(false);
+        given(jwtProvider.validateSignupToken("signup-token")).willReturn(claims);
+        given(memberRepository.save(any(Member.class))).willAnswer(invocation -> {
+            Member member = invocation.getArgument(0);
+            ReflectionTestUtils.setField(member, "id", 1L);
+            return member;
+        });
+        given(jwtProvider.createAccessToken(1L, MemberRole.WORKER)).willReturn("access-token");
+        given(jwtProvider.createRefreshToken(1L))
+                .willReturn(new RefreshTokenInfo("refresh-token", Instant.now(), Instant.now().plusSeconds(3600)));
+        given(hasher.hash("refresh-token")).willReturn("hashed-refresh-token");
+
+        SignupResponse response = authService.signup(request);
+
+        assertThat(response.tokens().accessToken()).isEqualTo("access-token");
+        assertThat(response.tokens().refreshToken()).isEqualTo("refresh-token");
+        verify(refreshTokenRepository).save(any(MemberRefreshToken.class));
+    }
+
+    @Test
+    @DisplayName("signup - 이미 가입된 전화번호면 DuplicatePhoneException 발생하고 이후 처리는 건너뛴다")
+    void signup_duplicatePhone_throwsExceptionAndSkipsRest() {
+        var request = new SignupRequest("signup-token", MemberRole.WORKER, "홍길동", "010-1234-5678");
+        given(memberRepository.existsByPhone("010-1234-5678")).willReturn(true);
+
+        assertThatThrownBy(() -> authService.signup(request))
+                .isInstanceOf(DuplicatePhoneException.class);
+
+        verify(jwtProvider, never()).validateSignupToken(any());
+        verify(memberRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("signup - signup token의 role과 요청 role이 다르면 InvalidSignupTokenException 발생")
+    void signup_roleMismatchWithSignupToken_throwsException() {
+        var request = new SignupRequest("signup-token", MemberRole.EMPLOYER, "홍길동", "010-1234-5678");
+        var claims = new SignupTokenClaims(PROVIDER, PROVIDER_USER_ID, EMAIL, MemberRole.WORKER);
+
+        given(memberRepository.existsByPhone("010-1234-5678")).willReturn(false);
+        given(jwtProvider.validateSignupToken("signup-token")).willReturn(claims);
+
+        assertThatThrownBy(() -> authService.signup(request))
+                .isInstanceOf(InvalidSignupTokenException.class);
+
+        verify(memberRepository, never()).save(any());
+    }
+
+    // ----- refresh() -----
 
     @Test
     @DisplayName("유효한 refresh token으로 요청하면 새 access token을 발급한다")
@@ -207,6 +338,16 @@ class AuthServiceTest {
         verify(jwtProvider, never()).createAccessToken(anyLong(), any());
     }
 
+    // ----- fixtures -----
+
+    private LoginRequest loginRequest(MemberRole role) {
+        return new LoginRequest(role, PROVIDER, TOKEN);
+    }
+
+    private VerifyRequest verifyRequest(MemberRole role) {
+        return new VerifyRequest(role, PROVIDER, TOKEN);
+    }
+
     private Member createMember(Long memberId, MemberRole role) {
         Member member = Member.builder()
                 .role(role)
@@ -218,6 +359,16 @@ class AuthServiceTest {
         return member;
     }
 
+    private OAuthAccount createOAuthAccount(
+            Member member, OAuthProvider provider, String providerUserId, String email) {
+        return OAuthAccount.builder()
+                .member(member)
+                .provider(provider)
+                .providerUserId(providerUserId)
+                .email(email)
+                .build();
+    }
+
     private MemberRefreshToken createMemberRefreshToken(
             Member member, String tokenHash, Instant issuedAt, Instant expiresAt) {
         return MemberRefreshToken.builder()
@@ -225,27 +376,6 @@ class AuthServiceTest {
                 .tokenHash(tokenHash)
                 .issuedAt(issuedAt)
                 .expiresAt(expiresAt)
-                .build();
-    }
-
-    private LoginRequest createRequest() {
-        return new LoginRequest(OAuthProvider.KAKAO, "token");
-    }
-
-    private OAuthAccount createOAuthAccount(Long memberId, OAuthProvider provider, String providerUserId) {
-        Member member = Member.builder()
-                .role(MemberRole.WORKER)
-                .phone("010-1234-5678")
-                .name("홍길동")
-                .status(MemberStatus.ACTIVE)
-                .build();
-        ReflectionTestUtils.setField(member, "id", memberId);
-
-        return OAuthAccount.builder()
-                .member(member)
-                .provider(provider)
-                .providerUserId(providerUserId)
-                .email("test@example.com")
                 .build();
     }
 }
