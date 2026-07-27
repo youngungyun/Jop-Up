@@ -1,8 +1,8 @@
-# 디버그 테스트 스켈레톤 사용 안내
+# 잡업 Flutter 테스트 사용 안내
 
 ## 1. 목적
 
-`test/debug`은 기능 구현 중 발생하는 문제를 빠르게 재현하고 원인을 좁히기 위한 진단용 테스트 모음임.
+`test`는 앱 기반 계약, 중앙 라우팅, 핵심 사용자 흐름과 화면 안정성을 검증하는 테스트 모음임. `test/debug`은 기능 구현 중 발생하는 문제를 빠르게 재현하고 원인을 좁히기 위한 진단용 테스트를 담당함.
 
 다음 항목을 자동으로 확인함.
 
@@ -10,7 +10,12 @@
 - 하단 탭과 일자리 필터 같은 주요 상호작용이 정상 동작하는지 확인함
 - 여러 화면 너비에서 `RenderFlex overflow` 등의 레이아웃 예외가 발생하는지 확인함
 - 목 데이터에 빈 값, 잘못된 형식, 중복 값이 존재하는지 확인함
+- 이름 기반 경로와 잘못된 경로 복구가 정상 동작하는지 확인함
+- API 설정, 응답 판별, 토큰 저장소, 공고 Repository의 기본 계약을 확인함
+- 신청 결과 분기, 취소, 오류 재시도와 중복 요청 방지를 확인함
 - 테스트 동작 전후에 디버그 로그를 출력하여 실패 단계를 식별함
+- 로그인 화면의 역할 선택에 따라 구직자·구인자 홈으로 올바르게 진입하는지 확인함
+- 고용주 공고 등록·관리 흐름과 마감·취소 중복 요청 방지가 정상 동작하는지 확인함
 
 ## 2. 파일 구성
 
@@ -18,6 +23,18 @@
 test/
 ├─ widget_test.dart
 ├─ README.md
+├─ app/
+│  └─ app_router_test.dart
+├─ core/
+│  └─ app_foundation_test.dart
+├─ features/
+│  ├─ jobs/
+│     ├─ job_application_providers_test.dart
+│     ├─ job_application_result_test.dart
+│     └─ job_providers_test.dart
+│  └─ employer/
+│     ├─ employer_job_posting_providers_test.dart
+│     └─ job_posting_form_validation_test.dart
 └─ debug/
    ├─ debug_test_harness.dart
    ├─ app_smoke_debug_test.dart
@@ -28,13 +45,22 @@ test/
    ├─ profile_flow_test.dart
    ├─ accessibility_debug_test.dart
    ├─ responsive_layout_debug_test.dart
-   └─ mock_jobs_debug_test.dart
+   ├─ mock_jobs_debug_test.dart
+   └─ employer_job_posting_flow_test.dart
 ```
 
 각 파일의 역할은 다음과 같음.
 
 | 파일 | 역할 |
 | --- | --- |
+| `widget_test.dart` | 홈 표시, 하단 탭 이동, 공고 필터의 기본 회귀 동작을 확인함 |
+| `app/app_router_test.dart` | 이름 기반 프로필 경로와 알 수 없는 경로의 홈 복구 화면을 확인함 |
+| `core/app_foundation_test.dart` | API 설정·응답, 인증 토큰 저장소, Mock 공고 Repository 계약을 확인함 |
+| `features/jobs/job_providers_test.dart` | Provider override, 필터 변경에 따른 재조회, Repository 오류의 `AsyncError` 변환을 확인함 |
+| `features/jobs/job_application_providers_test.dart` | 신청 중 중복 요청 방지와 실패 요청 재시도를 확인함 |
+| `features/jobs/job_application_result_test.dart` | 대기 순번·신청 불가·취소·오류 재시도 화면을 확인함 |
+| `features/employer/employer_job_posting_providers_test.dart` | Provider override, 공고 작성·마감·취소에 따른 목록 상태 변화, 동시 중복 마감·취소 요청 가드를 확인함 |
+| `features/employer/job_posting_form_validation_test.dart` | 공고 작성 폼 검증 순수 함수의 필수값·형식·숫자 범위를 확인함 |
 | `debug_test_harness.dart` | 앱 부팅, 화면 크기 설정, 단계별 로그, Flutter 예외 확인, 화면 문구 출력을 담당함 |
 | `app_smoke_debug_test.dart` | 앱 시작, 하단 탭 이동, 일자리 필터 동작을 확인함 |
 | `job_application_flow_test.dart` | 일자리 상세, 신청 확인, 확정, 취소, 홈 복귀 흐름을 확인함 |
@@ -45,6 +71,7 @@ test/
 | `accessibility_debug_test.dart` | 접근 가능한 이름과 Android 최소 터치 영역을 확인함 |
 | `responsive_layout_debug_test.dart` | 320px, 360px, 390px, 520px 화면에서 주요 탭의 overflow 발생 여부를 확인함 |
 | `mock_jobs_debug_test.dart` | 일자리 목 데이터의 필수 값, 형식, 중복, 필터 조건을 확인함 |
+| `employer_job_posting_flow_test.dart` | 고용주 가입부터 공고 작성·확인·등록·상세·마감·취소까지 전체 흐름과 성별·연령 필드 미노출을 확인함 |
 
 ## 3. 실행 방법
 
@@ -65,6 +92,14 @@ flutter test test/debug
 특정 파일만 실행하는 명령임.
 
 ```shell
+flutter test test/widget_test.dart
+flutter test test/app/app_router_test.dart
+flutter test test/core/app_foundation_test.dart
+flutter test test/features/jobs/job_providers_test.dart
+flutter test test/features/jobs/job_application_providers_test.dart
+flutter test test/features/jobs/job_application_result_test.dart
+flutter test test/features/employer/employer_job_posting_providers_test.dart
+flutter test test/features/employer/job_posting_form_validation_test.dart
 flutter test test/debug/app_smoke_debug_test.dart
 flutter test test/debug/job_application_flow_test.dart
 flutter test test/debug/voice_search_flow_test.dart
@@ -74,6 +109,7 @@ flutter test test/debug/profile_flow_test.dart
 flutter test test/debug/accessibility_debug_test.dart
 flutter test test/debug/responsive_layout_debug_test.dart
 flutter test test/debug/mock_jobs_debug_test.dart
+flutter test test/debug/employer_job_posting_flow_test.dart
 ```
 
 테스트 이름으로 특정 테스트만 실행하는 방법임.
@@ -87,6 +123,15 @@ flutter test test/debug/app_smoke_debug_test.dart \
 
 ```shell
 flutter test test/debug --reporter expanded
+```
+
+앱 기반과 라우팅 테스트만 빠르게 확인하려면 두 디렉터리를 순서대로 실행함.
+
+```shell
+flutter test test/core
+flutter test test/app
+flutter test test/features/jobs
+flutter test test/features/employer
 ```
 
 ## 4. 공통 하네스 사용 방법
@@ -236,6 +281,22 @@ await tester.tap(find.text('가능한 시간'));
 ```
 
 대상을 찾지 못하면 `scrollUntilVisible()`에서 실패하므로 잘못된 문구 또는 잘못된 화면에 있는지 확인해야 함.
+
+### 4.7 `pumpDebugAppAsEmployer`
+
+`pumpDebugAppAsEmployer`는 고용주(구인자) 흐름 디버그 테스트 전용 부팅 도우미임. `pumpDebugApp`과 달리 카카오 로그인으로 바로 들어가지 않고, 회원가입 → 역할 선택(구인자) → 전화번호 인증 → 가입 완료까지 진행한 뒤 구인자 홈에 도달함.
+
+```dart
+testWidgets('구인자 홈에서 시작함', (tester) async {
+  await pumpDebugAppAsEmployer(tester);
+
+  expect(find.text('구인자 홈'), findsOneWidget);
+});
+```
+
+인증번호 전송 후에는 `RecruiterSignUpPage`가 1초 주기 `Timer.periodic`으로 남은 시간을 갱신함. 이 구간에서 `pumpAndSettle()`을 호출하면 타이머가 계속 새 프레임을 요청해 테스트가 끝나지 않으므로, `pumpDebugAppAsEmployer` 내부에서는 인증번호 전송·확인 직후 `pump()`만 호출함(`test/widget_test.dart`의 구인자 가입 테스트와 동일한 패턴).
+
+기존 `pumpDebugApp`은 이 도우미를 추가하면서 변경하지 않았음. 구직자 흐름 테스트는 그대로 `pumpDebugApp`을 사용함.
 
 ## 5. 앱 스모크 테스트 사용 방법
 
@@ -464,15 +525,15 @@ expect(job.type.trim(), isNotEmpty, reason: '${job.title}: type');
 
 대상 파일은 `test/debug/job_application_flow_test.dart`임.
 
-다음 두 경로를 확인함.
+`test/debug/job_application_flow_test.dart`는 다음 두 기본 경로를 확인함.
 
 - 일자리 상세 열기 → 신청 전 확인 → 신청 확정 → 성공 화면 → 홈 복귀 경로를 확인함
 - 일자리 상세 열기 → 신청 전 확인 → 돌아가기 → 신청되지 않은 홈 화면 복귀 경로를 확인함
 
-신청 완료 경로의 핵심 검증 코드는 다음과 같음.
+신청 확정 경로의 핵심 검증 코드는 다음과 같음.
 
 ```dart
-await tester.tap(find.widgetWithText(FilledButton, '신청하고 확정하기'));
+await tester.tap(find.widgetWithText(FilledButton, '신청하기'));
 await tester.pumpAndSettle();
 expect(find.text('근무가 확정됐어요!'), findsOneWidget);
 ```
@@ -490,13 +551,28 @@ expect(find.text('근무가 확정됐어요!'), findsOneWidget);
 [DEBUG] 완료: 신청 완료 후 홈 복귀
 ```
 
-신청 완료 화면이 나타나지 않는 경우의 실패 출력 예시임.
+신청 확정 화면이 나타나지 않는 경우의 실패 출력 예시임.
 
 ```text
 Expected: exactly one matching candidate
   Actual: Found 0 widgets with text "근무가 확정됐어요!"
 The test description was: 일자리 상세 확인부터 신청 확정과 홈 복귀까지 완료한다
 ```
+
+추가 신청 상태 테스트 대상은 다음 두 파일임.
+
+- `test/features/jobs/job_application_providers_test.dart`
+- `test/features/jobs/job_application_result_test.dart`
+
+Mock `JobApplicationRepository`를 Provider override로 주입하여 다음 계약을 확인함.
+
+- 첫 번째 요청이 끝나기 전에 같은 신청을 다시 보내지 않음
+- 실패한 신청을 같은 조건으로 다시 시도함
+- 마감 결과의 대기 순번을 표시함
+- 서버가 전달한 신청 불가 사유를 그대로 표시함
+- 확정 또는 대기 신청을 사용자 확인 후 취소함
+- 신청 오류 화면에서 재시도하면 정상 결과로 전환됨
+- 확정 화면의 개발용 미리보기에서 대기·신청 불가·오류 결과로 전환됨
 
 ### 8.2 음성 검색 흐름
 
@@ -603,7 +679,125 @@ Expected: exactly one matching candidate
   Actual: Found 0 widgets with text "가능한 시간을 저장했어요."
 ```
 
-## 9. 접근성 테스트 사용 방법
+### 8.6 고용주 공고 등록·관리 흐름
+
+대상 파일은 `test/debug/employer_job_posting_flow_test.dart`임. `pumpDebugAppAsEmployer`로 구인자 홈까지 부팅한 뒤 다음을 확인함.
+
+- 공고 등록 화면에 성별·연령 조건 입력란이 없는지 확인함
+- 필수값을 비운 채 제출하면 항목별 오류 문구가 표시되는지 확인함
+- 근무 시작·종료 일시를 각각 날짜+시간으로 선택할 수 있는지 확인함
+- 종료 날짜를 따로 바꾸지 않으면 시작 날짜가 기본값으로 쓰여, 등록 전 확인 화면의 "일시" 표시가 날짜를 반복하지 않고 시간만 이어지는지 확인함
+- 등록 → 목록 반영 → 상세 진입 → 확정자 명단 표시(또는 빈 상태 문구) 흐름을 확인함
+- 마감·취소가 확인 다이얼로그를 거쳐 반영되고, 다이얼로그를 취소하면 상태가 그대로 유지되는지 확인함
+- 처리된 공고는 마감·취소 버튼이 사라지고 상태 안내 문구로 바뀌는지 확인함
+- 핵심 버튼들이 Android 최소 터치 영역을 충족하는지 확인함
+
+핵심 검증 코드는 다음과 같음.
+
+```dart
+final workTimeRow = tester
+    .widgetList<InfoRow>(find.byType(InfoRow))
+    .firstWhere((row) => row.label == '일시');
+expect('년'.allMatches(workTimeRow.value).length, 1);
+```
+
+성공 출력 예시임.
+
+```text
+[DEBUG] 시작: 공고 등록 화면 열기
+[DEBUG] 완료: 공고 등록 화면 열기
+[DEBUG] 시작: 빈 폼 제출 시 검증 오류 표시
+[DEBUG] 완료: 빈 폼 제출 시 검증 오류 표시
+[DEBUG] 시작: 근무 시작 일시 선택
+[DEBUG] 완료: 근무 시작 일시 선택
+[DEBUG] 시작: 근무 종료 일시 선택
+[DEBUG] 완료: 근무 종료 일시 선택
+[DEBUG] 시작: 공고 등록 확정
+[DEBUG] 완료: 공고 등록 확정
+```
+
+날짜 선택 다이얼로그의 확인 버튼을 찾지 못하는 경우의 실패 출력 예시임(영문 로케일 기준 `OK` 버튼).
+
+```text
+Expected: exactly one matching candidate
+  Actual: Found 0 widgets with text "OK"
+```
+
+이 경우 `showDatePicker`/`showTimePicker` 호출 순서가 바뀌었는지, 또는 필드를 열기 전 화면 위치가 스크롤되어 있지 않은지 확인함.
+
+## 9. 중앙 라우팅 테스트 사용 방법
+
+대상 파일은 `test/app/app_router_test.dart`임.
+
+다음 동작을 확인함.
+
+- `AppRoutes.profileResume` 경로가 소개 카드 화면을 표시함
+- 등록되지 않은 경로가 오류로 종료되지 않고 홈 복구 화면을 표시함
+
+라우팅 테스트는 `NavigationBar`가 포함된 앱 문맥에서 `Navigator.pushNamed()`를 호출함. 경로 이름을 직접 문자열로 반복하지 않고 앱 코드와 같은 `AppRoutes` 상수를 사용함.
+
+```dart
+final context = tester.element(find.byType(NavigationBar));
+Navigator.of(context).pushNamed(AppRoutes.profileResume);
+await tester.pumpAndSettle();
+
+expect(find.text('내 소개 카드'), findsOneWidget);
+```
+
+경로를 추가하거나 이름을 변경할 때는 정상 화면과 잘못된 인자 처리 여부를 함께 검증해야 함.
+
+## 10. 앱 기반 계약 테스트 사용 방법
+
+대상 파일은 `test/core/app_foundation_test.dart`임.
+
+현재 다음 계약을 실제 네트워크 연결 없이 검증함.
+
+- `AppConfig`에 API 기본 주소를 명시적으로 주입할 수 있음
+- `ApiResponse`가 2xx 응답만 성공으로 판별함
+- `MemoryAuthTokenStorage`가 액세스 토큰을 저장하고 제거함
+- `MockJobRepository`가 `JobFilter` 조건에 맞는 공고만 반환함
+
+대상 파일 `test/features/jobs/job_providers_test.dart`는 Riverpod 컨테이너에 Repository를 override하여 다음 상태 흐름을 추가로 검증함.
+
+- 필터가 변경되면 공고 목록 Provider가 Repository를 다시 호출함
+- Repository 예외가 `AsyncValue`의 오류 상태로 노출됨
+
+대상 파일 `test/features/jobs/job_application_providers_test.dart`와 `job_application_result_test.dart`는 신청 Repository를 override하여 다음 상태 흐름을 검증함.
+
+- `JobApplicationOutcome`의 확정·대기·신청 불가·취소 결과가 해당 화면으로 변환됨
+- 신청 중 추가 입력이 Repository의 중복 호출로 이어지지 않음
+- 신청 오류 후 마지막 요청을 재시도할 수 있음
+
+대상 파일 `test/features/employer/employer_job_posting_providers_test.dart`도 같은 `ProviderContainer.overrideWithValue` 방식을 사용해 다음을 확인함.
+
+- 공고 작성이 목록 맨 앞에 반영됨
+- 마감·취소가 대상 공고의 상태만 바꾸고 다른 공고에는 영향이 없음
+- 이미 마감·취소된 공고를 다시 요청하면 상태가 바뀌지 않음(Repository의 멱등 처리)
+
+동시 중복 마감 요청 가드는 타이밍에 좌우되는 문제라, 실제 지연 대신 `Completer`로 Repository 응답을 직접 붙잡아 두는 fake Repository를 사용해 결정적으로 검증함.
+
+```dart
+final first = notifier.closeJobPosting(targetId);
+final second = notifier.closeJobPosting(targetId);
+expect(repository.closeCallCount, 1); // 두 번째 호출은 첫 호출이 끝나기 전에 가드됨
+
+repository.releasePendingClose();
+await Future.wait([first, second]);
+```
+
+컨트롤러가 `employerPendingActionIdsProvider`에 id를 추가하는 시점이 Repository 호출 전 동기 구간이라, `first` 호출이 첫 `await` 지점에서 멈춰 있는 동안 `second` 호출은 Repository에 도달하지 않고 즉시 반환됨. 이 순서는 실제 `await` 없이도 보장되므로 테스트에 별도 지연이나 재시도가 필요 없음.
+
+`MemoryAuthTokenStorage` 테스트는 개발용 구현의 동작만 보장함. 실제 로그인에서 보안 저장소 구현을 추가하면 저장·조회·삭제와 앱 재실행 후 복원 여부를 해당 구현의 별도 테스트로 검증해야 함.
+
+현재 `HttpApiClient`의 실제 요청 직렬화와 오류 변환은 테스트하지 않음. 공고 API 연동 시 가짜 HTTP 서버 또는 주입 가능한 전송 계층을 사용하여 다음 경우를 추가함.
+
+- 정상 JSON 응답과 빈 응답
+- Bearer 토큰 헤더 전달
+- 쿼리 매개변수와 요청 본문 직렬화
+- 4xx·5xx 오류 응답
+- 연결 실패와 요청 시간 초과
+
+## 11. 접근성 테스트 사용 방법
 
 대상 파일은 `test/debug/accessibility_debug_test.dart`임.
 
@@ -631,9 +825,7 @@ reason: 알림 내비게이션의 접근성 이름이 필요합니다.
 
 터치 대상이 너무 작은 경우 어느 위젯이 지침을 위반했는지 사각형 좌표와 함께 출력됨. 해당 버튼의 `minimumSize`, padding 또는 `visualDensity`를 우선 확인함.
 
-현재 앱은 외부 API, 저장소 또는 네트워크 클라이언트를 사용하지 않으므로 네트워크 실패 테스트 대상이 없음. 이후 API 연동 시 정상 응답, 빈 응답, 지연, 오류 응답을 가짜 클라이언트로 주입하여 별도 테스트해야 함.
-
-## 10. 테스트 작성 시 권장 패턴
+## 12. 테스트 작성 시 권장 패턴
 
 하나의 테스트는 하나의 사용자 흐름만 검사하는 구성이 적합함.
 
@@ -672,7 +864,7 @@ await tester.tap(find.widgetWithText(NavigationDestination, '내 일정'));
 
 화면 애니메이션이 있는 동작 뒤에는 `pumpAndSettle()`을 호출함. `debugStep`을 사용하면 내부에서 자동 호출함.
 
-## 11. 실패 결과 해석 방법
+## 13. 실패 결과 해석 방법
 
 대표적인 실패 메시지와 확인할 대상은 다음과 같음.
 
@@ -693,7 +885,7 @@ await tester.tap(find.widgetWithText(NavigationDestination, '내 일정'));
 4. 실패 테스트만 `--plain-name`으로 다시 실행함
 5. 수정 후 `flutter test test/debug`으로 디버그 테스트 전체를 재확인함
 
-## 12. 현재 정상 실행 예시
+## 14. 현재 정상 실행 예시
 
 현재 프로젝트에서 전체 테스트 실행 시 성공하는 출력 예시임.
 
@@ -707,7 +899,7 @@ await tester.tap(find.widgetWithText(NavigationDestination, '내 일정'));
 [DEBUG] 완료: 알림 탭 이동
 [DEBUG] 시작: 내 정보 탭 이동
 [DEBUG] 완료: 내 정보 탭 이동
-00:04 +23: All tests passed!
+00:12 +72: All tests passed!
 ```
 
-`+23`은 실행된 전체 테스트 수를 의미함. 테스트가 추가되거나 삭제되면 숫자가 달라지는 것이 정상임.
+`+72`는 실행된 전체 테스트 수를 의미함. 테스트가 추가되거나 삭제되면 숫자가 달라지는 것이 정상임.

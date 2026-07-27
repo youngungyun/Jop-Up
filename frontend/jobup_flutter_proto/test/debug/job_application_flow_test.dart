@@ -14,9 +14,11 @@ void main() {
       await tester.tap(find.text(jobTitle).first);
     });
 
-    expect(find.text('신청하면 바로 확정'), findsOneWidget);
-    expect(find.text('하남산단 6번로 12\n집에서 1.8km'), findsOneWidget);
+    expect(find.text('신청 전에 확인해요'), findsOneWidget);
+    expect(find.text('하남산단 6번로 12\n광산구 하남동'), findsOneWidget);
     expect(find.text('54,000원\n퇴근 확인 후 바로 지급'), findsOneWidget);
+    expect(find.text('정원 4명 · 1자리 남음'), findsOneWidget);
+    expect(find.text('하남물류센터\n연락처 인증 완료'), findsOneWidget);
 
     await debugStep(tester, '신청 전 확인 화면 이동', () async {
       await tester.tap(find.widgetWithText(FilledButton, '이 일 신청하기'));
@@ -26,7 +28,7 @@ void main() {
     expect(find.text('이 일자리를 신청할까요?'), findsOneWidget);
 
     await debugStep(tester, '일자리 신청 확정', () async {
-      await tester.tap(find.widgetWithText(FilledButton, '신청하고 확정하기'));
+      await tester.tap(find.widgetWithText(FilledButton, '신청하기'));
     });
 
     expect(find.text('근무가 확정됐어요!'), findsOneWidget);

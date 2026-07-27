@@ -1,0 +1,174 @@
+enum JobPostingStatus {
+  recruiting('모집중'),
+  closed('마감'),
+  canceled('취소');
+
+  const JobPostingStatus(this.label);
+
+  final String label;
+
+  /// 아직 지원을 받는 중인지. 배지 강조 등 표시용.
+  bool get isRecruiting => this == JobPostingStatus.recruiting;
+
+  /// 구인자가 아직 취소할 수 있는 상태인지.
+  /// 마감된 공고도 근무 시작 전까지는 취소할 수 있다(26.07.23 확정).
+  /// 실제 가능 여부는 서버가 근무 시작 시각까지 보고 최종 판정한다.
+  bool get isCancelable => this != JobPostingStatus.canceled;
+}
+
+enum PayType {
+  hourly('시급'),
+  fixed('총 지급액');
+
+  const PayType(this.label);
+
+  final String label;
+}
+
+class ConfirmedApplicant {
+  const ConfirmedApplicant({
+    required this.id,
+    required this.name,
+    required this.confirmedAt,
+  });
+
+  final String id;
+  final String name;
+  final DateTime confirmedAt;
+}
+
+/// 공고 작성 폼에서 입력받는 값. 서버가 없는 동안은 이 값을 그대로
+/// [JobPostingRepository.createJobPosting]에 전달해 Mock에서 [JobPosting]을 만든다.
+///
+/// 의도적으로 성별·연령 조건 필드를 두지 않는다 (원근 작업 우선순위 문서 요구사항).
+class JobPostingDraft {
+  const JobPostingDraft({
+    required this.title,
+    required this.description,
+    required this.workStartAt,
+    required this.workEndAt,
+    required this.applicationDeadline,
+    required this.location,
+    required this.payType,
+    required this.payAmount,
+    required this.capacity,
+    this.requiredQualification,
+    this.minTrustScore,
+    this.zipCode,
+    this.bcode,
+    this.sigunguCode,
+    this.sido,
+    this.sigungu,
+  });
+
+  final String title;
+  final String description;
+  final DateTime workStartAt;
+  final DateTime workEndAt;
+
+  /// 모집 마감 일시. 이 시각이 지나면 서버가 공고를 자동으로 마감한다(26.07.23 확정).
+  /// 구인자가 직접 마감하는 기능은 없으므로, 이 값이 모집 종료의 유일한 기준이다.
+  final DateTime applicationDeadline;
+
+  final String location;
+  final PayType payType;
+  final int payAmount;
+  final int capacity;
+  final String? requiredQualification;
+  final int? minTrustScore;
+
+  /// 주소 검색에서 항목을 선택했을 때만 채워진다. 직접 타이핑만 하고 검색
+  /// 결과를 고르지 않았다면 전부 null — 이 경우 서버 요청 시 기본 행정구역
+  /// 코드로 대체된다([HttpJobPostingRepository._toCreateBody] 참고).
+  final String? zipCode;
+  final String? bcode;
+  final String? sigunguCode;
+  final String? sido;
+  final String? sigungu;
+}
+
+class JobPosting {
+  const JobPosting({
+    required this.id,
+    required this.title,
+    required this.description,
+    required this.workStartAt,
+    required this.workEndAt,
+    required this.location,
+    required this.payType,
+    required this.payAmount,
+    required this.capacity,
+    required this.status,
+    this.requiredQualification,
+    this.minTrustScore,
+    this.confirmedApplicants = const [],
+  });
+
+  final String id;
+  final String title;
+  final String description;
+  final DateTime workStartAt;
+  final DateTime workEndAt;
+  final String location;
+  final PayType payType;
+  final int payAmount;
+  final int capacity;
+  final JobPostingStatus status;
+  final String? requiredQualification;
+  final int? minTrustScore;
+  final List<ConfirmedApplicant> confirmedApplicants;
+
+  int get confirmedCount => confirmedApplicants.length;
+
+  String get payLabel => '${payType.label} ${_withComma(payAmount)}원';
+
+  String get capacityLabel => '$confirmedCount / $capacity명 확정';
+
+  String get workTimeRangeLabel => _formatWorkRange(workStartAt, workEndAt);
+
+  JobPosting copyWith({
+    JobPostingStatus? status,
+    List<ConfirmedApplicant>? confirmedApplicants,
+  }) => JobPosting(
+    id: id,
+    title: title,
+    description: description,
+    workStartAt: workStartAt,
+    workEndAt: workEndAt,
+    location: location,
+    payType: payType,
+    payAmount: payAmount,
+    capacity: capacity,
+    status: status ?? this.status,
+    requiredQualification: requiredQualification,
+    minTrustScore: minTrustScore,
+    confirmedApplicants: confirmedApplicants ?? this.confirmedApplicants,
+  );
+}
+
+String _withComma(int value) => value
+    .toString()
+    .replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (match) => ',');
+
+const _weekdayLabels = ['월', '화', '수', '목', '금', '토', '일'];
+
+String _formatWorkAt(DateTime dateTime) {
+  final weekday = _weekdayLabels[dateTime.weekday - 1];
+  return '${dateTime.month}월 ${dateTime.day}일($weekday) ${_formatTimeOnly(dateTime)}';
+}
+
+String _formatTimeOnly(DateTime dateTime) {
+  final period = dateTime.hour < 12 ? '오전' : '오후';
+  final hour12 = dateTime.hour % 12 == 0 ? 12 : dateTime.hour % 12;
+  final minute = dateTime.minute.toString().padLeft(2, '0');
+  return '$period $hour12:$minute';
+}
+
+bool _isSameDate(DateTime a, DateTime b) =>
+    a.year == b.year && a.month == b.month && a.day == b.day;
+
+String _formatWorkRange(DateTime start, DateTime end) {
+  final startLabel = _formatWorkAt(start);
+  final endLabel = _isSameDate(start, end) ? _formatTimeOnly(end) : _formatWorkAt(end);
+  return '$startLabel ~ $endLabel';
+}

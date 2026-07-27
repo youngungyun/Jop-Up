@@ -1,2 +1,6 @@
 __pycache__/
 AI/image/
+.env
+env
+/outputs/
+.vscode/

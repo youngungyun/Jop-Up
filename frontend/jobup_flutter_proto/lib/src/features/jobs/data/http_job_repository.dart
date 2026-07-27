@@ -1,0 +1,107 @@
+import '../../../core/network/api_client.dart';
+import '../models/job.dart';
+import 'job_repository.dart';
+
+/// 실제 백엔드(Spring)를 호출하는 구직자 공고 Repository.
+///
+/// 서버는 값(금액·일시)만 주고 표시 문구는 주지 않으므로 여기서 가공한다.
+/// 백엔드에 없는 값 처리:
+/// - type: 업종 필드가 아직 없다 → '단기'
+/// - JobFilter.available: 자격 조건(F04·F10)이 미구현이라 모두 신청 가능으로 본다
+class HttpJobRepository implements JobRepository {
+  const HttpJobRepository({required this.apiClient, required this.sigunguCode});
+
+  final ApiClient apiClient;
+
+  /// 로그인·관심지역 조회가 붙기 전 임시 고정값.
+  /// 이후 회원의 관심 행정구역(member_interest_district)에서 받아온다.
+  final String sigunguCode;
+
+  @override
+  Future<List<Job>> getJobs({JobFilter filter = JobFilter.all}) async {
+    final response = await apiClient.get(
+      '/api/job-posts',
+      query: {'sigunguCode': sigunguCode},
+    );
+    final data = response.data;
+    if (data is! List) return const [];
+
+    final jobs = data
+        .whereType<Map<String, Object?>>()
+        .map(_toJob)
+        .toList(growable: false);
+
+    if (filter == JobFilter.all) return jobs;
+    return jobs.where((job) => job.filters.contains(filter)).toList();
+  }
+
+  Job _toJob(Map<String, Object?> json) {
+    final start = DateTime.parse(json['workStartAt'] as String);
+    final end = DateTime.parse(json['workEndAt'] as String);
+    final remaining = (json['remainingCount'] as num?)?.toInt() ?? 0;
+
+    return Job(
+      id: '${json['id']}',
+      type: '단기',
+      day: _dayLabel(start),
+      district: json['sigungu'] as String? ?? '',
+      title: json['title'] as String? ?? '',
+      time: _timeRangeLabel(start, end),
+      pay: '${_withComma((json['pay'] as num?)?.toInt() ?? 0)}원',
+      recruitCount: (json['recruitCount'] as num?)?.toInt() ?? remaining,
+      remainingSlots: remaining,
+      filters: _filtersOf(start),
+      place: json['addressBase'] as String? ?? '',
+      task: json['description'] as String? ?? '',
+      qualifications: (json['qualifications'] as List<Object?>? ?? const [])
+          .map((item) => item.toString())
+          .toList(growable: false),
+      employerDisplayName: json['employerDisplayName'] as String? ?? '',
+      employerVerified: json['employerVerified'] as bool? ?? false,
+    );
+  }
+
+  Set<JobFilter> _filtersOf(DateTime start) {
+    final filters = <JobFilter>{JobFilter.all, JobFilter.available};
+    if (_isToday(start)) filters.add(JobFilter.today);
+    if (start.hour < 12) filters.add(JobFilter.morning);
+    return filters;
+  }
+
+  bool _isToday(DateTime value) {
+    final now = DateTime.now();
+    return value.year == now.year &&
+        value.month == now.month &&
+        value.day == now.day;
+  }
+
+  String _dayLabel(DateTime start) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final target = DateTime(start.year, start.month, start.day);
+    final diff = target.difference(today).inDays;
+    if (diff == 0) return '오늘';
+    if (diff == 1) return '내일';
+    return '${start.month}월 ${start.day}일';
+  }
+
+  String _timeRangeLabel(DateTime start, DateTime end) {
+    final hours = end.difference(start).inMinutes / 60;
+    final hourLabel = hours == hours.roundToDouble()
+        ? '${hours.round()}시간'
+        : '${hours.toStringAsFixed(1)}시간';
+    return '${_clock(start)}~${_clock(end)} · $hourLabel';
+  }
+
+  String _clock(DateTime value) {
+    final period = value.hour < 12 ? '오전' : '오후';
+    final hour12 = value.hour % 12 == 0 ? 12 : value.hour % 12;
+    final minute = value.minute.toString().padLeft(2, '0');
+    return '$period $hour12:$minute';
+  }
+
+  String _withComma(int value) => value.toString().replaceAllMapped(
+    RegExp(r'\B(?=(\d{3})+(?!\d))'),
+    (match) => ',',
+  );
+}

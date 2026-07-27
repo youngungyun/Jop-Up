@@ -1,0 +1,47 @@
+package com.ssafy.jobup.domain.jobpost.repository;
+
+import com.ssafy.jobup.domain.jobpost.entity.JobPost;
+import com.ssafy.jobup.domain.jobpost.entity.JobPostStatus;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+/**
+ * 공고 저장소. JpaRepository를 상속하면 save/findById/findAll/delete 등 기본 CRUD가 자동 제공된다.
+ * 메서드 이름 규칙(Query Method)만 지키면 Spring Data JPA가 쿼리를 만들어 준다.
+ */
+public interface JobPostRepository extends JpaRepository<JobPost, Long> {
+
+    // 구직자 탐색(F08~F12): 특정 시군구의 신청 가능한 공고를 근무 시작 빠른 순으로.
+    //
+    // status=OPEN 만으로는 부족하다. 자동 마감 스케줄러가 도는 사이(최대 1분)에는
+    // 마감기한이 지났는데 아직 OPEN인 공고가 남아 있어, 그대로 노출하면 헛클릭이 된다.
+    // 그래서 마감기한도 함께 본다.
+    List<JobPost> findBySigunguCodeAndStatusAndApplicationDeadlineAfterOrderByWorkStartAtAsc(
+            String sigunguCode, JobPostStatus status, LocalDateTime now);
+
+    // 구인자 관리(F05): 본인이 올린 공고 전부를 최근 등록 순으로.
+    // 구직자 목록과 달리 걸러내지 않는다 — 마감·취소된 공고도 관리 화면엔 보여야 한다.
+    List<JobPost> findByEmployerIdOrderByCreatedAtDesc(Long employerId);
+
+    /**
+     * 모집 마감기한이 지난 OPEN 공고를 일괄 마감한다(자동 마감).
+     * <p>
+     * 엔티티를 하나씩 불러 상태를 바꾸지 않고 단일 UPDATE로 처리한다. DB가 한 번에
+     * 판정하므로 여러 인스턴스가 동시에 돌아도 중복 전환이 생기지 않는다.
+     *
+     * @return 마감된 공고 수
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            UPDATE JobPost j
+               SET j.status = com.ssafy.jobup.domain.jobpost.entity.JobPostStatus.CLOSED
+             WHERE j.status = com.ssafy.jobup.domain.jobpost.entity.JobPostStatus.OPEN
+               AND j.applicationDeadline <= :now
+            """)
+    int closeExpired(@Param("now") LocalDateTime now);
+}
