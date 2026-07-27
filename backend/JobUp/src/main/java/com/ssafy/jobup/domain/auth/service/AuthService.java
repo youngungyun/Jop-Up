@@ -1,9 +1,6 @@
 package com.ssafy.jobup.domain.auth.service;
 
-import com.ssafy.jobup.domain.auth.dto.request.LoginRequest;
-import com.ssafy.jobup.domain.auth.dto.request.RefreshRequest;
-import com.ssafy.jobup.domain.auth.dto.request.SignupRequest;
-import com.ssafy.jobup.domain.auth.dto.request.VerifyRequest;
+import com.ssafy.jobup.domain.auth.dto.request.*;
 import com.ssafy.jobup.domain.auth.dto.response.*;
 import com.ssafy.jobup.domain.auth.entity.MemberRefreshToken;
 import com.ssafy.jobup.domain.auth.entity.OAuthAccount;
@@ -160,6 +157,14 @@ public class AuthService {
 
         MemberRole role = memberRefreshToken.getMember().getRole();
         return new RefreshResponse(jwtProvider.createAccessToken(memberId, role));
+    }
+
+    @Transactional
+    public void logout(LogoutRequest request) {
+        String hashedToken = hasher.hash(request.refreshToken());
+        var memberRefreshToken = refreshTokenRepository.findByTokenHash(hashedToken)
+                .orElseThrow(() -> new InvalidTokenException(request.refreshToken()));
+        memberRefreshToken.revoke();
     }
 
     /**

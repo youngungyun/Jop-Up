@@ -1,6 +1,7 @@
 package com.ssafy.jobup.domain.auth.service;
 
 import com.ssafy.jobup.domain.auth.dto.request.LoginRequest;
+import com.ssafy.jobup.domain.auth.dto.request.LogoutRequest;
 import com.ssafy.jobup.domain.auth.dto.request.RefreshRequest;
 import com.ssafy.jobup.domain.auth.dto.request.SignupRequest;
 import com.ssafy.jobup.domain.auth.dto.request.VerifyRequest;
@@ -336,6 +337,59 @@ class AuthServiceTest {
                 .isInstanceOf(InvalidTokenException.class);
 
         verify(jwtProvider, never()).createAccessToken(anyLong(), any());
+    }
+
+    // ----- logout() -----
+
+    @Test
+    @DisplayName("logout - 유효한 refresh token이면 revoke 처리한다")
+    void logout_validToken_revokesToken() {
+        String rawToken = "raw-refresh-token";
+        String hashedToken = "hashed-refresh-token";
+        Member member = createMember(1L, MemberRole.WORKER);
+        MemberRefreshToken memberRefreshToken = createMemberRefreshToken(
+                member, hashedToken, Instant.now(), Instant.now().plusSeconds(3600));
+
+        given(hasher.hash(rawToken)).willReturn(hashedToken);
+        given(refreshTokenRepository.findByTokenHash(hashedToken))
+                .willReturn(Optional.of(memberRefreshToken));
+
+        authService.logout(new LogoutRequest(rawToken));
+
+        assertThat(memberRefreshToken.isRevoked()).isTrue();
+    }
+
+    @Test
+    @DisplayName("logout - DB에 저장된 refresh token이 없으면 InvalidTokenException 발생")
+    void logout_tokenNotFoundInDb_throwsException() {
+        String rawToken = "raw-refresh-token";
+        String hashedToken = "hashed-refresh-token";
+
+        given(hasher.hash(rawToken)).willReturn(hashedToken);
+        given(refreshTokenRepository.findByTokenHash(hashedToken))
+                .willReturn(Optional.empty());
+
+        assertThatThrownBy(() -> authService.logout(new LogoutRequest(rawToken)))
+                .isInstanceOf(InvalidTokenException.class);
+    }
+
+    @Test
+    @DisplayName("logout - 이미 폐기(revoked)된 refresh token이어도 예외 없이 다시 revoke 처리한다")
+    void logout_alreadyRevokedToken_revokesAgainWithoutException() {
+        String rawToken = "raw-refresh-token";
+        String hashedToken = "hashed-refresh-token";
+        Member member = createMember(1L, MemberRole.WORKER);
+        MemberRefreshToken revokedToken = createMemberRefreshToken(
+                member, hashedToken, Instant.now(), Instant.now().plusSeconds(3600));
+        revokedToken.revoke();
+
+        given(hasher.hash(rawToken)).willReturn(hashedToken);
+        given(refreshTokenRepository.findByTokenHash(hashedToken))
+                .willReturn(Optional.of(revokedToken));
+
+        authService.logout(new LogoutRequest(rawToken));
+
+        assertThat(revokedToken.isRevoked()).isTrue();
     }
 
     // ----- fixtures -----

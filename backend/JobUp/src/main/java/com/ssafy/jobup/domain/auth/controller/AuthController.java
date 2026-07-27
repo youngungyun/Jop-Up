@@ -1,9 +1,6 @@
 package com.ssafy.jobup.domain.auth.controller;
 
-import com.ssafy.jobup.domain.auth.dto.request.LoginRequest;
-import com.ssafy.jobup.domain.auth.dto.request.RefreshRequest;
-import com.ssafy.jobup.domain.auth.dto.request.SignupRequest;
-import com.ssafy.jobup.domain.auth.dto.request.VerifyRequest;
+import com.ssafy.jobup.domain.auth.dto.request.*;
 import com.ssafy.jobup.domain.auth.dto.response.*;
 import com.ssafy.jobup.domain.auth.exception.MemberNotFoundException;
 import com.ssafy.jobup.domain.auth.oauth.exception.OAuthException;
@@ -70,5 +67,15 @@ public class AuthController {
     @PostMapping("/refresh")
     public RefreshResponse refresh(@RequestBody RefreshRequest request) {
         return authService.refresh(request);
+    }
+
+    @Operation(description = "로그아웃")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "로그아웃 처리 완료")
+    })
+    @PostMapping("/logout")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void logout(@RequestBody LogoutRequest request) {
+        authService.logout(request);
     }
 }

@@ -1,6 +1,8 @@
 package com.ssafy.jobup.domain.auth.controller;
 
 import com.ssafy.jobup.domain.auth.dto.request.LoginRequest;
+import com.ssafy.jobup.domain.auth.dto.request.LogoutRequest;
+import com.ssafy.jobup.domain.auth.dto.request.RefreshRequest;
 import com.ssafy.jobup.domain.auth.dto.request.SignupRequest;
 import com.ssafy.jobup.domain.auth.dto.request.VerifyRequest;
 import com.ssafy.jobup.domain.auth.entity.OAuthAccount;
@@ -166,6 +168,44 @@ class AuthControllerIntegrationTest {
                 .isPresent()
                 .get()
                 .satisfies(account -> assertThat(account.getEmail()).isEqualTo("signup@example.com"));
+    }
+
+    @Test
+    @DisplayName("로그아웃 성공 시 refresh token이 revoke되어 이후 refresh 요청은 401을 반환한다")
+    void logout_success_revokesRefreshTokenForSubsequentRefresh() throws Exception {
+        given(extractorManager.extract(OAuthProvider.KAKAO, "fake-id-token"))
+                .willReturn(new ProviderUserInfo("provider_user_id", "test@example.com"));
+
+        saveExistingMemberWithOAuthAccount(OAuthProvider.KAKAO, "provider_user_id", "test@example.com", MemberRole.WORKER);
+
+        String loginResponseBody = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                new LoginRequest(MemberRole.WORKER, OAuthProvider.KAKAO, "fake-id-token"))))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        String refreshToken = objectMapper.readTree(loginResponseBody)
+                .get("tokens").get("refreshToken").asString();
+
+        mockMvc.perform(post("/api/auth/logout")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new LogoutRequest(refreshToken))))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(post("/api/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new RefreshRequest(refreshToken))))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("존재하지 않는 refresh token으로 로그아웃하면 401을 반환한다")
+    void logout_unknownToken_returns401() throws Exception {
+        mockMvc.perform(post("/api/auth/logout")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new LogoutRequest("unknown-refresh-token"))))
+                .andExpect(status().isUnauthorized());
     }
 
     private void saveExistingMemberWithOAuthAccount(

@@ -2,6 +2,7 @@ package com.ssafy.jobup.domain.auth.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ssafy.jobup.domain.auth.dto.request.LoginRequest;
+import com.ssafy.jobup.domain.auth.dto.request.LogoutRequest;
 import com.ssafy.jobup.domain.auth.dto.request.RefreshRequest;
 import com.ssafy.jobup.domain.auth.dto.request.SignupRequest;
 import com.ssafy.jobup.domain.auth.dto.request.VerifyRequest;
@@ -32,6 +33,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -266,6 +268,34 @@ class AuthControllerTest {
                 .willThrow(new InvalidTokenException("invalid-refresh-token"));
 
         mockMvc.perform(post("/api/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.title").value("Invalid Token"))
+                .andExpect(jsonPath("$.detail").value("유효하지 않은 토큰입니다."));
+    }
+
+    // ----- /api/auth/logout -----
+
+    @Test
+    @DisplayName("로그아웃 - 유효한 refresh token이면 204 반환")
+    void logout_validToken_returns204() throws Exception {
+        var request = new LogoutRequest("refresh-token");
+
+        mockMvc.perform(post("/api/auth/logout")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    @DisplayName("로그아웃 - 유효하지 않은 refresh token이면 401과 ProblemDetail 반환")
+    void logout_invalidToken_returns401() throws Exception {
+        var request = new LogoutRequest("invalid-refresh-token");
+        willThrow(new InvalidTokenException("invalid-refresh-token"))
+                .given(authService).logout(request);
+
+        mockMvc.perform(post("/api/auth/logout")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isUnauthorized())
