@@ -244,6 +244,7 @@ class _WaitingSchedules extends ConsumerWidget {
             isRefreshing: waitlistState.isLoading,
             onRefresh: () =>
                 ref.read(waitlistPreviewProvider.notifier).refresh(),
+            onAccept: () => _confirmWaitlistOffer(context, ref),
           )
         else
           const Card(
@@ -255,27 +256,63 @@ class _WaitingSchedules extends ConsumerWidget {
       ],
     );
   }
+
+  Future<void> _confirmWaitlistOffer(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('근무를 수락할까요?'),
+        content: const Text('수락하면 이 근무가 확정돼요.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('아니요'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('수락하기'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+
+    final accepted = await ref
+        .read(waitlistPreviewProvider.notifier)
+        .acceptOffer();
+    if (!context.mounted) return;
+    showAppSnackBar(
+      context,
+      accepted ? '근무를 수락했어요.' : '근무를 수락하지 못했어요. 다시 시도해 주세요.',
+    );
+  }
 }
 
-/// 대기 순번을 보여주는 카드. 신청 직후 결과 화면과 달리, 이 카드는 계속
-/// 화면에 떠 있는 상태 표시라 롤렛 연출 없이 순번을 바로 보여준다.
+/// 내 앞의 대기자 수와 자리 발생 여부를 보여주는 카드.
 class _WaitlistPreviewCard extends StatelessWidget {
   const _WaitlistPreviewCard({
     required this.waitlist,
     required this.isRefreshing,
     required this.onRefresh,
+    required this.onAccept,
   });
 
   final WaitlistPreview waitlist;
   final bool isRefreshing;
   final VoidCallback onRefresh;
+  final VoidCallback onAccept;
 
   @override
   Widget build(BuildContext context) {
-    final remaining = waitlist.remaining;
+    final canAccept = waitlist.canAccept;
+    final waitlistNumber = waitlist.waitlistNumber;
+    final aheadCount = waitlist.aheadCount;
 
     return Card(
-      color: blue,
+      color: canAccept ? const Color(0xFF087A5B) : blue,
       child: Padding(
         padding: const EdgeInsets.all(18),
         child: Column(
@@ -293,7 +330,7 @@ class _WaitlistPreviewCard extends StatelessWidget {
                     ),
                     const SizedBox(width: 6),
                     Text(
-                      '대기중',
+                      canAccept ? '수락 가능' : '대기중',
                       style: TextStyle(
                         color: blueSoft,
                         fontWeight: FontWeight.w800,
@@ -302,7 +339,7 @@ class _WaitlistPreviewCard extends StatelessWidget {
                   ],
                 ),
                 IconButton.filledTonal(
-                  tooltip: '대기 순번 새로고침',
+                  tooltip: '대기 상태 새로고침',
                   onPressed: isRefreshing ? null : onRefresh,
                   style: IconButton.styleFrom(
                     backgroundColor: Colors.white24,
@@ -331,47 +368,93 @@ class _WaitlistPreviewCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
-            Row(
-              children: [
-                Container(
-                  width: 60,
-                  height: 60,
-                  alignment: Alignment.center,
-                  decoration: const BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Text(
-                    '${waitlist.position}',
-                    style: TextStyle(
-                      color: blue,
-                      fontSize: 24,
-                      fontWeight: FontWeight.w900,
+            if (canAccept) ...[
+              const Row(
+                children: [
+                  CircleAvatar(
+                    radius: 30,
+                    backgroundColor: Colors.white,
+                    child: Icon(
+                      Icons.notifications_active,
+                      color: Color(0xFF087A5B),
+                      size: 30,
                     ),
                   ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '대기 순번',
-                        style: TextStyle(color: blueSoft, fontSize: 12),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        remaining > 0 ? '$remaining명 남았어요' : '다음 차례예요!',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w700,
+                  SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '자리 났어요',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w900,
+                          ),
                         ),
-                      ),
-                    ],
+                        SizedBox(height: 2),
+                        Text(
+                          '지금 수락하면 근무가 확정돼요.',
+                          style: TextStyle(color: Colors.white),
+                        ),
+                      ],
+                    ),
                   ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.tonal(
+                  onPressed: isRefreshing ? null : onAccept,
+                  child: const Text('근무 수락'),
                 ),
-              ],
-            ),
+              ),
+            ] else
+              Row(
+                children: [
+                  Container(
+                    width: 60,
+                    height: 60,
+                    alignment: Alignment.center,
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Text(
+                      '$waitlistNumber',
+                      style: TextStyle(
+                        color: blue,
+                        fontSize: 24,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '현재 대기번호',
+                          style: TextStyle(color: blueSoft, fontSize: 12),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          aheadCount > 0
+                              ? '내 앞에 $aheadCount명이 기다리고 있어요.'
+                              : '다음 자리가 나면 바로 알려드려요.',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
           ],
         ),
       ),

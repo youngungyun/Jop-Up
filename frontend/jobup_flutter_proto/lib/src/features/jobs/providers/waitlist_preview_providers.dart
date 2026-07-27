@@ -16,6 +16,8 @@ final waitlistPreviewProvider =
     );
 
 class WaitlistPreviewController extends AsyncNotifier<WaitlistPreview?> {
+  bool _isAccepting = false;
+
   @override
   Future<WaitlistPreview?> build() {
     final repository = ref.watch(waitlistPreviewRepositoryProvider);
@@ -25,5 +27,23 @@ class WaitlistPreviewController extends AsyncNotifier<WaitlistPreview?> {
   Future<void> refresh() {
     ref.invalidateSelf();
     return future;
+  }
+
+  Future<bool> acceptOffer() async {
+    final current = state.value;
+    if (_isAccepting || current == null || !current.canAccept) return false;
+
+    _isAccepting = true;
+    try {
+      final repository = ref.read(waitlistPreviewRepositoryProvider);
+      await repository.acceptOffer();
+      state = const AsyncData(null);
+      return true;
+    } catch (error, stackTrace) {
+      state = AsyncError(error, stackTrace);
+      return false;
+    } finally {
+      _isAccepting = false;
+    }
   }
 }
