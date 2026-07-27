@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/app_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/common_widgets.dart';
+import '../settlement/providers/settlement_providers.dart';
 import 'providers/certificate_providers.dart';
 import 'providers/profile_providers.dart';
 import 'providers/work_experience_providers.dart';
@@ -27,6 +28,10 @@ class ProfilePage extends ConsumerWidget {
         : workExperiences.map((e) => '${e.title} ${e.period}').join(' · ');
 
     final introduction = ref.watch(profileProvider).value?.introduction ?? '';
+
+    // 프로필의 "잡업 머니" 총액은 정산 내역 화면과 같은 provider에서 가져온다 —
+    // 두 화면이 서로 다른 숫자를 보여주는 일이 없도록 소스를 하나로 둔다.
+    final settlementSummary = ref.watch(settlementSummaryProvider).value;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
@@ -139,9 +144,9 @@ class ProfilePage extends ConsumerWidget {
                   style: TextStyle(color: Colors.white70),
                 ),
                 const SizedBox(height: 6),
-                const Text(
-                  '486,000포인트',
-                  style: TextStyle(
+                Text(
+                  settlementSummary?.totalPaidAmountLabel ?? '불러오는 중...',
+                  style: const TextStyle(
                     color: Colors.white,
                     fontSize: 28,
                     fontWeight: FontWeight.w900,
@@ -150,7 +155,7 @@ class ProfilePage extends ConsumerWidget {
                 const SizedBox(height: 10),
                 OutlinedButton(
                   onPressed: () =>
-                      showAppSnackBar(context, '근무별 지급 금액을 볼 수 있어요.'),
+                      Navigator.pushNamed(context, AppRoutes.settlementHistory),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: Colors.white,
                   ),
