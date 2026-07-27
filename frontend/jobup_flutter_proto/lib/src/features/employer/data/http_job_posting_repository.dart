@@ -50,13 +50,14 @@ class HttpJobPostingRepository implements JobPostingRepository {
 
   @override
   Future<JobPosting> closeJobPosting(String id) {
-    // 서버에 마감 API가 아직 없다. 상태 전이 규칙이 정해지면 구현한다.
-    throw const ApiException(message: '공고 마감은 아직 준비 중이에요.');
+    // 조기 마감은 없앴다. 공고 등록 시 정한 모집 마감기한에 서버가 자동으로 마감한다.
+    // 화면에서 마감 버튼이 제거되면 이 메서드도 인터페이스에서 함께 걷어낸다.
+    throw const ApiException(message: '공고는 설정한 모집 마감기한에 자동으로 마감돼요.');
   }
 
   @override
   Future<JobPosting> cancelJobPosting(String id) async {
-    await apiClient.delete('$_basePath/$id');
+    await apiClient.post('$_basePath/$id/cancel');
     // 취소는 204(본문 없음)이므로 갱신된 상태를 다시 읽어온다.
     return _getById(id);
   }
@@ -87,7 +88,7 @@ class HttpJobPostingRepository implements JobPostingRepository {
       'sido': _defaultSido,
       'sigungu': _defaultSigungu,
       'recruitCount': draft.capacity,
-      'applicationDeadline': _toServerDateTime(draft.workStartAt),
+      'applicationDeadline': _toServerDateTime(draft.applicationDeadline),
     };
   }
 

@@ -10,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.NoSuchElementException;
 
@@ -49,10 +50,12 @@ public class JobPostService {
         return JobPostResponse.from(findOrThrow(id));
     }
 
-    // 구직자 탐색 (F08~F12): 특정 시군구의 모집 중 공고만.
+    // 구직자 탐색 (F08~F12): 특정 시군구의 신청 가능한 공고만.
+    // 마감기한이 지난 공고는 스케줄러가 아직 마감 처리하기 전이라도 제외한다.
     public List<JobPostResponse> listBySigungu(String sigunguCode) {
         return jobPostRepository
-                .findBySigunguCodeAndStatusOrderByWorkStartAtAsc(sigunguCode, JobPostStatus.OPEN)
+                .findBySigunguCodeAndStatusAndApplicationDeadlineAfterOrderByWorkStartAtAsc(
+                        sigunguCode, JobPostStatus.OPEN, LocalDateTime.now())
                 .stream()
                 .map(JobPostResponse::from)
                 .toList();
@@ -79,9 +82,11 @@ public class JobPostService {
         // 필드를 바꾸면 커밋 시 JPA가 변경을 감지(dirty checking)해 UPDATE를 자동 실행한다.
     }
 
+    // 마감은 구인자가 직접 하지 않는다. 마감기한 도달 시 JobPostCloseScheduler가 전환한다.
+
     @Transactional
     public void cancel(Long id) {
-        findOrThrow(id).cancel();
+        findOrThrow(id).cancel(LocalDateTime.now());
     }
 
     private JobPost findOrThrow(Long id) {

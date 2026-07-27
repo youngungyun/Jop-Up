@@ -31,6 +31,45 @@ def test_image_without_page_index_is_first_page(tmp_path, monkeypatch):
     image_path.write_bytes(b"image")
     monkeypatch.setattr(OCR, "ocr", FakeOCR())
 
-    assert OCR.extract_text(image_path) == [
+    assert OCR.extract_text(image_path, crop_body=False) == [
         {"page": 1, "text": "국가기술자격", "confidence": 0.99}
     ]
+
+
+def test_image_body_crop_is_used_before_ocr(tmp_path, monkeypatch):
+    class FakeOCR:
+        def __init__(self):
+            self.input = None
+
+        def predict(self, input):
+            self.input = input
+            return [{"page_index": None, "rec_texts": [], "rec_scores": []}]
+
+    image_path = tmp_path / "certificate.png"
+    image_path.write_bytes(b"image")
+    fake_ocr = FakeOCR()
+    monkeypatch.setattr(OCR, "ocr", fake_ocr)
+    monkeypatch.setattr(OCR, "_crop_body", lambda _: "cropped-image")
+
+    OCR.extract_text(image_path)
+
+    assert fake_ocr.input == "cropped-image"
+
+
+def test_certificate_names_are_extracted_by_suffix():
+    texts = [
+        {"page": 1, "text": "자격종목 정보처리기사", "confidence": 0.99},
+        {"page": 1, "text": "국가기술자격", "confidence": 0.99},
+        {"page": 1, "text": "데이터분석준전문가", "confidence": 0.99},
+    ]
+
+    assert OCR.extract_certificate_names(texts) == ["정보처리기사", "데이터분석준전문가"]
+
+
+def test_certificate_name_uses_repeated_text_suffix():
+    texts = [
+        {"page": 1, "text": "종목및등급:데이터분석준전문가", "confidence": 0.99},
+        {"page": 1, "text": "서시행한국가공인데이터분석준전문가", "confidence": 0.99},
+    ]
+
+    assert OCR.extract_certificate_names(texts) == ["데이터분석준전문가"]

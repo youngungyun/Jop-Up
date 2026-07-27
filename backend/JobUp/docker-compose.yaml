@@ -9,3 +9,8 @@ services:
       TZ: Asia/Seoul
     ports:
       - "3306:3306"
+    volumes:
+      - jobup-db-data:/var/lib/mysql
+
+volumes:
+  jobup-db-data:

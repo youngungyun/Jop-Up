@@ -75,6 +75,7 @@ class _JobPostingReviewPageState extends ConsumerState<JobPostingReviewPage> {
                     Text(draft.description, style: const TextStyle(color: muted)),
                     const Divider(height: 28),
                     InfoRow('일시', _DraftFormat.workRange(draft.workStartAt, draft.workEndAt)),
+                    InfoRow('모집 마감', _DraftFormat.workAt(draft.applicationDeadline)),
                     InfoRow('장소', draft.location),
                     InfoRow(
                       '급여',
@@ -167,6 +168,8 @@ abstract final class _DraftFormat {
 
   static String _dateTime(DateTime dateTime) =>
       '${dateTime.year}년 ${dateTime.month}월 ${dateTime.day}일 ${_time(dateTime)}';
+
+  static String workAt(DateTime dateTime) => _dateTime(dateTime);
 
   static String workRange(DateTime start, DateTime end) {
     final sameDay = start.year == end.year && start.month == end.month && start.day == end.day;

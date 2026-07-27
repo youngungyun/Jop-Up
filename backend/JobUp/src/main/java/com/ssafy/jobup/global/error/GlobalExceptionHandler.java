@@ -1,5 +1,7 @@
 package com.ssafy.jobup.global.error;
 
+import com.ssafy.jobup.domain.jobpost.entity.IllegalStateTransitionException;
+import com.ssafy.jobup.domain.jobpost.entity.JobPostCancelNotAllowedException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -19,6 +21,23 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(NoSuchElementException.class)
     public ResponseEntity<Map<String, String>> handleNotFound(NoSuchElementException e) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(Map.of("message", e.getMessage()));
+    }
+
+    // 현재 상태로는 처리할 수 없는 요청(허용되지 않은 상태 전이) → 409
+    // 주로 클라이언트 화면이 낡아 실제 상태와 어긋날 때 발생한다.
+    @ExceptionHandler(IllegalStateTransitionException.class)
+    public ResponseEntity<Map<String, String>> handleIllegalTransition(
+            IllegalStateTransitionException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(Map.of("message", e.getMessage()));
+    }
+
+    // 근무가 시작돼 취소할 수 없는 경우 → 409
+    @ExceptionHandler(JobPostCancelNotAllowedException.class)
+    public ResponseEntity<Map<String, String>> handleCancelNotAllowed(
+            JobPostCancelNotAllowedException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(Map.of("message", e.getMessage()));
     }
 }

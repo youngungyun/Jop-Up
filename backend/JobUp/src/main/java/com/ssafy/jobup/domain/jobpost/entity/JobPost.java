@@ -133,8 +133,39 @@ public class JobPost {
         this.applicationDeadline = applicationDeadline;
     }
 
-    // 공고 취소 (F05). 행 삭제가 아니라 상태 전환.
-    public void cancel() {
-        this.status = JobPostStatus.CANCELED;
+    // 공고 마감. 구인자가 직접 부르는 게 아니라, 모집 마감기한이 지나면 시스템이 전환한다.
+    public void close() {
+        changeStatusTo(JobPostStatus.CLOSED);
+    }
+
+    /**
+     * 공고 취소 (F05). 행 삭제가 아니라 상태 전환.
+     * <p>
+     * 마감된 뒤에도 취소할 수 있다 — 가게 사정으로 근무 자체가 취소되는 일이 실제로 있고,
+     * 시스템이 막으면 확정자가 그 사실을 모른 채 현장에 나가게 된다.
+     * 다만 근무가 이미 시작된 뒤에는 취소가 아니라 정산·노쇼 문제이므로 거부한다.
+     */
+    public void cancel(LocalDateTime now) {
+        if (!now.isBefore(this.workStartAt)) {
+            throw new JobPostCancelNotAllowedException();
+        }
+        changeStatusTo(JobPostStatus.CANCELED);
+    }
+
+    /**
+     * 상태 전이의 공통 처리.
+     * <p>
+     * 이미 목표 상태면 아무것도 하지 않는다(멱등). 응답이 유실돼 클라이언트가
+     * 재요청하거나 버튼을 두 번 눌러도 실패로 보이지 않게 하기 위함이다.
+     * 전이가 불가능한 상태(취소된 공고를 마감하려는 등)면 거부한다.
+     */
+    private void changeStatusTo(JobPostStatus target) {
+        if (this.status == target) {
+            return;
+        }
+        if (!this.status.canTransitionTo(target)) {
+            throw new IllegalStateTransitionException(this.status, target);
+        }
+        this.status = target;
     }
 }

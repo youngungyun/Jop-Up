@@ -80,13 +80,13 @@ class _StatusBadge extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
     decoration: BoxDecoration(
-      color: status.isActionable ? blueSoft : const Color(0xFFE8E8ED),
+      color: status.isRecruiting ? blueSoft : const Color(0xFFE8E8ED),
       borderRadius: BorderRadius.circular(20),
     ),
     child: Text(
       status.label,
       style: TextStyle(
-        color: status.isActionable ? blue : muted,
+        color: status.isRecruiting ? blue : muted,
         fontSize: 12,
         fontWeight: FontWeight.w900,
       ),
