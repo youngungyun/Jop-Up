@@ -1,6 +1,7 @@
 package com.ssafy.jobup.domain.auth.controller;
 
 import com.ssafy.jobup.domain.auth.exception.DuplicatePhoneException;
+import com.ssafy.jobup.domain.auth.jwt.exception.InvalidSignupTokenException;
 import com.ssafy.jobup.domain.auth.oauth.exception.InternalProviderException;
 import com.ssafy.jobup.domain.auth.oauth.exception.InvalidTokenException;
 import com.ssafy.jobup.domain.auth.oauth.exception.OAuthException;
@@ -18,7 +19,7 @@ public class AuthExceptionHandler {
     public ProblemDetail handleInvalidTokenException(InvalidTokenException exception) {
         log.error("Invalid Token Error: {}", exception.getMessage());
         var problem = ProblemDetail.forStatusAndDetail(
-                HttpStatus.BAD_REQUEST, "유효하지 않은 토큰입니다."
+                HttpStatus.UNAUTHORIZED, "유효하지 않은 토큰입니다."
         );
         problem.setTitle("Invalid Token");
         return problem;
@@ -34,6 +35,15 @@ public class AuthExceptionHandler {
         return problem;
     }
 
+    @ExceptionHandler(DuplicatePhoneException.class)
+    public ProblemDetail handleDuplicatePhoneException(DuplicatePhoneException exception) {
+        var problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.CONFLICT, exception.getMessage()
+        );
+        problem.setTitle("Duplicate Phone");
+        return problem;
+    }
+
     @ExceptionHandler(OAuthException.class)
     public ProblemDetail handleOAuthException(OAuthException exception) {
         log.error("Unknown OAuth Error: {}", exception.getMessage());
@@ -41,15 +51,6 @@ public class AuthExceptionHandler {
                 HttpStatus.BAD_REQUEST, "알 수 없는 에러가 발생했습니다."
         );
         problem.setTitle("OAuth Error");
-        return problem;
-    }
-
-    @ExceptionHandler(DuplicatePhoneException.class)
-    public ProblemDetail handleDuplicatePhoneException(DuplicatePhoneException exception) {
-        var problem = ProblemDetail.forStatusAndDetail(
-                HttpStatus.CONFLICT, exception.getMessage()
-        );
-        problem.setTitle("Duplicate Phone");
         return problem;
     }
 }

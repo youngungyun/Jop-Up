@@ -5,11 +5,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jobup_flutter_proto/src/app/app_frame.dart';
 import 'package:jobup_flutter_proto/src/app/app_router.dart';
 import 'package:jobup_flutter_proto/src/features/auth/login_page.dart';
+import 'package:jobup_flutter_proto/src/features/jobs/data/mock_job_repository.dart';
+import 'package:jobup_flutter_proto/src/features/jobs/providers/job_providers.dart';
 
 void main() {
   Widget createTestApp() {
-    return const ProviderScope(
-      child: MaterialApp(
+    return ProviderScope(
+      overrides: [
+        jobRepositoryProvider.overrideWithValue(const MockJobRepository()),
+      ],
+      child: const MaterialApp(
         onGenerateRoute: AppRouter.onGenerateRoute,
         home: AuthGate(),
       ),
@@ -51,7 +56,7 @@ void main() {
 
       // 완료 후 구직자 홈(AppFrame) 진입 확인
       expect(find.byType(AppFrame), findsOneWidget);
-      expect(find.text('7월 15일 수요일'), findsOneWidget);
+      expect(find.textContaining('좋은 일 찾아볼까요?'), findsOneWidget);
     });
 
     testWidgets('2. 공고 목록 조회 및 상세 화면 신청 흐름', (WidgetTester tester) async {
@@ -78,7 +83,10 @@ void main() {
       expect(find.text('이 일 신청하기'), findsOneWidget);
 
       // 신청하기 탭
-      await tester.tap(find.text('이 일 신청하기'));
+      final applyButton = find.widgetWithText(FilledButton, '이 일 신청하기');
+      await tester.ensureVisible(applyButton);
+      await tester.pumpAndSettle();
+      await tester.tap(applyButton);
       await tester.pumpAndSettle();
 
       // Navigator를 통해 신청 확인 화면으로 이동

@@ -1,0 +1,134 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/theme/app_theme.dart';
+import 'attendance_result_page.dart';
+import 'data/attendance_repository.dart';
+import 'models/attendance.dart';
+import 'providers/attendance_providers.dart';
+
+/// 근로자 QR 스캔 화면.
+///
+/// 실제 카메라 프리뷰는 아직 붙이지 않았다(문서에 따라 백엔드·QR 발급
+/// 방식이 확정되기 전까지 보류). 대신 카메라 화면처럼 생긴 영역과 함께
+/// "스캔 시뮬레이션" 버튼을 두어, 실제 카메라를 붙이기 전까지 각 결과
+/// 분기(정상/만료/다른 공고/잘못된 형식)를 검증할 수 있게 한다.
+class QrScanPage extends ConsumerStatefulWidget {
+  const QrScanPage({
+    super.key,
+    required this.scheduleId,
+    required this.scheduleTitle,
+    required this.stage,
+  });
+
+  final String scheduleId;
+  final String scheduleTitle;
+  final AttendanceStage stage;
+
+  @override
+  ConsumerState<QrScanPage> createState() => _QrScanPageState();
+}
+
+class _QrScanPageState extends ConsumerState<QrScanPage> {
+  bool _submitting = false;
+
+  Future<void> _submit(String scannedValue) async {
+    if (_submitting) {
+      debugPrint('[Attendance] 스캔 중복 제출 무시');
+      return;
+    }
+    setState(() => _submitting = true);
+    try {
+      final outcome = await ref
+          .read(attendanceRepositoryProvider)
+          .submitScan(
+            scheduleId: widget.scheduleId,
+            stage: widget.stage,
+            scannedValue: scannedValue,
+          );
+      if (!mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => AttendanceResultPage(
+            scheduleId: widget.scheduleId,
+            scheduleTitle: widget.scheduleTitle,
+            stage: widget.stage,
+            outcome: outcome,
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text('${widget.stage.label} QR 스캔')),
+    body: SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            AspectRatio(
+              aspectRatio: 1,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Colors.black87,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Center(
+                  child: _submitting
+                      ? const CircularProgressIndicator(color: Colors.white)
+                      : const Icon(
+                          Icons.qr_code_scanner,
+                          color: Colors.white54,
+                          size: 72,
+                        ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              '현장에 표시된 QR을 카메라 화면 안에 맞춰주세요.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: muted),
+            ),
+            const SizedBox(height: 24),
+            Text('스캔 시뮬레이션', style: Theme.of(context).textTheme.titleSmall),
+            const SizedBox(height: 4),
+            const Text(
+              '카메라 연동 전까지 아래 버튼으로 스캔 결과를 재현할 수 있어요.',
+              style: TextStyle(color: muted, fontSize: 12),
+            ),
+            const SizedBox(height: 12),
+            FilledButton(
+              onPressed: _submitting ? null : () => _submit(mockScanValidValue),
+              child: const Text('정상 스캔'),
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton(
+              onPressed: _submitting ? null : () => _submit(mockScanExpiredValue),
+              child: const Text('만료된 QR'),
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton(
+              onPressed: _submitting
+                  ? null
+                  : () => _submit(mockScanWrongPostingValue),
+              child: const Text('다른 공고의 QR'),
+            ),
+            const SizedBox(height: 10),
+            OutlinedButton(
+              onPressed: _submitting
+                  ? null
+                  : () => _submit(mockScanInvalidFormatValue),
+              child: const Text('잘못된 QR 형식'),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}

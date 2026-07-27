@@ -26,7 +26,7 @@ public class Member extends BaseEntity {
     @Column(nullable = false, updatable = false, length = 10)
     private MemberRole role;
 
-    @Column(nullable = false, length = 100)
+    @Column(nullable = false, unique = true, length = 100)
     private String phone;
 
     @Column(nullable = false, length = 100)
