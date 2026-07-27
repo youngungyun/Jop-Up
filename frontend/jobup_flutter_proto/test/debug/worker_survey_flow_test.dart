@@ -4,8 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:jobup_flutter_proto/src/features/employer/data/mock_job_posting_repository.dart';
-import 'package:jobup_flutter_proto/src/features/employer/providers/employer_job_posting_providers.dart';
 import 'package:jobup_flutter_proto/src/features/survey/data/mock_worker_survey_repository.dart';
 import 'package:jobup_flutter_proto/src/features/survey/data/worker_survey_repository.dart';
 import 'package:jobup_flutter_proto/src/features/survey/models/worker_survey.dart';
@@ -51,7 +49,9 @@ void main() {
 
     await debugStep(tester, '두 번째 문항을 아니오로 변경', () async {
       final question2 = find.byKey(const Key('survey-question-2'));
-      await tester.tap(find.descendant(of: question2, matching: find.text('아니오')));
+      await tester.tap(
+        find.descendant(of: question2, matching: find.text('아니오')),
+      );
     });
 
     await debugStep(tester, '평가 제출', () async {
@@ -83,12 +83,12 @@ void main() {
     final repository = _SlowWorkerSurveyRepository();
     await pumpDebugAppAsEmployer(
       tester,
-      buildScope: (child) => ProviderScope(
+      buildScope: (baseScope) => ProviderScope(
         overrides: [
-          jobPostingRepositoryProvider.overrideWithValue(MockJobPostingRepository()),
+          ...baseScope.overrides,
           workerSurveyRepositoryProvider.overrideWithValue(repository),
         ],
-        child: child,
+        child: baseScope.child,
       ),
     );
 
@@ -113,8 +113,10 @@ class _SlowWorkerSurveyRepository implements WorkerSurveyRepository {
   Completer<void>? _gate;
 
   @override
-  Future<bool> hasSubmitted({required String postingId, required String applicantId}) =>
-      _delegate.hasSubmitted(postingId: postingId, applicantId: applicantId);
+  Future<bool> hasSubmitted({
+    required String postingId,
+    required String applicantId,
+  }) => _delegate.hasSubmitted(postingId: postingId, applicantId: applicantId);
 
   @override
   Future<void> submit(WorkerSurveyDraft draft) async {

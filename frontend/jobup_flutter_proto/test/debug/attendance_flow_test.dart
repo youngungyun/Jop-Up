@@ -17,13 +17,14 @@ void main() {
     testWidgets('출근 안내에서 권한을 허용하고 정상 스캔하면 성공 화면으로 이동한다', (tester) async {
       await pumpDebugApp(
         tester,
-        buildScope: (child) => ProviderScope(
+        buildScope: (baseScope) => ProviderScope(
           overrides: [
+            ...baseScope.overrides,
             cameraPermissionRepositoryProvider.overrideWithValue(
               MockCameraPermissionRepository(),
             ),
           ],
-          child: child,
+          child: baseScope.child,
         ),
       );
 
@@ -56,18 +57,21 @@ void main() {
       expect(find.text('출근 인증하기'), findsOneWidget);
     });
 
-    testWidgets('만료·다른 공고·잘못된 형식 QR은 각각의 실패 화면을 보여주고 다시 스캔할 수 있다', (tester) async {
+    testWidgets('만료·다른 공고·잘못된 형식 QR은 각각의 실패 화면을 보여주고 다시 스캔할 수 있다', (
+      tester,
+    ) async {
       await pumpDebugApp(
         tester,
-        buildScope: (child) => ProviderScope(
+        buildScope: (baseScope) => ProviderScope(
           overrides: [
+            ...baseScope.overrides,
             cameraPermissionRepositoryProvider.overrideWithValue(
               MockCameraPermissionRepository(
                 initialStatus: CameraPermissionStatus.granted,
               ),
             ),
           ],
-          child: child,
+          child: baseScope.child,
         ),
       );
 
@@ -104,15 +108,16 @@ void main() {
     testWidgets('같은 근무를 두 번 정상 스캔하면 두 번째는 중복 처리된다', (tester) async {
       await pumpDebugApp(
         tester,
-        buildScope: (child) => ProviderScope(
+        buildScope: (baseScope) => ProviderScope(
           overrides: [
+            ...baseScope.overrides,
             cameraPermissionRepositoryProvider.overrideWithValue(
               MockCameraPermissionRepository(
                 initialStatus: CameraPermissionStatus.granted,
               ),
             ),
           ],
-          child: child,
+          child: baseScope.child,
         ),
       );
 
@@ -140,8 +145,9 @@ void main() {
       final repository = _SlowAttendanceRepository();
       await pumpDebugApp(
         tester,
-        buildScope: (child) => ProviderScope(
+        buildScope: (baseScope) => ProviderScope(
           overrides: [
+            ...baseScope.overrides,
             attendanceRepositoryProvider.overrideWithValue(repository),
             cameraPermissionRepositoryProvider.overrideWithValue(
               MockCameraPermissionRepository(
@@ -149,7 +155,7 @@ void main() {
               ),
             ),
           ],
-          child: child,
+          child: baseScope.child,
         ),
       );
 
@@ -172,15 +178,16 @@ void main() {
     testWidgets('카메라 권한이 영구 거부 상태면 설정으로 이동 버튼이 바로 보인다', (tester) async {
       await pumpDebugApp(
         tester,
-        buildScope: (child) => ProviderScope(
+        buildScope: (baseScope) => ProviderScope(
           overrides: [
+            ...baseScope.overrides,
             cameraPermissionRepositoryProvider.overrideWithValue(
               MockCameraPermissionRepository(
                 initialStatus: CameraPermissionStatus.permanentlyDenied,
               ),
             ),
           ],
-          child: child,
+          child: baseScope.child,
         ),
       );
 
