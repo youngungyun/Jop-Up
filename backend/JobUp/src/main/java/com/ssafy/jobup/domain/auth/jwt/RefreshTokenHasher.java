@@ -24,6 +24,4 @@ public class RefreshTokenHasher {
             throw new IllegalStateException(e);
         }
     }
-
-    // TODO: 리프레시 토큰 검증시 같은지 비교하는 메서드 추가
 }

@@ -47,4 +47,16 @@ public class MemberRefreshToken {
         this.issuedAt = issuedAt;
         this.expiresAt = expiresAt;
     }
+
+    public boolean isExpired() {
+        return expiresAt.isBefore(Instant.now());
+    }
+
+    public boolean isRevoked() {
+        return revokedAt != null;
+    }
+
+    public void revoke() {
+        this.revokedAt = Instant.now();
+    }
 }

@@ -66,7 +66,7 @@ class AuthControllerIntegrationTest {
 
         saveExistingMemberWithOAuthAccount(OAuthProvider.KAKAO, "provider_user_id", "test@example.com");
 
-        mockMvc.perform(post("/api/auth/oauth/login")
+        mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
                                 new LoginRequest(OAuthProvider.KAKAO, "fake-id-token"))))
@@ -82,7 +82,7 @@ class AuthControllerIntegrationTest {
         given(extractorManager.extract(OAuthProvider.KAKAO, "fake-id-token"))
                 .willReturn(new ProviderUserInfo("new_provider_user_id", "new@example.com"));
 
-        mockMvc.perform(post("/api/auth/oauth/login")
+        mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
                                 new LoginRequest(OAuthProvider.KAKAO, "fake-id-token"))))
@@ -98,7 +98,7 @@ class AuthControllerIntegrationTest {
                 .willReturn(new ProviderUserInfo("signup_provider_user_id", "signup@example.com"));
 
         // 1) 로그인 시도 → 미가입 회원이므로 signup token 발급받기
-        String loginResponseBody = mockMvc.perform(post("/api/auth/oauth/login")
+        String loginResponseBody = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
                                 new LoginRequest(OAuthProvider.KAKAO, "fake-id-token"))))
@@ -111,7 +111,7 @@ class AuthControllerIntegrationTest {
         SignupRequest signupRequest =
                 new SignupRequest(signupToken, MemberRole.WORKER, "홍길동", "010-1234-5678");
 
-        mockMvc.perform(post("/api/auth/oauth/signup")
+        mockMvc.perform(post("/api/auth/signup")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(signupRequest)))
                 .andExpect(status().isCreated())

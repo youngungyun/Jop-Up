@@ -1,4 +1,4 @@
-package com.ssafy.jobup.global.config;
+package com.ssafy.jobup.global.security;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
