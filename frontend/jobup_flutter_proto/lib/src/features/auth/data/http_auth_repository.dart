@@ -4,11 +4,11 @@ import '../models/auth_login_result.dart';
 import '../models/auth_tokens.dart';
 import 'auth_repository.dart';
 
-/// 백엔드 `/api/auth/oauth/*`를 호출하는 실제 구현체.
+/// 백엔드 `/api/auth/*`를 호출하는 실제 구현체.
 ///
 /// login에 넘기는 providerToken은 카카오/네이버 SDK가 발급한 진짜 access/id
-/// 토큰이어야 서버 검증을 통과한다. SDK 연동 전까지는 이 구현체를 직접 쓰지
-/// 않고 MockAuthRepository를 기본으로 둔다(authProviders.dart 참고).
+/// 토큰이어야 서버 검증을 통과한다. 실제 앱 진입점에서 이 구현체를 주입하고,
+/// 위젯 테스트에서는 MockAuthRepository를 기본으로 사용한다.
 class HttpAuthRepository implements AuthRepository {
   const HttpAuthRepository({required this.apiClient});
 
@@ -20,7 +20,7 @@ class HttpAuthRepository implements AuthRepository {
     required String providerToken,
   }) async {
     final response = await apiClient.post(
-      '/api/auth/oauth/login',
+      '/api/auth/login',
       body: {'provider': _providerName(provider), 'token': providerToken},
     );
     final data = response.data as Map<String, Object?>;
@@ -38,7 +38,7 @@ class HttpAuthRepository implements AuthRepository {
     required String phone,
   }) async {
     final response = await apiClient.post(
-      '/api/auth/oauth/signup',
+      '/api/auth/signup',
       body: {
         'signupToken': signupToken,
         'role': _roleName(role),
@@ -48,6 +48,16 @@ class HttpAuthRepository implements AuthRepository {
     );
     final data = response.data as Map<String, Object?>;
     return _parseTokens(data['tokens']);
+  }
+
+  @override
+  Future<String> refresh({required String refreshToken}) async {
+    final response = await apiClient.post(
+      '/api/auth/refresh',
+      body: {'refreshToken': refreshToken},
+    );
+    final data = response.data as Map<String, Object?>;
+    return data['accessToken'] as String;
   }
 
   AuthTokens _parseTokens(Object? tokens) {

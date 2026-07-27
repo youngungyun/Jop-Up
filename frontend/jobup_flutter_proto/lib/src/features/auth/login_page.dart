@@ -47,11 +47,6 @@ class LoginPage extends ConsumerStatefulWidget {
 }
 
 class _LoginPageState extends ConsumerState<LoginPage> {
-  // 실제로는 OAuth 콜백에서 서버가 계정의 역할을 판정하지만, 백엔드가
-  // 없는 지금은 로그인 화면에서 구직자/구인자를 직접 선택하게 한다.
-  // (이전에는 로그인이 항상 구직자로만 고정되던 문제를 고침)
-  UserRole _loginRole = UserRole.worker;
-
   @override
   Widget build(BuildContext context) => Scaffold(
     body: SafeArea(
@@ -87,30 +82,6 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 28),
-                Text(
-                  '어떤 회원으로 로그인할까요?',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-                const SizedBox(height: 10),
-                SegmentedButton<UserRole>(
-                  segments: const [
-                    ButtonSegment(
-                      value: UserRole.worker,
-                      label: Text('구직자로 로그인'),
-                      icon: Icon(Icons.search),
-                    ),
-                    ButtonSegment(
-                      value: UserRole.employer,
-                      label: Text('구인자로 로그인'),
-                      icon: Icon(Icons.campaign_outlined),
-                    ),
-                  ],
-                  selected: {_loginRole},
-                  onSelectionChanged: (selection) =>
-                      setState(() => _loginRole = selection.first),
-                ),
-                const SizedBox(height: 20),
                 _OAuthButton(
                   label: '카카오로 로그인',
                   icon: Icons.chat_bubble_outline,
@@ -118,7 +89,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                   foreground: const Color(0xFF191919),
                   onPressed: () => ref
                       .read(authSessionProvider.notifier)
-                      .beginLogin(AuthProvider.kakao, _loginRole),
+                      .beginLogin(AuthProvider.kakao),
                 ),
                 const SizedBox(height: 10),
                 _OAuthButton(
@@ -128,7 +99,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                   foreground: Colors.white,
                   onPressed: () => ref
                       .read(authSessionProvider.notifier)
-                      .beginLogin(AuthProvider.naver, _loginRole),
+                      .beginLogin(AuthProvider.naver),
                 ),
                 const SizedBox(height: 16),
                 OutlinedButton(
