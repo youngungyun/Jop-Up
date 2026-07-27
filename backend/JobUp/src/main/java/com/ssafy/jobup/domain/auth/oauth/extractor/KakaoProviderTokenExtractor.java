@@ -50,7 +50,7 @@ public class KakaoProviderTokenExtractor implements ProviderTokenExtractor {
         List<String> audience = jwt.getAudience();
         if (audience == null || !audience.contains(clientId)) {
             log.warn("Kakao ID token audience mismatch. expected={}, actual={}", clientId, audience);
-            throw new InvalidTokenException(jwt.toString());
+            throw new InvalidTokenException(jwt.getTokenValue());
         }
     }
 }

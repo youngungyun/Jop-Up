@@ -1,5 +1,6 @@
 package com.ssafy.jobup.domain.auth.oauth.extractor;
 
+import com.ssafy.jobup.domain.auth.TokenPrefixer;
 import com.ssafy.jobup.domain.auth.entity.OAuthProvider;
 import com.ssafy.jobup.domain.auth.oauth.exception.InternalProviderException;
 import com.ssafy.jobup.domain.auth.oauth.exception.InvalidTokenException;
@@ -53,20 +54,16 @@ public class NaverProviderTokenExtractor implements ProviderTokenExtractor {
             InvalidTokenException, InternalProviderException
     {
         if (profile == null) {
-            log.error("Naver profile is null. token prefix = {}", getTokenPrefix(token));
-            throw new InternalProviderException(String.valueOf(profile));
+            log.error("Naver profile is null. token prefix = {}", TokenPrefixer.maskPrefix(token));
+            throw new InternalProviderException(token);
         }
         if (!SUCCESS_RESULT_CODE.equals(profile.resultCode())) {
             throw new InvalidTokenException(token);
         }
         if (profile.response() == null || profile.response().id() == null) {
-            log.error("Naver profile response is null. token prefix = {}", getTokenPrefix(token));
+            log.error("Naver profile response is null. token prefix = {}", TokenPrefixer.maskPrefix(token));
             throw new InternalProviderException(String.valueOf(profile));
         }
-    }
-
-    private String getTokenPrefix(String token) {
-        return token.substring(0, Math.min(8, token.length()));
     }
 
     private record NaverProfileResponse(String resultCode, String message, NaverProfile response) {}
