@@ -15,8 +15,10 @@ void main() {
     });
 
     expect(find.text('신청 전에 확인해요'), findsOneWidget);
-    expect(find.text('하남산단 6번로 12\n집에서 1.8km'), findsOneWidget);
+    expect(find.text('하남산단 6번로 12\n광산구 하남동'), findsOneWidget);
     expect(find.text('54,000원\n퇴근 확인 후 바로 지급'), findsOneWidget);
+    expect(find.text('정원 4명 · 1자리 남음'), findsOneWidget);
+    expect(find.text('하남물류센터\n연락처 인증 완료'), findsOneWidget);
 
     await debugStep(tester, '신청 전 확인 화면 이동', () async {
       await tester.tap(find.widgetWithText(FilledButton, '이 일 신청하기'));

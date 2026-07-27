@@ -1,8 +1,11 @@
+enum WaitlistPreviewStatus { waiting, offerAvailable }
+
 class WaitlistPreview {
   const WaitlistPreview({
     required this.jobTitle,
     required this.position,
     required this.recruitCount,
+    this.status = WaitlistPreviewStatus.waiting,
   });
 
   final String jobTitle;
@@ -13,8 +16,20 @@ class WaitlistPreview {
   /// 이 공고가 뽑는 인원 수.
   final int recruitCount;
 
-  /// 내 앞의 몇 명이 취소해야 자리가 나는지. 대기 상태라면 position이
-  /// recruitCount보다 항상 크므로(그렇지 않으면 이미 확정) 0 미만이 되지
-  /// 않는다.
-  int get remaining => position - recruitCount;
+  /// 서버가 알려준 현재 대기 상태.
+  final WaitlistPreviewStatus status;
+
+  /// 확정 인원을 제외한 대기열에서의 내 번호.
+  int get waitlistNumber {
+    final number = position - recruitCount;
+    return number > 0 ? number : 1;
+  }
+
+  /// 대기열에서 내 앞에 남아 있는 사람 수.
+  int get aheadCount {
+    final count = waitlistNumber - 1;
+    return count > 0 ? count : 0;
+  }
+
+  bool get canAccept => status == WaitlistPreviewStatus.offerAvailable;
 }

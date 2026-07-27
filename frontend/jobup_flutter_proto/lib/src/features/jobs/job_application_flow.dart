@@ -96,11 +96,38 @@ Future<void> showJobSheet(BuildContext context, Job job) async {
             ),
             const SizedBox(height: 5),
             Text(job.title, style: Theme.of(context).textTheme.headlineMedium),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                Chip(label: Text(job.day)),
+                Chip(label: Text(job.type)),
+                Chip(
+                  avatar: const Icon(Icons.people_outline, size: 18),
+                  label: Text(job.remainingSlotsLabel),
+                ),
+              ],
+            ),
             const SizedBox(height: 18),
             InfoRow('언제', job.time),
-            InfoRow('어디서', '${job.place}\n집에서 ${job.distance}'),
+            InfoRow('어디서', '${job.place}\n${job.district}'),
             InfoRow('할 일', job.task),
             InfoRow('받는 돈', '${job.pay}\n퇴근 확인 후 바로 지급'),
+            InfoRow('모집 현황', job.recruitStatusLabel),
+            InfoRow(
+              '신청 조건',
+              job.qualifications.isEmpty
+                  ? '신청할 때 서버에서 확인해요'
+                  : job.qualifications.join('\n'),
+            ),
+            if (job.employerDisplayName.isNotEmpty)
+              InfoRow(
+                '고용주',
+                job.employerVerified
+                    ? '${job.employerDisplayName}\n연락처 인증 완료'
+                    : job.employerDisplayName,
+              ),
             Container(
               margin: const EdgeInsets.symmetric(vertical: 16),
               padding: const EdgeInsets.all(15),
