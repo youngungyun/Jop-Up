@@ -21,12 +21,9 @@ public class AddressController {
 
     private final AddressService addressService;
 
-    // 예: /api/addresses?keyword=하남산단6번로&page=1&size=10
+    // 예: /api/addresses?keyword=하남산단6번로
     @GetMapping
-    public List<AddressResponse> search(
-            @RequestParam String keyword,
-            @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "10") int size) {
-        return addressService.search(keyword, page, size);
+    public List<AddressResponse> search(@RequestParam String keyword) {
+        return addressService.search(keyword);
     }
 }

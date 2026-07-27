@@ -20,8 +20,7 @@ public record JusoApiResponse(Results results) {
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Common(
             String errorCode,     // "0"이면 정상
-            String errorMessage,
-            String totalCount     // 숫자지만 문자열로 온다
+            String errorMessage
     ) {
     }
 

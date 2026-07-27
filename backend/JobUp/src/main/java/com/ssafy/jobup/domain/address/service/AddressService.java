@@ -20,6 +20,12 @@ import java.util.List;
 @Service
 public class AddressService {
 
+    /** juso 결과 페이지 번호(1-기반). 페이지 넘김 UX를 쓰지 않으므로 첫 페이지 고정. */
+    private static final int PAGE = 1;
+
+    /** 한 번에 받는 주소 개수. 모바일 한 화면에 들어오게 5개 — 부족하면 키워드를 좁히는 UX 전제. */
+    private static final int SIZE = 5;
+
     private final RestClient restClient;
     private final String confmKey;
 
@@ -30,13 +36,13 @@ public class AddressService {
         this.confmKey = confmKey;
     }
 
-    public List<AddressResponse> search(String keyword, int page, int size) {
+    public List<AddressResponse> search(String keyword) {
         JusoApiResponse response = restClient.get()
                 .uri(uriBuilder -> uriBuilder
                         .queryParam("confmKey", confmKey)
                         .queryParam("keyword", keyword)
-                        .queryParam("currentPage", page)
-                        .queryParam("countPerPage", size)
+                        .queryParam("currentPage", PAGE)
+                        .queryParam("countPerPage", SIZE)
                         .queryParam("resultType", "json")
                         .build())
                 .retrieve()
