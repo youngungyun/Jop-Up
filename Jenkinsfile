@@ -78,7 +78,7 @@ pipeline {
                     agent {
                         docker {
                             image 'ghcr.io/cirruslabs/flutter:3.44.0'
-                            args "-e PUB_CACHE=${env.WORKSPACE}/.pub-cache"
+                            args "-u root -e PUB_CACHE=${env.WORKSPACE}/.pub-cache"
                         }
                     }
                     environment { FLUTTER_VERSION = '3.44.6' }
@@ -177,7 +177,7 @@ pipeline {
                     agent {
                         docker {
                             image 'ghcr.io/cirruslabs/flutter:3.44.0'
-                            args "-e PUB_CACHE=${env.WORKSPACE}/.pub-cache"
+                            args "-u root -e PUB_CACHE=${env.WORKSPACE}/.pub-cache"
                         }
                     }
                     environment { FLUTTER_VERSION = '3.44.6' }
