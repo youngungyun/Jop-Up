@@ -1,9 +1,9 @@
 package com.ssafy.jobup.domain.auth.jwt;
 
-import com.nimbusds.jwt.proc.ExpiredJWTException;
 import com.ssafy.jobup.domain.auth.entity.OAuthProvider;
 import com.ssafy.jobup.domain.auth.jwt.exception.InvalidSignupTokenException;
 import com.ssafy.jobup.domain.auth.jwt.exception.JwtParseException;
+import com.ssafy.jobup.domain.auth.oauth.exception.InvalidTokenException;
 import com.ssafy.jobup.domain.member.entity.MemberRole;
 import com.ssafy.jobup.global.security.exception.ExpiredAccessTokenException;
 import com.ssafy.jobup.global.security.exception.InvalidAccessTokenException;
@@ -87,7 +87,7 @@ public class JwtProvider {
         Claims claims;
         try {
             claims = parseToken(token);
-        } catch (JwtParseException exception) {
+        } catch (JwtParseException | ExpiredJwtException exception) {
             throw new InvalidSignupTokenException(token);
         }
         String type = claims.get(CLAIM_TYPE, String.class);
@@ -101,7 +101,7 @@ public class JwtProvider {
             return new SignupTokenClaims(OAuthProvider.valueOf(providerName), claims.getSubject(), email);
         } catch (IllegalArgumentException e) {
             log.warn("Signup token parsing failed: {}", e.getMessage());
-            throw new InvalidSignupTokenException(token);
+            throw new InvalidSignupTokenException(token, e);
         }
     }
 
@@ -119,12 +119,28 @@ public class JwtProvider {
                     claims.get("role", String.class)
             );
         } catch (ExpiredJwtException exception) {
-            throw new ExpiredAccessTokenException(accessToken);
+            throw new ExpiredAccessTokenException(accessToken, exception);
         } catch (JwtParseException | NumberFormatException exception) {
-            throw new InvalidAccessTokenException(accessToken);
+            throw new InvalidAccessTokenException(accessToken, exception);
         }
     }
 
+    public Long validateRefreshToken(String refreshToken) throws InvalidTokenException {
+        try {
+            var claims = parseToken(refreshToken);
+            return Long.valueOf(claims.getSubject());
+        } catch (ExpiredJwtException | NumberFormatException | JwtParseException exception) {
+            throw new InvalidTokenException(refreshToken, exception);
+        }
+    }
+
+    /**
+     * 토큰 파싱하여 Claims 리턴
+     * @param token 토큰
+     * @return
+     * @throws JwtParseException
+     * @throws ExpiredJwtException
+     */
     private Claims parseToken(String token) throws JwtParseException, ExpiredJwtException {
         try {
             return Jwts.parser()
@@ -132,8 +148,10 @@ public class JwtProvider {
                     .build()
                     .parseSignedClaims(token)
                     .getPayload();
+        } catch (ExpiredJwtException exception) {
+            throw exception;
         } catch (JwtException | IllegalArgumentException exception) {
-            throw new JwtParseException(token);
+            throw new JwtParseException(token, exception);
         }
     }
 

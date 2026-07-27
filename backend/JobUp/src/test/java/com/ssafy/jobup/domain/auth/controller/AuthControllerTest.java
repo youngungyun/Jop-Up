@@ -2,13 +2,16 @@ package com.ssafy.jobup.domain.auth.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ssafy.jobup.domain.auth.dto.request.LoginRequest;
+import com.ssafy.jobup.domain.auth.dto.request.RefreshRequest;
 import com.ssafy.jobup.domain.auth.dto.request.SignupRequest;
 import com.ssafy.jobup.domain.auth.dto.response.LoginResponse;
+import com.ssafy.jobup.domain.auth.dto.response.RefreshResponse;
 import com.ssafy.jobup.domain.auth.dto.response.SignupRequiredResponse;
 import com.ssafy.jobup.domain.auth.dto.response.SignupResponse;
 import com.ssafy.jobup.domain.auth.entity.OAuthProvider;
 import com.ssafy.jobup.domain.auth.exception.DuplicatePhoneException;
 import com.ssafy.jobup.domain.auth.jwt.AuthTokens;
+import com.ssafy.jobup.domain.auth.jwt.JwtProvider;
 import com.ssafy.jobup.domain.auth.oauth.exception.InternalProviderException;
 import com.ssafy.jobup.domain.auth.oauth.exception.InvalidTokenException;
 import com.ssafy.jobup.domain.auth.oauth.exception.OAuthException;
@@ -39,6 +42,9 @@ class AuthControllerTest {
     @MockitoBean
     private AuthService authService;
 
+    @MockitoBean
+    private JwtProvider jwtProvider;
+
     @Test
     @DisplayName("로그인 - 기존 회원이면 LoginResponse와 200 반환")
     void oAuthLogin_existingMember_returnsLoginResponse() throws Exception {
@@ -46,7 +52,7 @@ class AuthControllerTest {
         var response = new LoginResponse(true, new AuthTokens("access-token", "refresh-token"));
         given(authService.loginIfExistingMember(request)).willReturn(response);
 
-        mockMvc.perform(post("/api/auth/oauth/login")
+        mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
@@ -62,7 +68,7 @@ class AuthControllerTest {
         var response = new SignupRequiredResponse(false, "signup-token");
         given(authService.loginIfExistingMember(request)).willReturn(response);
 
-        mockMvc.perform(post("/api/auth/oauth/login")
+        mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
@@ -71,16 +77,16 @@ class AuthControllerTest {
     }
 
     @Test
-    @DisplayName("로그인 - InvalidTokenException 발생 시 400과 ProblemDetail 반환")
-    void oAuthLogin_invalidToken_returns400() throws Exception {
+    @DisplayName("로그인 - InvalidTokenException 발생 시 401과 ProblemDetail 반환")
+    void oAuthLogin_invalidToken_returns401() throws Exception {
         var request = new LoginRequest(OAuthProvider.KAKAO, "bad-token");
         given(authService.loginIfExistingMember(request))
                 .willThrow(new InvalidTokenException("bad-token"));
 
-        mockMvc.perform(post("/api/auth/oauth/login")
+        mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isBadRequest())
+                .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.title").value("Invalid Token"))
                 .andExpect(jsonPath("$.detail").value("유효하지 않은 토큰입니다."));
     }
@@ -92,7 +98,7 @@ class AuthControllerTest {
         given(authService.loginIfExistingMember(request))
                 .willThrow(new InternalProviderException("provider down"));
 
-        mockMvc.perform(post("/api/auth/oauth/login")
+        mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isInternalServerError())
@@ -107,7 +113,7 @@ class AuthControllerTest {
         given(authService.loginIfExistingMember(request))
                 .willThrow(new OAuthException("unknown error"));
 
-        mockMvc.perform(post("/api/auth/oauth/login")
+        mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isBadRequest())
@@ -122,7 +128,7 @@ class AuthControllerTest {
         var response = new SignupResponse(new AuthTokens("access-token", "refresh-token"));
         given(authService.signup(request)).willReturn(response);
 
-        mockMvc.perform(post("/api/auth/oauth/signup")
+        mockMvc.perform(post("/api/auth/signup")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated())
@@ -137,7 +143,7 @@ class AuthControllerTest {
         given(authService.signup(request))
                 .willThrow(new DuplicatePhoneException());
 
-        mockMvc.perform(post("/api/auth/oauth/signup")
+        mockMvc.perform(post("/api/auth/signup")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isConflict())
@@ -152,10 +158,39 @@ class AuthControllerTest {
         given(authService.signup(request))
                 .willThrow(new OAuthException("invalid signup token"));
 
-        mockMvc.perform(post("/api/auth/oauth/signup")
+        mockMvc.perform(post("/api/auth/signup")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.title").value("OAuth Error"));
+    }
+
+    @Test
+    @DisplayName("액세스 토큰 재발급 - 유효한 refresh token이면 RefreshResponse와 200 반환")
+    void refresh_validToken_returnsRefreshResponse() throws Exception {
+        var request = new RefreshRequest("refresh-token");
+        var response = new RefreshResponse("new-access-token");
+        given(authService.refresh(request)).willReturn(response);
+
+        mockMvc.perform(post("/api/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").value("new-access-token"));
+    }
+
+    @Test
+    @DisplayName("액세스 토큰 재발급 - 유효하지 않은 refresh token이면 401과 ProblemDetail 반환")
+    void refresh_invalidToken_returns401() throws Exception {
+        var request = new RefreshRequest("invalid-refresh-token");
+        given(authService.refresh(request))
+                .willThrow(new InvalidTokenException("invalid-refresh-token"));
+
+        mockMvc.perform(post("/api/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.title").value("Invalid Token"))
+                .andExpect(jsonPath("$.detail").value("유효하지 않은 토큰입니다."));
     }
 }

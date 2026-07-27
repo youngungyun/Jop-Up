@@ -19,7 +19,7 @@ public class AuthExceptionHandler {
     public ProblemDetail handleInvalidTokenException(InvalidTokenException exception) {
         log.error("Invalid Token Error: {}", exception.getMessage());
         var problem = ProblemDetail.forStatusAndDetail(
-                HttpStatus.BAD_REQUEST, "유효하지 않은 토큰입니다."
+                HttpStatus.UNAUTHORIZED, "유효하지 않은 토큰입니다."
         );
         problem.setTitle("Invalid Token");
         return problem;

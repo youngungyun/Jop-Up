@@ -1,15 +1,14 @@
 package com.ssafy.jobup.domain.auth.service;
 
 import com.ssafy.jobup.domain.auth.dto.request.LoginRequest;
+import com.ssafy.jobup.domain.auth.dto.request.RefreshRequest;
 import com.ssafy.jobup.domain.auth.dto.request.SignupRequest;
-import com.ssafy.jobup.domain.auth.dto.response.AuthResult;
-import com.ssafy.jobup.domain.auth.dto.response.LoginResponse;
-import com.ssafy.jobup.domain.auth.dto.response.SignupRequiredResponse;
-import com.ssafy.jobup.domain.auth.dto.response.SignupResponse;
+import com.ssafy.jobup.domain.auth.dto.response.*;
 import com.ssafy.jobup.domain.auth.entity.MemberRefreshToken;
 import com.ssafy.jobup.domain.auth.entity.OAuthAccount;
 import com.ssafy.jobup.domain.auth.exception.DuplicatePhoneException;
 import com.ssafy.jobup.domain.auth.jwt.*;
+import com.ssafy.jobup.domain.auth.oauth.exception.InvalidTokenException;
 import com.ssafy.jobup.domain.auth.oauth.extractor.ProviderTokenExtractorManager;
 import com.ssafy.jobup.domain.auth.oauth.extractor.ProviderUserInfo;
 import com.ssafy.jobup.domain.auth.repository.MemberRefreshTokenRepository;
@@ -111,6 +110,31 @@ public class AuthService {
         );
     }
 
+    @Transactional(noRollbackFor = InvalidTokenException.class)
+    public RefreshResponse refresh(RefreshRequest request) {
+        String refreshToken = request.refreshToken();
+        Long memberId = jwtProvider.validateRefreshToken(refreshToken);
+        String hashedToken = hasher.hash(refreshToken);
+
+        var memberRefreshToken = refreshTokenRepository.findByMemberIdAndTokenHash(memberId, hashedToken)
+                .orElseThrow(() -> new InvalidTokenException(refreshToken));
+
+        if (memberRefreshToken.isExpired()) {
+            memberRefreshToken.revoke();
+            throw new InvalidTokenException(refreshToken);
+        } else if (memberRefreshToken.isRevoked()) {
+            throw new InvalidTokenException(refreshToken);
+        }
+
+        MemberRole role = memberRefreshToken.getMember().getRole();
+        return new RefreshResponse(jwtProvider.createAccessToken(memberId, role));
+    }
+
+    /**
+     * 이미 가입된 전화번호인지 확인
+     * @param phone
+     * @throws DuplicatePhoneException 이미 존재하는 전화번호
+     */
     private void checkDuplicatePhone(String phone) {
         boolean existsPhone = memberRepository.existsByPhone(phone);
         if (existsPhone) {

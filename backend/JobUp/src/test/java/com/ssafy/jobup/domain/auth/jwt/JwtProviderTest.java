@@ -2,7 +2,9 @@ package com.ssafy.jobup.domain.auth.jwt;
 
 import com.ssafy.jobup.domain.auth.entity.OAuthProvider;
 import com.ssafy.jobup.domain.auth.jwt.exception.InvalidSignupTokenException;
+import com.ssafy.jobup.domain.auth.oauth.exception.InvalidTokenException;
 import com.ssafy.jobup.domain.member.entity.MemberRole;
+import com.ssafy.jobup.global.security.exception.ExpiredAccessTokenException;
 import com.ssafy.jobup.global.security.exception.InvalidAccessTokenException;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
@@ -12,6 +14,7 @@ import org.junit.jupiter.api.Test;
 
 import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.Date;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -156,7 +159,7 @@ class JwtProviderTest {
         String expiredAccessToken = expiredTokenProvider.createAccessToken(1L, MemberRole.WORKER);
 
         assertThatThrownBy(() -> jwtProvider.validateAccessToken(expiredAccessToken))
-                .isInstanceOf(InvalidAccessTokenException.class);
+                .isInstanceOf(ExpiredAccessTokenException.class);
     }
 
     @Test
@@ -183,6 +186,67 @@ class JwtProviderTest {
     void validateAccessToken_blankToken_throwsException() {
         assertThatThrownBy(() -> jwtProvider.validateAccessToken(""))
                 .isInstanceOf(InvalidAccessTokenException.class);
+    }
+
+    @Test
+    @DisplayName("refresh token을 만들고 검증하면 원래의 memberId를 그대로 돌려받는다")
+    void createRefreshToken_then_validate_returnsOriginalMemberId() {
+        Long memberId = 1L;
+
+        RefreshTokenInfo refreshTokenInfo = jwtProvider.createRefreshToken(memberId);
+        Long validatedMemberId = jwtProvider.validateRefreshToken(refreshTokenInfo.token());
+
+        assertThat(validatedMemberId).isEqualTo(memberId);
+    }
+
+    @Test
+    @DisplayName("만료된 refresh token을 검증하면 예외가 발생한다")
+    void validateRefreshToken_expired_throwsException() {
+        JwtProvider expiredTokenProvider = new JwtProvider(
+                SECRET, ACCESS_TOKEN_EXPIRATION, -1_000L, SIGNUP_TOKEN_EXPIRATION);
+        RefreshTokenInfo expiredRefreshToken = expiredTokenProvider.createRefreshToken(1L);
+
+        assertThatThrownBy(() -> jwtProvider.validateRefreshToken(expiredRefreshToken.token()))
+                .isInstanceOf(InvalidTokenException.class);
+    }
+
+    @Test
+    @DisplayName("다른 비밀키로 서명된(변조된) refresh token을 검증하면 예외가 발생한다")
+    void validateRefreshToken_invalidSignature_throwsException() {
+        JwtProvider otherKeyProvider = new JwtProvider(
+                "other-secret-key-that-is-also-long-enough-1234567890",
+                ACCESS_TOKEN_EXPIRATION, REFRESH_TOKEN_EXPIRATION, SIGNUP_TOKEN_EXPIRATION);
+        RefreshTokenInfo tokenSignedWithOtherKey = otherKeyProvider.createRefreshToken(1L);
+
+        assertThatThrownBy(() -> jwtProvider.validateRefreshToken(tokenSignedWithOtherKey.token()))
+                .isInstanceOf(InvalidTokenException.class);
+    }
+
+    @Test
+    @DisplayName("형식이 잘못된 문자열을 refresh token으로 검증하면 예외가 발생한다")
+    void validateRefreshToken_malformedToken_throwsException() {
+        assertThatThrownBy(() -> jwtProvider.validateRefreshToken("this-is-not-a-jwt"))
+                .isInstanceOf(InvalidTokenException.class);
+    }
+
+    @Test
+    @DisplayName("subject가 숫자가 아닌 refresh token을 검증하면 예외가 발생한다")
+    void validateRefreshToken_nonNumericSubject_throwsException() {
+        String tokenWithNonNumericSubject = buildTokenWithSubject("not-a-member-id", REFRESH_TOKEN_EXPIRATION);
+
+        assertThatThrownBy(() -> jwtProvider.validateRefreshToken(tokenWithNonNumericSubject))
+                .isInstanceOf(InvalidTokenException.class);
+    }
+
+    private String buildTokenWithSubject(String subject, long expirationMillis) {
+        SecretKey key = Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8));
+        Instant now = Instant.now();
+        return Jwts.builder()
+                .subject(subject)
+                .issuedAt(Date.from(now))
+                .expiration(Date.from(now.plusMillis(expirationMillis)))
+                .signWith(key)
+                .compact();
     }
 
     private Claims parseWithTestKey(String token) {
