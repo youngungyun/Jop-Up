@@ -109,11 +109,13 @@ pipeline {
                     agent {
                         docker {
                             image 'python:3.12-slim'
-                            args "-u root -e PIP_CACHE_DIR=${env.WORKSPACE}/.cache/pip -e PYTHONPATH=${env.WORKSPACE}/AI"
+                            args '-u root'
                         }
                     }
                     steps {
                         sh '''
+                            export PYTHONPATH="$PWD/AI"
+                            export PIP_CACHE_DIR="$PWD/.cache/pip"
                             apt-get update && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 && rm -rf /var/lib/apt/lists/*
                             python --version
                             python -m pip install -r AI/requirements.txt
