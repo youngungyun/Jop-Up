@@ -32,25 +32,19 @@ void main() {
       await tester.tap(find.text('회원가입'));
       await tester.pumpAndSettle();
 
-      // 회원가입 페이지에서 '카카오로 회원가입' 탭
+      // 회원가입 페이지에서 구직자 역할을 선택한 뒤 '카카오로 회원가입' 탭
       expect(find.text('카카오로 회원가입'), findsOneWidget);
+      await tester.tap(find.text('구직자'));
+      await tester.pumpAndSettle();
+
       await tester.tap(find.text('카카오로 회원가입'));
-      await tester.pumpAndSettle();
-
-      // 역할 선택 페이지 (구직자 선택)
-      expect(find.text('일을 구해요'), findsOneWidget);
-      await tester.tap(find.text('일을 구해요'));
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text('구직자로 계속하기'));
       await tester.pumpAndSettle();
 
       // 구직자 정보 입력 폼
       expect(find.text('구직자 정보 입력'), findsOneWidget);
 
-      // 이름, 전화번호 입력
-      await tester.enterText(find.byType(TextFormField).first, '문성준');
-      await tester.enterText(find.byType(TextFormField).last, '01012345678');
+      // 이름 입력
+      await tester.enterText(find.byType(TextFormField), '문성준');
 
       await tester.tap(find.text('가입 완료'));
       await tester.pumpAndSettle();
