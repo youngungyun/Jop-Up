@@ -68,11 +68,12 @@ public class JwtProvider {
         return new RefreshTokenInfo(token, issuedAt, expiresAt);
     }
 
-    public String createSignupToken(OAuthProvider provider, String providerUserId, String email) {
+    public String createSignupToken(OAuthProvider provider, String providerUserId, String email, MemberRole role) {
         return buildToken(providerUserId, signupTokenExpirationMillis)
                 .claim(CLAIM_PROVIDER, provider.name())
                 .claim(CLAIM_TYPE, SIGNUP_TOKEN_TYPE)
                 .claim(CLAIM_EMAIL, email)
+                .claim(CLAIM_ROLE, role.toString())
                 .compact();
     }
 
@@ -93,12 +94,14 @@ public class JwtProvider {
         String type = claims.get(CLAIM_TYPE, String.class);
         String providerName = claims.get(CLAIM_PROVIDER, String.class);
         String email = claims.get(CLAIM_EMAIL, String.class);
-        if (!SIGNUP_TOKEN_TYPE.equals(type) || providerName == null || email == null) {
+        String roleName = claims.get(CLAIM_ROLE, String.class);
+        if (!SIGNUP_TOKEN_TYPE.equals(type) || providerName == null || email == null || roleName == null) {
             throw new InvalidSignupTokenException(token);
         }
 
         try {
-            return new SignupTokenClaims(OAuthProvider.valueOf(providerName), claims.getSubject(), email);
+            MemberRole role = MemberRole.valueOf(roleName);
+            return new SignupTokenClaims(OAuthProvider.valueOf(providerName), claims.getSubject(), email, role);
         } catch (IllegalArgumentException e) {
             log.warn("Signup token parsing failed: {}", e.getMessage());
             throw new InvalidSignupTokenException(token, e);

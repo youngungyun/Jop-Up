@@ -1,11 +1,8 @@
 package com.ssafy.jobup.domain.auth.controller;
 
-import com.ssafy.jobup.domain.auth.dto.request.LoginRequest;
-import com.ssafy.jobup.domain.auth.dto.request.RefreshRequest;
-import com.ssafy.jobup.domain.auth.dto.request.SignupRequest;
-import com.ssafy.jobup.domain.auth.dto.response.AuthResult;
-import com.ssafy.jobup.domain.auth.dto.response.RefreshResponse;
-import com.ssafy.jobup.domain.auth.dto.response.SignupResponse;
+import com.ssafy.jobup.domain.auth.dto.request.*;
+import com.ssafy.jobup.domain.auth.dto.response.*;
+import com.ssafy.jobup.domain.auth.exception.MemberNotFoundException;
 import com.ssafy.jobup.domain.auth.oauth.exception.OAuthException;
 import com.ssafy.jobup.domain.auth.service.AuthService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -27,23 +24,29 @@ public class AuthController {
     @Operation(summary = "OAuth 로그인",
             description = """
                     이미 등록된 회원이면 JWT 토큰 발급.
-                    그렇지 않으면 회원 가입용 토큰을 반환하여 추가 정보 요청
+                    없는 회원이면 404 리턴
                     """)
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "인증 성공 혹은 회원가입 필요"),
-            @ApiResponse(responseCode = "400", description = "유효하지 않은 토큰"),
-            @ApiResponse(responseCode = "500", description = "서버 또는 인가 서버에 문제 발생")
+            @ApiResponse(responseCode = "404", description = "존재하지 않는 회원")
     })
     @PostMapping("/login")
-    public AuthResult oAuthLogin(@RequestBody LoginRequest request)
-    throws OAuthException {
-        return authService.loginIfExistingMember(request);
+    public LoginResponse oAuthLogin(@RequestBody LoginRequest request)
+    throws MemberNotFoundException {
+        return authService.login(request);
     }
 
-    @Operation(summary = "OAuth 회원가입",
-            description = """
-                    회원가입 성공시 JWT 토큰 발급
-                    """)
+    @Operation(summary = "OAuth 토큰 검증하여 회원가입 여부 결정")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "검증 성공. 추가 정보 요청"),
+            @ApiResponse(responseCode = "401", description = "검증 실패. 유효하지 않은 토큰임")
+    })
+    @PostMapping("/signup/verify")
+    public VerifyResponse oAuthVerify(@RequestBody VerifyRequest request) {
+        return authService.verify(request);
+    }
+
+    @Operation(summary = "OAuth 회원가입")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "회원가입 성공"),
             @ApiResponse(responseCode = "409", description = "이미 존재하는 전화번호")
@@ -64,5 +67,15 @@ public class AuthController {
     @PostMapping("/refresh")
     public RefreshResponse refresh(@RequestBody RefreshRequest request) {
         return authService.refresh(request);
+    }
+
+    @Operation(description = "로그아웃")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "로그아웃 처리 완료")
+    })
+    @PostMapping("/logout")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void logout(@RequestBody LogoutRequest request) {
+        authService.logout(request);
     }
 }
