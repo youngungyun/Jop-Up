@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/app_providers.dart';
 import 'models/access_token_claims.dart';
-import 'models/auth_login_result.dart';
 import 'providers/auth_providers.dart';
 
 enum AuthProvider { kakao, naver }
@@ -102,58 +101,79 @@ class AuthSessionController extends Notifier<AuthSession> {
 
   /// 소셜 SDK 로그인 후 카카오는 ID token, 네이버는 access token을
   /// 백엔드에 전달한다.
-  Future<void> beginLogin(AuthProvider provider) {
-    return _beginOAuth(provider);
-  }
-
-  Future<void> _beginOAuth(
-    AuthProvider provider, {
-    bool signupIntent = false,
-  }) async {
-    state = AuthSession(stage: AuthStage.loading, provider: provider);
+  Future<void> beginLogin(AuthProvider provider, UserRole role) async {
+    state = AuthSession(
+      stage: AuthStage.loading,
+      provider: provider,
+      role: role,
+    );
     try {
       final providerToken = await ref
           .read(socialAuthRepositoryProvider)
-          .login(provider, signupIntent: signupIntent);
+          .login(provider);
       final repository = ref.read(authRepositoryProvider);
-      final result = await repository.login(
+      final tokens = await repository.login(
+        role: role,
         provider: provider,
         providerToken: providerToken,
       );
-      switch (result) {
-        case AuthLoginSucceeded(:final tokens):
-          final claims = AccessTokenClaims.tryParse(tokens.accessToken);
-          if (claims == null) {
-            throw const FormatException('백엔드 access token의 role을 확인할 수 없습니다.');
-          }
-          await ref
-              .read(authTokenStorageProvider)
-              .writeTokens(
-                accessToken: tokens.accessToken,
-                refreshToken: tokens.refreshToken,
-              );
-          state = AuthSession(
-            stage: AuthStage.signedIn,
-            name: _defaultName(claims.role),
-            provider: provider,
-            role: claims.role,
-          );
-        case AuthSignupRequired(:final signupToken):
-          state = AuthSession(
-            stage: AuthStage.roleSelection,
-            provider: provider,
-            signupToken: signupToken,
-          );
+      final claims = AccessTokenClaims.tryParse(tokens.accessToken);
+      if (claims == null) {
+        throw const FormatException('백엔드 access token의 role을 확인할 수 없습니다.');
       }
+      await ref
+          .read(authTokenStorageProvider)
+          .writeTokens(
+            accessToken: tokens.accessToken,
+            refreshToken: tokens.refreshToken,
+          );
+      state = AuthSession(
+        stage: AuthStage.signedIn,
+        name: _defaultName(claims.role),
+        provider: provider,
+        role: claims.role,
+      );
     } catch (_) {
-      state = AuthSession(stage: AuthStage.loginFailure, provider: provider);
+      state = AuthSession(
+        stage: AuthStage.loginFailure,
+        provider: provider,
+        role: role,
+      );
     }
   }
 
   void openSignUp() => state = const AuthSession(stage: AuthStage.signUp);
 
-  Future<void> beginSignUp(AuthProvider provider) {
-    return _beginOAuth(provider, signupIntent: true);
+  Future<void> beginSignUp(AuthProvider provider, UserRole role) async {
+    state = AuthSession(
+      stage: AuthStage.loading,
+      provider: provider,
+      role: role,
+    );
+    try {
+      final providerToken = await ref
+          .read(socialAuthRepositoryProvider)
+          .login(provider, signupIntent: true);
+      final signupToken = await ref
+          .read(authRepositoryProvider)
+          .verifySignup(
+            role: role,
+            provider: provider,
+            providerToken: providerToken,
+          );
+      state = AuthSession(
+        stage: AuthStage.profileEntry,
+        provider: provider,
+        role: role,
+        signupToken: signupToken,
+      );
+    } catch (_) {
+      state = AuthSession(
+        stage: AuthStage.loginFailure,
+        provider: provider,
+        role: role,
+      );
+    }
   }
 
   void selectRole(UserRole role) {
@@ -167,7 +187,7 @@ class AuthSessionController extends Notifier<AuthSession> {
     );
   }
 
-  Future<void> completeSignUp(String name, String phone) async {
+  Future<void> completeSignUp(String name) async {
     final provider = state.provider;
     final role = state.role;
     if (provider == null || role == null) return;
@@ -184,7 +204,6 @@ class AuthSessionController extends Notifier<AuthSession> {
         signupToken: state.signupToken ?? '',
         role: role,
         name: name.trim(),
-        phone: phone.trim(),
       );
       await ref
           .read(authTokenStorageProvider)
@@ -205,21 +224,36 @@ class AuthSessionController extends Notifier<AuthSession> {
 
   void backToLogin() => state = const AuthSession();
 
-  void backToRoleSelection() {
-    final provider = state.provider;
-    if (provider == null) {
-      backToLogin();
-      return;
-    }
-    state = AuthSession(
-      stage: AuthStage.roleSelection,
-      provider: provider,
-      signupToken: state.signupToken,
-    );
-  }
+  void backToSignUp() => state = const AuthSession(stage: AuthStage.signUp);
 
   Future<void> logout() async {
     final provider = state.provider;
+    final tokenStorage = ref.read(authTokenStorageProvider);
+    String? refreshToken;
+    try {
+      refreshToken = await tokenStorage.readRefreshToken();
+    } catch (_) {
+      // 저장소 조회가 실패해도 앱의 로그아웃 상태 전환은 계속한다.
+    }
+
+    try {
+      await tokenStorage.clear();
+    } catch (_) {
+      // 저장소 삭제 실패가 서버·소셜 로그아웃 시도를 막지 않게 한다.
+    } finally {
+      state = const AuthSession();
+    }
+
+    if (refreshToken != null && refreshToken.isNotEmpty) {
+      try {
+        await ref
+            .read(authRepositoryProvider)
+            .logout(refreshToken: refreshToken);
+      } catch (_) {
+        // 서버 폐기 실패와 관계없이 이미 제거한 로컬 세션은 복원하지 않는다.
+      }
+    }
+
     final socialRepository = ref.read(socialAuthRepositoryProvider);
     if (provider != null) {
       try {
@@ -236,8 +270,6 @@ class AuthSessionController extends Notifier<AuthSession> {
         }
       }
     }
-    await ref.read(authTokenStorageProvider).clear();
-    state = const AuthSession();
   }
 
   void signOut() {

@@ -1,6 +1,5 @@
 import '../../../core/network/api_client.dart';
 import '../auth_session.dart';
-import '../models/auth_login_result.dart';
 import '../models/auth_tokens.dart';
 import 'auth_repository.dart';
 
@@ -15,19 +14,39 @@ class HttpAuthRepository implements AuthRepository {
   final ApiClient apiClient;
 
   @override
-  Future<AuthLoginResult> login({
+  Future<AuthTokens> login({
+    required UserRole role,
     required AuthProvider provider,
     required String providerToken,
   }) async {
     final response = await apiClient.post(
       '/api/auth/login',
-      body: {'provider': _providerName(provider), 'token': providerToken},
+      body: {
+        'role': _roleName(role),
+        'provider': _providerName(provider),
+        'token': providerToken,
+      },
     );
     final data = response.data as Map<String, Object?>;
-    if (data['isSigned'] == true) {
-      return AuthLoginSucceeded(_parseTokens(data['tokens']));
-    }
-    return AuthSignupRequired(data['signupToken'] as String);
+    return _parseTokens(data['tokens']);
+  }
+
+  @override
+  Future<String> verifySignup({
+    required UserRole role,
+    required AuthProvider provider,
+    required String providerToken,
+  }) async {
+    final response = await apiClient.post(
+      '/api/auth/signup/verify',
+      body: {
+        'role': _roleName(role),
+        'provider': _providerName(provider),
+        'token': providerToken,
+      },
+    );
+    final data = response.data as Map<String, Object?>;
+    return data['signupToken'] as String;
   }
 
   @override
@@ -35,16 +54,10 @@ class HttpAuthRepository implements AuthRepository {
     required String signupToken,
     required UserRole role,
     required String name,
-    required String phone,
   }) async {
     final response = await apiClient.post(
       '/api/auth/signup',
-      body: {
-        'signupToken': signupToken,
-        'role': _roleName(role),
-        'name': name,
-        'phone': phone,
-      },
+      body: {'signupToken': signupToken, 'role': _roleName(role), 'name': name},
     );
     final data = response.data as Map<String, Object?>;
     return _parseTokens(data['tokens']);
@@ -58,6 +71,14 @@ class HttpAuthRepository implements AuthRepository {
     );
     final data = response.data as Map<String, Object?>;
     return data['accessToken'] as String;
+  }
+
+  @override
+  Future<void> logout({required String refreshToken}) async {
+    await apiClient.post(
+      '/api/auth/logout',
+      body: {'refreshToken': refreshToken},
+    );
   }
 
   AuthTokens _parseTokens(Object? tokens) {

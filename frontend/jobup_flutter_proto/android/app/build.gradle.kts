@@ -13,9 +13,17 @@ val oauthLocalProperties = Properties().apply {
     }
 }
 
+val oauthEnvProperties = Properties().apply {
+    val file = rootProject.file("../../../.env")
+    if (file.exists()) {
+        file.inputStream().use { load(it) }
+    }
+}
+
 fun oauthProperty(name: String, fallback: String): String =
     project.findProperty(name)?.toString()
         ?: oauthLocalProperties.getProperty(name)
+        ?: oauthEnvProperties.getProperty(name)
         ?: System.getenv(name)
         ?: fallback
 
