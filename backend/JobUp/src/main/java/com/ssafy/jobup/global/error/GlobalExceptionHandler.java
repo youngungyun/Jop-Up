@@ -1,5 +1,7 @@
 package com.ssafy.jobup.global.error;
 
+import com.ssafy.jobup.domain.address.exception.AddressSearchFailedException;
+import com.ssafy.jobup.domain.address.exception.InvalidAddressKeywordException;
 import com.ssafy.jobup.domain.jobpost.entity.IllegalStateTransitionException;
 import com.ssafy.jobup.domain.jobpost.entity.JobPostCancelNotAllowedException;
 import org.springframework.http.HttpStatus;
@@ -38,6 +40,22 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Map<String, String>> handleCancelNotAllowed(
             JobPostCancelNotAllowedException e) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(Map.of("message", e.getMessage()));
+    }
+
+    // 검색어가 조건을 충족하지 못한 경우 → 400
+    @ExceptionHandler(InvalidAddressKeywordException.class)
+    public ResponseEntity<Map<String, String>> handleInvalidAddressKeyword(
+            InvalidAddressKeywordException e) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(Map.of("message", e.getMessage()));
+    }
+
+    // 외부 주소 API(juso) 쪽 원인으로 검색이 실패한 경우 → 502
+    @ExceptionHandler(AddressSearchFailedException.class)
+    public ResponseEntity<Map<String, String>> handleAddressSearchFailed(
+            AddressSearchFailedException e) {
+        return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
                 .body(Map.of("message", e.getMessage()));
     }
 }
