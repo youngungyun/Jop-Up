@@ -13,7 +13,6 @@ import com.ssafy.jobup.domain.auth.entity.MemberRefreshToken;
 import com.ssafy.jobup.domain.auth.entity.OAuthAccount;
 import com.ssafy.jobup.domain.auth.entity.OAuthProvider;
 import com.ssafy.jobup.domain.auth.exception.AlreadyExistsMemberException;
-import com.ssafy.jobup.domain.auth.exception.DuplicatePhoneException;
 import com.ssafy.jobup.domain.auth.exception.MemberNotFoundException;
 import com.ssafy.jobup.domain.auth.exception.RoleMismatchException;
 import com.ssafy.jobup.domain.auth.jwt.JwtProvider;
@@ -196,10 +195,9 @@ class AuthServiceTest {
     @Test
     @DisplayName("signup - 성공 시 회원을 생성하고 refresh token을 저장한 뒤 토큰을 반환한다")
     void signup_success_createsMemberAndReturnsTokens() {
-        var request = new SignupRequest("signup-token", MemberRole.WORKER, "홍길동", "010-1234-5678");
+        var request = new SignupRequest("signup-token", MemberRole.WORKER, "홍길동");
         var claims = new SignupTokenClaims(PROVIDER, PROVIDER_USER_ID, EMAIL, MemberRole.WORKER);
 
-        given(memberRepository.existsByPhone("010-1234-5678")).willReturn(false);
         given(jwtProvider.validateSignupToken("signup-token")).willReturn(claims);
         given(memberRepository.save(any(Member.class))).willAnswer(invocation -> {
             Member member = invocation.getArgument(0);
@@ -219,25 +217,11 @@ class AuthServiceTest {
     }
 
     @Test
-    @DisplayName("signup - 이미 가입된 전화번호면 DuplicatePhoneException 발생하고 이후 처리는 건너뛴다")
-    void signup_duplicatePhone_throwsExceptionAndSkipsRest() {
-        var request = new SignupRequest("signup-token", MemberRole.WORKER, "홍길동", "010-1234-5678");
-        given(memberRepository.existsByPhone("010-1234-5678")).willReturn(true);
-
-        assertThatThrownBy(() -> authService.signup(request))
-                .isInstanceOf(DuplicatePhoneException.class);
-
-        verify(jwtProvider, never()).validateSignupToken(any());
-        verify(memberRepository, never()).save(any());
-    }
-
-    @Test
     @DisplayName("signup - signup token의 role과 요청 role이 다르면 InvalidSignupTokenException 발생")
     void signup_roleMismatchWithSignupToken_throwsException() {
-        var request = new SignupRequest("signup-token", MemberRole.EMPLOYER, "홍길동", "010-1234-5678");
+        var request = new SignupRequest("signup-token", MemberRole.EMPLOYER, "홍길동");
         var claims = new SignupTokenClaims(PROVIDER, PROVIDER_USER_ID, EMAIL, MemberRole.WORKER);
 
-        given(memberRepository.existsByPhone("010-1234-5678")).willReturn(false);
         given(jwtProvider.validateSignupToken("signup-token")).willReturn(claims);
 
         assertThatThrownBy(() -> authService.signup(request))
@@ -405,7 +389,6 @@ class AuthServiceTest {
     private Member createMember(Long memberId, MemberRole role) {
         Member member = Member.builder()
                 .role(role)
-                .phone("010-1234-5678")
                 .name("홍길동")
                 .status(MemberStatus.ACTIVE)
                 .build();

@@ -4,7 +4,6 @@ import com.ssafy.jobup.domain.auth.dto.request.*;
 import com.ssafy.jobup.domain.auth.dto.response.*;
 import com.ssafy.jobup.domain.auth.entity.MemberRefreshToken;
 import com.ssafy.jobup.domain.auth.entity.OAuthAccount;
-import com.ssafy.jobup.domain.auth.exception.DuplicatePhoneException;
 import com.ssafy.jobup.domain.auth.exception.MemberNotFoundException;
 import com.ssafy.jobup.domain.auth.exception.RoleMismatchException;
 import com.ssafy.jobup.domain.auth.jwt.*;
@@ -113,9 +112,7 @@ public class AuthService {
      */
     @Transactional
     public SignupResponse signup(SignupRequest request) throws
-            DuplicatePhoneException, InvalidSignupTokenException {
-        checkDuplicatePhone(request.phone());
-
+            InvalidSignupTokenException {
         var member = createMember(request);
         var claims = jwtProvider.validateSignupToken(request.signupToken());
         validateClaims(claims, request.role(), request.signupToken());
@@ -167,25 +164,11 @@ public class AuthService {
         memberRefreshToken.revoke();
     }
 
-    /**
-     * 이미 가입된 전화번호인지 확인
-     * @param phone
-     * @throws DuplicatePhoneException 이미 존재하는 전화번호
-     */
-    private void checkDuplicatePhone(String phone) {
-        boolean existsPhone = memberRepository.existsByPhone(phone);
-        if (existsPhone) {
-            log.warn("Signed reject. Duplicated Phone");
-            throw new DuplicatePhoneException();
-        }
-    }
-
     private Member createMember(
             SignupRequest request
     ) {
         return Member.builder()
                 .role(request.role())
-                .phone(request.phone())
                 .name(request.name())
                 .status(MemberStatus.ACTIVE)
                 .build();

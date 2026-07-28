@@ -12,7 +12,6 @@ import com.ssafy.jobup.domain.auth.dto.response.SignupResponse;
 import com.ssafy.jobup.domain.auth.dto.response.VerifyResponse;
 import com.ssafy.jobup.domain.auth.entity.OAuthProvider;
 import com.ssafy.jobup.domain.auth.exception.AlreadyExistsMemberException;
-import com.ssafy.jobup.domain.auth.exception.DuplicatePhoneException;
 import com.ssafy.jobup.domain.auth.exception.MemberNotFoundException;
 import com.ssafy.jobup.domain.auth.exception.RoleMismatchException;
 import com.ssafy.jobup.domain.auth.jwt.AuthTokens;
@@ -203,7 +202,7 @@ class AuthControllerTest {
     @Test
     @DisplayName("회원가입 - 성공 시 SignupResponse와 201 반환")
     void oAuthSignUp_success_returnsSignupResponse() throws Exception {
-        var request = new SignupRequest("signup-token", MemberRole.WORKER, "홍길동", "010-1234-5678");
+        var request = new SignupRequest("signup-token", MemberRole.WORKER, "홍길동");
         var response = new SignupResponse(new AuthTokens("access-token", "refresh-token"));
         given(authService.signup(request)).willReturn(response);
 
@@ -216,24 +215,9 @@ class AuthControllerTest {
     }
 
     @Test
-    @DisplayName("회원가입 - 이미 존재하는 전화번호면 409와 ProblemDetail 반환")
-    void oAuthSignUp_duplicatePhone_returns409() throws Exception {
-        var request = new SignupRequest("signup-token", MemberRole.WORKER, "홍길동", "010-1234-5678");
-        given(authService.signup(request))
-                .willThrow(new DuplicatePhoneException());
-
-        mockMvc.perform(post("/api/auth/signup")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.title").value("Duplicate Phone"))
-                .andExpect(jsonPath("$.detail").value("이미 가입된 전화번호입니다."));
-    }
-
-    @Test
     @DisplayName("회원가입 - signup token과 요청 role이 다르거나 유효하지 않으면 401과 ProblemDetail 반환")
     void oAuthSignUp_invalidSignupToken_returns401() throws Exception {
-        var request = new SignupRequest("invalid-token", MemberRole.WORKER, "홍길동", "010-1234-5678");
+        var request = new SignupRequest("invalid-token", MemberRole.WORKER, "홍길동");
         given(authService.signup(request))
                 .willThrow(new InvalidSignupTokenException("invalid-token"));
 
