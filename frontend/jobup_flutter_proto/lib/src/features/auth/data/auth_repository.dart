@@ -1,9 +1,15 @@
 import '../auth_session.dart';
-import '../models/auth_login_result.dart';
 import '../models/auth_tokens.dart';
 
 abstract interface class AuthRepository {
-  Future<AuthLoginResult> login({
+  Future<AuthTokens> login({
+    required UserRole role,
+    required AuthProvider provider,
+    required String providerToken,
+  });
+
+  Future<String> verifySignup({
+    required UserRole role,
     required AuthProvider provider,
     required String providerToken,
   });
@@ -12,8 +18,9 @@ abstract interface class AuthRepository {
     required String signupToken,
     required UserRole role,
     required String name,
-    required String phone,
   });
 
   Future<String> refresh({required String refreshToken});
+
+  Future<void> logout({required String refreshToken});
 }

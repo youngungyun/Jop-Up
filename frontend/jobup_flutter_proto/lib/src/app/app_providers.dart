@@ -43,24 +43,30 @@ final apiClientProvider = Provider<ApiClient>((ref) {
   final unauthenticatedClient = ref.watch(unauthenticatedApiClientProvider);
   final client = HttpApiClient(
     baseUri: config.apiBaseUri,
-    accessTokenProvider: tokenStorage.readAccessToken,
-    refreshAccessToken: () async {
-      final refreshToken = await tokenStorage.readRefreshToken();
-      if (refreshToken == null || refreshToken.isEmpty) return null;
+    accessTokenProvider: config.useMockAuth
+        ? () async => null
+        : tokenStorage.readAccessToken,
+    refreshAccessToken: config.useMockAuth
+        ? null
+        : () async {
+            final refreshToken = await tokenStorage.readRefreshToken();
+            if (refreshToken == null || refreshToken.isEmpty) return null;
 
-      final response = await unauthenticatedClient.post(
-        '/api/auth/refresh',
-        body: {'refreshToken': refreshToken},
-      );
-      final data = response.data as Map<String, Object?>;
-      final accessToken = data['accessToken'] as String;
-      await tokenStorage.writeAccessToken(accessToken);
-      return accessToken;
-    },
-    onAuthenticationFailed: () async {
-      await tokenStorage.clear();
-      ref.read(sessionInvalidationProvider.notifier).notify();
-    },
+            final response = await unauthenticatedClient.post(
+              '/api/auth/refresh',
+              body: {'refreshToken': refreshToken},
+            );
+            final data = response.data as Map<String, Object?>;
+            final accessToken = data['accessToken'] as String;
+            await tokenStorage.writeAccessToken(accessToken);
+            return accessToken;
+          },
+    onAuthenticationFailed: config.useMockAuth
+        ? null
+        : () async {
+            await tokenStorage.clear();
+            ref.read(sessionInvalidationProvider.notifier).notify();
+          },
   );
   ref.onDispose(client.close);
   return client;

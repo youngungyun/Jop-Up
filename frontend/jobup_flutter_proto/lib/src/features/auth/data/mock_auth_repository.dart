@@ -1,7 +1,6 @@
 import 'dart:convert';
 
 import '../auth_session.dart';
-import '../models/auth_login_result.dart';
 import '../models/auth_tokens.dart';
 import 'auth_repository.dart';
 
@@ -12,19 +11,24 @@ class MockAuthRepository implements AuthRepository {
   const MockAuthRepository();
 
   @override
-  Future<AuthLoginResult> login({
+  Future<AuthTokens> login({
+    required UserRole role,
     required AuthProvider provider,
     required String providerToken,
   }) async {
-    if (providerToken == 'mock-signup-provider-token') {
-      return const AuthSignupRequired('mock-signup-token');
-    }
-    return AuthLoginSucceeded(
-      AuthTokens(
-        accessToken: _mockAccessToken(UserRole.worker),
-        refreshToken: 'mock-refresh-token',
-      ),
+    return AuthTokens(
+      accessToken: _mockAccessToken(role),
+      refreshToken: 'mock-refresh-token',
     );
+  }
+
+  @override
+  Future<String> verifySignup({
+    required UserRole role,
+    required AuthProvider provider,
+    required String providerToken,
+  }) async {
+    return 'mock-signup-token';
   }
 
   @override
@@ -32,7 +36,6 @@ class MockAuthRepository implements AuthRepository {
     required String signupToken,
     required UserRole role,
     required String name,
-    required String phone,
   }) async {
     return AuthTokens(
       accessToken: _mockAccessToken(role),
@@ -44,6 +47,9 @@ class MockAuthRepository implements AuthRepository {
   Future<String> refresh({required String refreshToken}) async {
     return _mockAccessToken(UserRole.worker);
   }
+
+  @override
+  Future<void> logout({required String refreshToken}) async {}
 
   String _mockAccessToken(UserRole role) {
     String encode(Map<String, Object?> value) {

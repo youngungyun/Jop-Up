@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -47,6 +45,8 @@ class LoginPage extends ConsumerStatefulWidget {
 }
 
 class _LoginPageState extends ConsumerState<LoginPage> {
+  UserRole _role = UserRole.worker;
+
   @override
   Widget build(BuildContext context) => Scaffold(
     body: SafeArea(
@@ -82,6 +82,11 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 28),
+                _RoleSegmentedButton(
+                  role: _role,
+                  onChanged: (role) => setState(() => _role = role),
+                ),
+                const SizedBox(height: 16),
                 _OAuthButton(
                   label: '카카오로 로그인',
                   icon: Icons.chat_bubble_outline,
@@ -89,7 +94,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                   foreground: const Color(0xFF191919),
                   onPressed: () => ref
                       .read(authSessionProvider.notifier)
-                      .beginLogin(AuthProvider.kakao),
+                      .beginLogin(AuthProvider.kakao, _role),
                 ),
                 const SizedBox(height: 10),
                 _OAuthButton(
@@ -99,7 +104,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                   foreground: Colors.white,
                   onPressed: () => ref
                       .read(authSessionProvider.notifier)
-                      .beginLogin(AuthProvider.naver),
+                      .beginLogin(AuthProvider.naver, _role),
                 ),
                 const SizedBox(height: 16),
                 OutlinedButton(
@@ -140,11 +145,18 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   );
 }
 
-class SignUpPage extends ConsumerWidget {
+class SignUpPage extends ConsumerStatefulWidget {
   const SignUpPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => Scaffold(
+  ConsumerState<SignUpPage> createState() => _SignUpPageState();
+}
+
+class _SignUpPageState extends ConsumerState<SignUpPage> {
+  UserRole _role = UserRole.worker;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       leading: IconButton(
         tooltip: '로그인으로 돌아가기',
@@ -170,6 +182,11 @@ class SignUpPage extends ConsumerWidget {
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
               const SizedBox(height: 32),
+              _RoleSegmentedButton(
+                role: _role,
+                onChanged: (role) => setState(() => _role = role),
+              ),
+              const SizedBox(height: 16),
               _OAuthButton(
                 label: '카카오로 회원가입',
                 icon: Icons.chat_bubble_outline,
@@ -177,7 +194,7 @@ class SignUpPage extends ConsumerWidget {
                 foreground: const Color(0xFF191919),
                 onPressed: () => ref
                     .read(authSessionProvider.notifier)
-                    .beginSignUp(AuthProvider.kakao),
+                    .beginSignUp(AuthProvider.kakao, _role),
               ),
               const SizedBox(height: 10),
               _OAuthButton(
@@ -187,7 +204,7 @@ class SignUpPage extends ConsumerWidget {
                 foreground: Colors.white,
                 onPressed: () => ref
                     .read(authSessionProvider.notifier)
-                    .beginSignUp(AuthProvider.naver),
+                    .beginSignUp(AuthProvider.naver, _role),
               ),
               const SizedBox(height: 20),
               Text(
@@ -200,6 +217,23 @@ class SignUpPage extends ConsumerWidget {
         ),
       ),
     ),
+  );
+}
+
+class _RoleSegmentedButton extends StatelessWidget {
+  const _RoleSegmentedButton({required this.role, required this.onChanged});
+
+  final UserRole role;
+  final ValueChanged<UserRole> onChanged;
+
+  @override
+  Widget build(BuildContext context) => SegmentedButton<UserRole>(
+    segments: const [
+      ButtonSegment(value: UserRole.worker, label: Text('구직자')),
+      ButtonSegment(value: UserRole.employer, label: Text('구인자')),
+    ],
+    selected: {role},
+    onSelectionChanged: (selection) => onChanged(selection.single),
   );
 }
 
@@ -274,19 +308,17 @@ class JobSeekerSignUpPage extends ConsumerStatefulWidget {
 class _JobSeekerSignUpPageState extends ConsumerState<JobSeekerSignUpPage> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
-  final _phoneController = TextEditingController();
 
   @override
   void dispose() {
     _nameController.dispose();
-    _phoneController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => _SignUpFormScaffold(
     title: '구직자 정보 입력',
-    onBack: () => ref.read(authSessionProvider.notifier).backToRoleSelection(),
+    onBack: () => ref.read(authSessionProvider.notifier).backToSignUp(),
     child: Form(
       key: _formKey,
       child: Column(
@@ -295,7 +327,7 @@ class _JobSeekerSignUpPageState extends ConsumerState<JobSeekerSignUpPage> {
           TextFormField(
             controller: _nameController,
             decoration: _signUpFieldDecoration(label: '이름 (필수)'),
-            textInputAction: TextInputAction.next,
+            textInputAction: TextInputAction.done,
             autovalidateMode: AutovalidateMode.onUserInteraction,
             validator: (value) => _personName(
               value,
@@ -303,25 +335,13 @@ class _JobSeekerSignUpPageState extends ConsumerState<JobSeekerSignUpPage> {
               invalidMessage: '이름 형식에 맞지 않습니다.',
             ),
           ),
-          const SizedBox(height: 16),
-          TextFormField(
-            controller: _phoneController,
-            decoration: _signUpFieldDecoration(
-              label: '연락처 (필수)',
-              helperText: '숫자만 10~11자리로 입력해요',
-            ),
-            keyboardType: TextInputType.phone,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            autovalidateMode: AutovalidateMode.onUserInteraction,
-            validator: _phoneNumber,
-          ),
           const SizedBox(height: 28),
           FilledButton(
             onPressed: () {
               if (!(_formKey.currentState?.validate() ?? false)) return;
               ref
                   .read(authSessionProvider.notifier)
-                  .completeSignUp(_nameController.text, _phoneController.text);
+                  .completeSignUp(_nameController.text);
             },
             child: const Text('가입 완료'),
           ),
@@ -346,201 +366,21 @@ class RecruiterSignUpPage extends ConsumerStatefulWidget {
 }
 
 class _RecruiterSignUpPageState extends ConsumerState<RecruiterSignUpPage> {
-  static const _verificationLifetimeSeconds = 180;
-  static const _resendCooldownSeconds = 30;
-  static const _mockVerificationCode = '123456';
-
   final _formKey = GlobalKey<FormState>();
-  final _phoneFieldKey = GlobalKey<FormFieldState<String>>();
   final _nameController = TextEditingController();
-  final _phoneController = TextEditingController();
-  final _verificationCodeController = TextEditingController();
   final _businessNumberController = TextEditingController();
-  Timer? _verificationTimer;
-  int _remainingSeconds = 0;
-  bool _codeSent = false;
-  bool _phoneVerified = false;
-  bool _isSendingCode = false;
-  bool _isVerifyingCode = false;
-  String? _codeError;
 
   @override
   void dispose() {
     _nameController.dispose();
-    _phoneController.dispose();
-    _verificationCodeController.dispose();
     _businessNumberController.dispose();
-    _verificationTimer?.cancel();
     super.dispose();
-  }
-
-  Future<void> _sendVerificationCode() async {
-    if (_isSendingCode || _resendWaitSeconds > 0) return;
-    FocusScope.of(context).unfocus();
-    if (!(_phoneFieldKey.currentState?.validate() ?? false)) return;
-
-    setState(() {
-      _isSendingCode = true;
-      _codeError = null;
-    });
-
-    // 실제 연동에서는 이 대기 구간을 SMS 발송 Repository 호출로 교체한다.
-    await Future<void>.delayed(const Duration(milliseconds: 300));
-    if (!mounted) return;
-
-    _verificationTimer?.cancel();
-    _verificationCodeController.clear();
-    setState(() {
-      _isSendingCode = false;
-      _codeSent = true;
-      _phoneVerified = false;
-      _remainingSeconds = _verificationLifetimeSeconds;
-      _codeError = null;
-    });
-    _verificationTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (!mounted) {
-        timer.cancel();
-        return;
-      }
-      if (_remainingSeconds <= 1) {
-        timer.cancel();
-        setState(() {
-          _remainingSeconds = 0;
-          if (!_phoneVerified) {
-            _codeError = '인증 시간이 만료되었습니다. 다시 전송해 주세요.';
-          }
-        });
-        return;
-      }
-      setState(() => _remainingSeconds--);
-    });
-  }
-
-  Future<void> _verifyCode() async {
-    if (_isVerifyingCode || _phoneVerified) return;
-    FocusScope.of(context).unfocus();
-    if (!_codeSent) {
-      setState(() => _codeError = '먼저 인증번호를 전송해 주세요.');
-      return;
-    }
-    if (_remainingSeconds == 0) {
-      setState(() => _codeError = '인증 시간이 만료되었습니다. 다시 전송해 주세요.');
-      return;
-    }
-    if (_verificationCodeController.text.length != 6) {
-      setState(() => _codeError = '인증번호 6자리를 입력해 주세요.');
-      return;
-    }
-
-    setState(() {
-      _isVerifyingCode = true;
-      _codeError = null;
-    });
-
-    // 실제 연동에서는 이 대기 구간을 SMS 인증 Repository 호출로 교체한다.
-    await Future<void>.delayed(const Duration(milliseconds: 250));
-    if (!mounted) return;
-
-    if (_verificationCodeController.text != _mockVerificationCode) {
-      setState(() {
-        _isVerifyingCode = false;
-        _codeError = '인증번호가 일치하지 않습니다.';
-      });
-      return;
-    }
-
-    if (_remainingSeconds == 0) {
-      setState(() {
-        _isVerifyingCode = false;
-        _codeError = '인증 시간이 만료되었습니다. 다시 전송해 주세요.';
-      });
-      return;
-    }
-
-    _verificationTimer?.cancel();
-    setState(() {
-      _isVerifyingCode = false;
-      _phoneVerified = true;
-      _codeError = null;
-    });
-  }
-
-  void _resetVerification() {
-    if (!_codeSent && !_phoneVerified && !_isSendingCode && !_isVerifyingCode) {
-      if (_codeError != null) {
-        setState(() => _codeError = null);
-      }
-      return;
-    }
-    _verificationTimer?.cancel();
-    _verificationCodeController.clear();
-    setState(() {
-      _codeSent = false;
-      _phoneVerified = false;
-      _isSendingCode = false;
-      _isVerifyingCode = false;
-      _remainingSeconds = 0;
-      _codeError = null;
-    });
-  }
-
-  int get _resendWaitSeconds {
-    if (!_codeSent || _phoneVerified) return 0;
-    final elapsed = _verificationLifetimeSeconds - _remainingSeconds;
-    final wait = _resendCooldownSeconds - elapsed;
-    return wait > 0 ? wait : 0;
-  }
-
-  String get _sendButtonLabel {
-    if (_phoneVerified) return '번호 변경';
-    if (!_codeSent) return '인증번호 전송';
-    if (_resendWaitSeconds > 0) {
-      return '재전송 0:${_resendWaitSeconds.toString().padLeft(2, '0')}';
-    }
-    return '인증번호 재전송';
-  }
-
-  Widget _verificationStatus(BuildContext context) {
-    if (_isSendingCode) {
-      return const _VerificationStatusMessage(
-        icon: SizedBox.square(
-          dimension: 18,
-          child: CircularProgressIndicator(strokeWidth: 2),
-        ),
-        message: '인증번호를 보내고 있어요.',
-      );
-    }
-    if (_phoneVerified) {
-      return const _VerificationStatusMessage(
-        icon: Icon(Icons.check_circle, color: Colors.green, size: 20),
-        message: '전화번호 인증이 완료되었습니다.',
-        color: Colors.green,
-      );
-    }
-    if (_remainingSeconds == 0 && _codeSent) {
-      return const _VerificationStatusMessage(
-        icon: Icon(Icons.error_outline, color: Color(0xFFBA1A1A), size: 20),
-        message: '인증 시간이 만료되었습니다. 인증번호를 다시 받아 주세요.',
-        color: Color(0xFFBA1A1A),
-      );
-    }
-    return _VerificationStatusMessage(
-      icon: const Icon(Icons.sms_outlined, size: 20),
-      message: '인증번호를 보냈어요. $_remainingTime 안에 입력해 주세요.',
-      color: Theme.of(context).colorScheme.onSurfaceVariant,
-    );
-  }
-
-  String get _remainingTime {
-    final minutes = _remainingSeconds ~/ 60;
-    final seconds = (_remainingSeconds % 60).toString().padLeft(2, '0');
-    return '$minutes:$seconds';
   }
 
   @override
   Widget build(BuildContext context) => _SignUpFormScaffold(
     title: '구인자 정보 입력',
-    onBack: () => ref.read(authSessionProvider.notifier).backToRoleSelection(),
+    onBack: () => ref.read(authSessionProvider.notifier).backToSignUp(),
     child: Form(
       key: _formKey,
       child: Column(
@@ -549,7 +389,7 @@ class _RecruiterSignUpPageState extends ConsumerState<RecruiterSignUpPage> {
           TextFormField(
             controller: _nameController,
             decoration: _signUpFieldDecoration(label: '성명 (필수)'),
-            textInputAction: TextInputAction.next,
+            textInputAction: TextInputAction.done,
             autovalidateMode: AutovalidateMode.onUserInteraction,
             validator: (value) => _personName(
               value,
@@ -557,106 +397,6 @@ class _RecruiterSignUpPageState extends ConsumerState<RecruiterSignUpPage> {
               invalidMessage: '성명 형식에 맞지 않습니다.',
             ),
           ),
-          const SizedBox(height: 16),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: TextFormField(
-                  key: _phoneFieldKey,
-                  controller: _phoneController,
-                  decoration: _signUpFieldDecoration(
-                    label: '전화번호 (필수)',
-                    helperText: '숫자만 10~11자리로 입력해요',
-                  ),
-                  enabled: !_isSendingCode && !_phoneVerified,
-                  keyboardType: TextInputType.phone,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  autovalidateMode: AutovalidateMode.onUserInteraction,
-                  validator: _phoneNumber,
-                  onChanged: (_) => _resetVerification(),
-                ),
-              ),
-              const SizedBox(width: 8),
-              OutlinedButton(
-                onPressed: _isSendingCode || _resendWaitSeconds > 0
-                    ? null
-                    : _phoneVerified
-                    ? _resetVerification
-                    : _sendVerificationCode,
-                child: Text(_sendButtonLabel),
-              ),
-            ],
-          ),
-          if (_codeSent || _isSendingCode) ...[
-            const SizedBox(height: 12),
-            _verificationStatus(context),
-          ],
-          if (_codeSent && !_isSendingCode) ...[
-            const SizedBox(height: 16),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: TextFormField(
-                    key: const Key('recruiter-verification-code'),
-                    controller: _verificationCodeController,
-                    decoration:
-                        _signUpFieldDecoration(
-                          label: '인증번호 (남은 시간 $_remainingTime)',
-                        ).copyWith(
-                          errorText: _codeError,
-                          suffixIcon: _phoneVerified
-                              ? const Icon(
-                                  Icons.check_circle,
-                                  color: Colors.green,
-                                )
-                              : null,
-                        ),
-                    enabled:
-                        !_phoneVerified &&
-                        !_isVerifyingCode &&
-                        _remainingSeconds > 0,
-                    keyboardType: TextInputType.number,
-                    inputFormatters: [
-                      FilteringTextInputFormatter.digitsOnly,
-                      LengthLimitingTextInputFormatter(6),
-                    ],
-                    onChanged: (_) {
-                      if (_codeError != null) {
-                        setState(() => _codeError = null);
-                      }
-                    },
-                    onFieldSubmitted: (_) => _verifyCode(),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                OutlinedButton(
-                  onPressed:
-                      _phoneVerified ||
-                          _isVerifyingCode ||
-                          _remainingSeconds == 0
-                      ? null
-                      : _verifyCode,
-                  child: _isVerifyingCode
-                      ? const SizedBox.square(
-                          dimension: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Text(_phoneVerified ? '인증 완료' : '확인'),
-                ),
-              ],
-            ),
-          ] else if (_codeError != null) ...[
-            const SizedBox(height: 8),
-            Text(
-              _codeError!,
-              style: const TextStyle(
-                color: Color(0xFFBA1A1A),
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
           const SizedBox(height: 16),
           ExpansionTile(
             tilePadding: EdgeInsets.zero,
@@ -689,52 +429,12 @@ class _RecruiterSignUpPageState extends ConsumerState<RecruiterSignUpPage> {
           FilledButton(
             onPressed: () {
               final formIsValid = _formKey.currentState?.validate() ?? false;
-              if (!_phoneVerified) {
-                setState(() => _codeError = '전화번호 인증을 완료해 주세요.');
-              }
-              if (!formIsValid || !_phoneVerified) return;
+              if (!formIsValid) return;
               ref
                   .read(authSessionProvider.notifier)
-                  .completeSignUp(_nameController.text, _phoneController.text);
+                  .completeSignUp(_nameController.text);
             },
             child: const Text('가입 완료'),
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
-class _VerificationStatusMessage extends StatelessWidget {
-  const _VerificationStatusMessage({
-    required this.icon,
-    required this.message,
-    this.color,
-  });
-
-  final Widget icon;
-  final String message;
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    liveRegion: true,
-    child: Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Row(
-        children: [
-          icon,
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              message,
-              style: TextStyle(color: color, fontWeight: FontWeight.w600),
-            ),
           ),
         ],
       ),
@@ -809,11 +509,6 @@ String? _personName(
     return invalidMessage;
   }
   return null;
-}
-
-String? _phoneNumber(String? value) {
-  if (value == null || value.isEmpty) return '전화번호를 입력해 주세요.';
-  return value.length >= 10 && value.length <= 11 ? null : '전화번호 형식에 맞지 않습니다.';
 }
 
 class _RoleCard extends StatelessWidget {

@@ -15,23 +15,27 @@ export 'src/app/job_up_app.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final config = AppConfig.fromEnvironment();
-  if (config.kakaoNativeAppKey.isNotEmpty) {
+  if (config.useMockAuth) {
+    debugPrint('JobUp development mode: Mock authentication is enabled.');
+  } else if (config.kakaoNativeAppKey.isNotEmpty) {
     await KakaoSdk.init(nativeAppKey: config.kakaoNativeAppKey);
   }
   runApp(
     ProviderScope(
       overrides: [
-        authTokenStorageProvider.overrideWith(
-          (ref) => SecureAuthTokenStorage(),
-        ),
-        authRepositoryProvider.overrideWith(
-          (ref) => HttpAuthRepository(
-            apiClient: ref.watch(unauthenticatedApiClientProvider),
+        if (!config.useMockAuth) ...[
+          authTokenStorageProvider.overrideWith(
+            (ref) => SecureAuthTokenStorage(),
           ),
-        ),
-        socialAuthRepositoryProvider.overrideWith(
-          (ref) => const KakaoNaverSocialAuthRepository(),
-        ),
+          authRepositoryProvider.overrideWith(
+            (ref) => HttpAuthRepository(
+              apiClient: ref.watch(unauthenticatedApiClientProvider),
+            ),
+          ),
+          socialAuthRepositoryProvider.overrideWith(
+            (ref) => const KakaoNaverSocialAuthRepository(),
+          ),
+        ],
       ],
       child: const JobUpApp(),
     ),

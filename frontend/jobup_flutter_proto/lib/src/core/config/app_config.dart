@@ -1,7 +1,13 @@
 class AppConfig {
-  const AppConfig({required this.apiBaseUri, this.kakaoNativeAppKey = ''});
+  const AppConfig({
+    required this.apiBaseUri,
+    this.kakaoNativeAppKey = '',
+    this.useMockAuth = false,
+  });
 
   factory AppConfig.fromEnvironment() {
+    const isReleaseMode = bool.fromEnvironment('dart.vm.product');
+    const mockAuthRequested = bool.fromEnvironment('USE_MOCK_AUTH');
     return AppConfig(
       apiBaseUri: Uri.parse(
         const String.fromEnvironment(
@@ -10,9 +16,11 @@ class AppConfig {
         ),
       ),
       kakaoNativeAppKey: const String.fromEnvironment('KAKAO_NATIVE_APP_KEY'),
+      useMockAuth: mockAuthRequested && !isReleaseMode,
     );
   }
 
   final Uri apiBaseUri;
   final String kakaoNativeAppKey;
+  final bool useMockAuth;
 }
