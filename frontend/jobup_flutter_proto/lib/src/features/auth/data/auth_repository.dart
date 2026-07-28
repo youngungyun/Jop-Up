@@ -14,4 +14,6 @@ abstract interface class AuthRepository {
     required String name,
     required String phone,
   });
+
+  Future<String> refresh({required String refreshToken});
 }

@@ -3,4 +3,5 @@ AI/image/
 .env
 env
 /outputs/
+.vscode/
 /notes/

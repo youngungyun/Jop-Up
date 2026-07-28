@@ -26,6 +26,7 @@ void main() {
       WidgetTester tester,
     ) async {
       await tester.pumpWidget(createTestApp());
+      await tester.pumpAndSettle();
 
       // 로그인 화면에서 '회원가입' 버튼 탭
       await tester.tap(find.text('회원가입'));
@@ -61,6 +62,7 @@ void main() {
 
     testWidgets('2. 공고 목록 조회 및 상세 화면 신청 흐름', (WidgetTester tester) async {
       await tester.pumpWidget(createTestApp());
+      await tester.pumpAndSettle();
 
       // 카카오 로그인(바로 구직자로 로그인됨)
       await tester.tap(find.text('카카오로 로그인'));
@@ -108,6 +110,7 @@ void main() {
 
     testWidgets('3. AI 일자리 도우미 자연어 검색 흐름', (WidgetTester tester) async {
       await tester.pumpWidget(createTestApp());
+      await tester.pumpAndSettle();
 
       await tester.tap(find.text('카카오로 로그인'));
       await tester.pumpAndSettle();
