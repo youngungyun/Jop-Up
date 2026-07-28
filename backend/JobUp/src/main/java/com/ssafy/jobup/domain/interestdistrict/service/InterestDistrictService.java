@@ -17,6 +17,14 @@ public class InterestDistrictService {
 
     private final InterestDistrictRepository interestDistrictRepository;
 
+    /** 공고 피드(F08)용 — 회원의 관심 시군구 코드만 뽑아준다. 다른 도메인은 이걸 통해서만 접근. */
+    @Transactional(readOnly = true)
+    public List<String> getSigunguCodes(Long memberId) {
+        return interestDistrictRepository.findAllByMemberId(memberId).stream()
+                .map(InterestDistrict::getSigunguCode)
+                .toList();
+    }
+
     @Transactional(readOnly = true)
     public List<InterestDistrictResponse> getAll(Long memberId) {
         return interestDistrictRepository.findAllByMemberId(memberId).stream()
