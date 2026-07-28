@@ -24,6 +24,7 @@ ALLOWED_AUDIO_TYPES = {
     "audio/mpeg",
     "audio/mp4",
     "audio/ogg",
+    "audio/opus",
     "audio/wav",
     "audio/webm",
     "audio/x-m4a",
