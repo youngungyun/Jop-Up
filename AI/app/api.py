@@ -1,3 +1,4 @@
+import asyncio
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
@@ -6,12 +7,15 @@ from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 from app.OCR import extract_certificate_names, extract_text
 from app.STT import transcribe
 from app.agent import run_agent
+from app.config import GPU_CONCURRENCY
 from app.schemas import MessageRequest, MessageResponse, OCRResponse, STTResponse
 
 router = APIRouter()
 
 MAX_FILE_SIZE = 10 * 1024 * 1024
 MAX_AUDIO_SIZE = 25 * 1024 * 1024
+# OCR와 STT가 공유하는 GPU 동시 실행 상한이다.
+_gpu_semaphore = asyncio.Semaphore(GPU_CONCURRENCY)
 ALLOWED_FILE_TYPES = {"application/pdf", "image/jpeg", "image/png", "image/webp"}
 ALLOWED_FILE_SUFFIXES = {".jpg", ".jpeg", ".pdf", ".png", ".webp"}
 ALLOWED_AUDIO_TYPES = {
@@ -28,16 +32,16 @@ ALLOWED_AUDIO_TYPES = {
 ALLOWED_AUDIO_SUFFIXES = {".aac", ".flac", ".m4a", ".mp3", ".ogg", ".opus", ".wav", ".webm"}
 
 @router.post("/agent/messages", response_model=MessageResponse)
-def create_message(request: MessageRequest):
+async def create_message(request: MessageRequest):
     """사용자 메시지에 대한 LLM 답변을 반환한다."""
     try:
-        return {"reply": run_agent(request.message)}
+        return {"reply": await asyncio.to_thread(run_agent, request.message)}
     except RuntimeError as error:
         raise HTTPException(status_code=503, detail="AI 응답을 준비하지 못했습니다.") from error
 
 
 @router.post("/ocr", response_model=OCRResponse)
-def recognize_text(file: UploadFile = File(...), crop_body: bool = Form(True)):
+async def recognize_text(file: UploadFile = File(...), crop_body: bool = Form(True)):
     """업로드한 이미지에서 텍스트를 추출한다."""
     suffix = Path(file.filename or "").suffix.lower()
     if file.content_type not in ALLOWED_FILE_TYPES or suffix not in ALLOWED_FILE_SUFFIXES:
@@ -48,7 +52,7 @@ def recognize_text(file: UploadFile = File(...), crop_body: bool = Form(True)):
     try:
         with NamedTemporaryFile(delete=False, suffix=suffix) as temp_file:
             temp_path = Path(temp_file.name)
-            while chunk := file.file.read(1024 * 1024):
+            while chunk := await file.read(1024 * 1024):
                 size += len(chunk)
                 if size > MAX_FILE_SIZE:
                     raise HTTPException(status_code=413, detail="파일은 10MB 이하여야 합니다.")
@@ -57,7 +61,8 @@ def recognize_text(file: UploadFile = File(...), crop_body: bool = Form(True)):
         if size == 0:
             raise HTTPException(status_code=400, detail="빈 파일은 업로드할 수 없습니다.")
 
-        texts = extract_text(temp_path, crop_body=crop_body)
+        async with _gpu_semaphore:
+            texts = await asyncio.to_thread(extract_text, temp_path, crop_body=crop_body)
         return {"certificate_names": extract_certificate_names(texts)}
     finally:
         if temp_path is not None:
@@ -65,7 +70,7 @@ def recognize_text(file: UploadFile = File(...), crop_body: bool = Form(True)):
 
 
 @router.post("/stt", response_model=STTResponse)
-def recognize_speech(file: UploadFile = File(...)):
+async def recognize_speech(file: UploadFile = File(...)):
     """업로드한 오디오 파일을 텍스트로 변환한다."""
     suffix = Path(file.filename or "").suffix.lower()
     if file.content_type not in ALLOWED_AUDIO_TYPES or suffix not in ALLOWED_AUDIO_SUFFIXES:
@@ -76,7 +81,7 @@ def recognize_speech(file: UploadFile = File(...)):
     try:
         with NamedTemporaryFile(delete=False, suffix=suffix) as temp_file:
             temp_path = Path(temp_file.name)
-            while chunk := file.file.read(1024 * 1024):
+            while chunk := await file.read(1024 * 1024):
                 size += len(chunk)
                 if size > MAX_AUDIO_SIZE:
                     raise HTTPException(status_code=413, detail="오디오 파일은 25MB 이하여야 합니다.")
@@ -85,7 +90,8 @@ def recognize_speech(file: UploadFile = File(...)):
         if size == 0:
             raise HTTPException(status_code=400, detail="빈 파일은 업로드할 수 없습니다.")
 
-        return transcribe(temp_path)
+        async with _gpu_semaphore:
+            return await asyncio.to_thread(transcribe, temp_path)
     finally:
         if temp_path is not None:
             temp_path.unlink(missing_ok=True)
