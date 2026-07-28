@@ -1,7 +1,6 @@
 package com.ssafy.jobup.domain.auth.controller;
 
 import com.ssafy.jobup.domain.auth.exception.AlreadyExistsMemberException;
-import com.ssafy.jobup.domain.auth.exception.DuplicatePhoneException;
 import com.ssafy.jobup.domain.auth.exception.MemberNotFoundException;
 import com.ssafy.jobup.domain.auth.exception.RoleMismatchException;
 import com.ssafy.jobup.domain.auth.oauth.exception.InternalProviderException;
@@ -34,15 +33,6 @@ public class AuthExceptionHandler {
                 HttpStatus.INTERNAL_SERVER_ERROR, "서버에 문제가 발생했습니다."
         );
         problem.setTitle("OAuth Provider Error");
-        return problem;
-    }
-
-    @ExceptionHandler(DuplicatePhoneException.class)
-    public ProblemDetail handleDuplicatePhoneException(DuplicatePhoneException exception) {
-        var problem = ProblemDetail.forStatusAndDetail(
-                HttpStatus.CONFLICT, exception.getMessage()
-        );
-        problem.setTitle("Duplicate Phone");
         return problem;
     }
 

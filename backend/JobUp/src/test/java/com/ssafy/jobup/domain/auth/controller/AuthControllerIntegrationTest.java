@@ -153,7 +153,7 @@ class AuthControllerIntegrationTest {
 
         // 2) 발급받은 signup token으로 회원가입 완료
         SignupRequest signupRequest =
-                new SignupRequest(signupToken, MemberRole.WORKER, "홍길동", "010-1234-5678");
+                new SignupRequest(signupToken, MemberRole.WORKER, "홍길동");
 
         mockMvc.perform(post("/api/auth/signup")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -212,7 +212,6 @@ class AuthControllerIntegrationTest {
             OAuthProvider provider, String providerUserId, String email, MemberRole role) {
         Member member = Member.builder()
                 .role(role)
-                .phone("010-9999-9999")
                 .name("기존회원")
                 .status(MemberStatus.ACTIVE)
                 .build();
