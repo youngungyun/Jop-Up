@@ -1,8 +1,7 @@
 package com.ssafy.jobup.domain.auth.controller;
 
-import com.ssafy.jobup.domain.auth.exception.AlreadyExistsMemberException;
-import com.ssafy.jobup.domain.auth.exception.MemberNotFoundException;
-import com.ssafy.jobup.domain.auth.exception.RoleMismatchException;
+import com.ssafy.jobup.domain.auth.exception.DuplicatePhoneException;
+import com.ssafy.jobup.domain.auth.jwt.exception.InvalidSignupTokenException;
 import com.ssafy.jobup.domain.auth.oauth.exception.InternalProviderException;
 import com.ssafy.jobup.domain.auth.oauth.exception.InvalidTokenException;
 import com.ssafy.jobup.domain.auth.oauth.exception.OAuthException;
@@ -36,30 +35,12 @@ public class AuthExceptionHandler {
         return problem;
     }
 
-    @ExceptionHandler(MemberNotFoundException.class)
-    public ProblemDetail handleMemberNotFoundException(MemberNotFoundException exception) {
-        var problem = ProblemDetail.forStatusAndDetail(
-                HttpStatus.NOT_FOUND, exception.getMessage()
-        );
-        problem.setTitle("Non-existent Member");
-        return problem;
-    }
-
-    @ExceptionHandler(AlreadyExistsMemberException.class)
-    public ProblemDetail handleAlreadyExistsMemberException(AlreadyExistsMemberException exception) {
+    @ExceptionHandler(DuplicatePhoneException.class)
+    public ProblemDetail handleDuplicatePhoneException(DuplicatePhoneException exception) {
         var problem = ProblemDetail.forStatusAndDetail(
                 HttpStatus.CONFLICT, exception.getMessage()
         );
-        problem.setTitle("Exists Member");
-        return problem;
-    }
-
-    @ExceptionHandler(RoleMismatchException.class)
-    public ProblemDetail handleRoleMismatchException(RoleMismatchException exception) {
-        var problem = ProblemDetail.forStatusAndDetail(
-                HttpStatus.CONFLICT, exception.getMessage()
-        );
-        problem.setTitle("Role Mismatched");
+        problem.setTitle("Duplicate Phone");
         return problem;
     }
 

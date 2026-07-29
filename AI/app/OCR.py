@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import threading
 from pathlib import Path
 
 import cv2
@@ -32,22 +31,19 @@ CERTIFICATE_SUFFIXES = (
 )
 CERTIFICATE_LABELS = ("종목및등급", "자격종목", "자격증명", "자격명", "종목명", "취득당시")
 ocr: PaddleOCR | None = None
-_ocr_lock = threading.Lock()
 
 
 def _get_ocr() -> PaddleOCR:
     """텍스트 추출에 실패한 경우에만 OCR 모델을 불러온다."""
     global ocr
     if ocr is None:
-        with _ocr_lock:
-            if ocr is None:
-                ocr = PaddleOCR(
-                    text_detection_model_name="PP-OCRv5_server_det",
-                    text_recognition_model_name="korean_PP-OCRv5_mobile_rec",
-                    text_det_limit_side_len=1536,
-                    use_textline_orientation=True,
-                    device="gpu:0",
-                )
+        ocr = PaddleOCR(
+            text_detection_model_name="PP-OCRv5_server_det",
+            text_recognition_model_name="korean_PP-OCRv5_mobile_rec",
+            text_det_limit_side_len=1536,
+            use_textline_orientation=True,
+            device="gpu:0"
+        )
     return ocr
 
 

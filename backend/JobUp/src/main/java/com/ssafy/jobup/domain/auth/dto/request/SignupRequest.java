@@ -12,6 +12,9 @@ public record SignupRequest(
         MemberRole role,
 
         @Schema(description = "회원가입 하려는 사용자의 이름", example = "엄준식")
-        String name
+        String name,
+
+        @Schema(description = "회원가입 하려는 사용자의 전화번호", example = "01012345678")
+        String phone
 ) {
 }

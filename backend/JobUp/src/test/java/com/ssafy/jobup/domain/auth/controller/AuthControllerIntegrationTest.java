@@ -1,10 +1,7 @@
 package com.ssafy.jobup.domain.auth.controller;
 
 import com.ssafy.jobup.domain.auth.dto.request.LoginRequest;
-import com.ssafy.jobup.domain.auth.dto.request.LogoutRequest;
-import com.ssafy.jobup.domain.auth.dto.request.RefreshRequest;
 import com.ssafy.jobup.domain.auth.dto.request.SignupRequest;
-import com.ssafy.jobup.domain.auth.dto.request.VerifyRequest;
 import com.ssafy.jobup.domain.auth.entity.OAuthAccount;
 import com.ssafy.jobup.domain.auth.entity.OAuthProvider;
 import com.ssafy.jobup.domain.auth.oauth.extractor.ProviderTokenExtractorManager;
@@ -67,72 +64,31 @@ class AuthControllerIntegrationTest {
         given(extractorManager.extract(OAuthProvider.KAKAO, "fake-id-token"))
                 .willReturn(new ProviderUserInfo("provider_user_id", "test@example.com"));
 
-        saveExistingMemberWithOAuthAccount(OAuthProvider.KAKAO, "provider_user_id", "test@example.com", MemberRole.WORKER);
+        saveExistingMemberWithOAuthAccount(OAuthProvider.KAKAO, "provider_user_id", "test@example.com");
 
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
-                                new LoginRequest(MemberRole.WORKER, OAuthProvider.KAKAO, "fake-id-token"))))
+                                new LoginRequest(OAuthProvider.KAKAO, "fake-id-token"))))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.isSigned").value(true))
                 .andExpect(jsonPath("$.tokens.accessToken").isNotEmpty())
                 .andExpect(jsonPath("$.tokens.refreshToken").isNotEmpty());
     }
 
     @Test
-    @DisplayName("가입되지 않은 회원이 로그인을 시도하면 404를 반환한다")
-    void oAuthLogin_newMember_returns404() throws Exception {
+    @DisplayName("가입되지 않은 회원이면 로그인 시 SignupRequiredResponse로 signup token을 반환한다")
+    void oAuthLogin_newMember_returnsSignupRequired() throws Exception {
         given(extractorManager.extract(OAuthProvider.KAKAO, "fake-id-token"))
                 .willReturn(new ProviderUserInfo("new_provider_user_id", "new@example.com"));
 
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
-                                new LoginRequest(MemberRole.WORKER, OAuthProvider.KAKAO, "fake-id-token"))))
-                .andExpect(status().isNotFound());
-    }
-
-    @Test
-    @DisplayName("이미 가입된 회원이 다른 role로 로그인을 시도하면 409를 반환한다")
-    void oAuthLogin_roleMismatch_returns409() throws Exception {
-        given(extractorManager.extract(OAuthProvider.KAKAO, "fake-id-token"))
-                .willReturn(new ProviderUserInfo("provider_user_id", "test@example.com"));
-
-        saveExistingMemberWithOAuthAccount(OAuthProvider.KAKAO, "provider_user_id", "test@example.com", MemberRole.WORKER);
-
-        mockMvc.perform(post("/api/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(
-                                new LoginRequest(MemberRole.EMPLOYER, OAuthProvider.KAKAO, "fake-id-token"))))
-                .andExpect(status().isConflict());
-    }
-
-    @Test
-    @DisplayName("가입되지 않은 회원이면 검증 시 signup token을 반환한다")
-    void oAuthVerify_newMember_returnsSignupToken() throws Exception {
-        given(extractorManager.extract(OAuthProvider.KAKAO, "fake-id-token"))
-                .willReturn(new ProviderUserInfo("new_provider_user_id", "new@example.com"));
-
-        mockMvc.perform(post("/api/auth/signup/verify")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(
-                                new VerifyRequest(MemberRole.WORKER, OAuthProvider.KAKAO, "fake-id-token"))))
+                                new LoginRequest(OAuthProvider.KAKAO, "fake-id-token"))))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.isSigned").value(false))
                 .andExpect(jsonPath("$.signupToken").isNotEmpty());
-    }
-
-    @Test
-    @DisplayName("이미 같은 role로 가입된 회원이면 검증 시 409를 반환한다")
-    void oAuthVerify_existingMember_returns409() throws Exception {
-        given(extractorManager.extract(OAuthProvider.KAKAO, "fake-id-token"))
-                .willReturn(new ProviderUserInfo("provider_user_id", "test@example.com"));
-
-        saveExistingMemberWithOAuthAccount(OAuthProvider.KAKAO, "provider_user_id", "test@example.com", MemberRole.WORKER);
-
-        mockMvc.perform(post("/api/auth/signup/verify")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(
-                                new VerifyRequest(MemberRole.WORKER, OAuthProvider.KAKAO, "fake-id-token"))))
-                .andExpect(status().isConflict());
     }
 
     @Test
@@ -141,19 +97,19 @@ class AuthControllerIntegrationTest {
         given(extractorManager.extract(OAuthProvider.KAKAO, "fake-id-token"))
                 .willReturn(new ProviderUserInfo("signup_provider_user_id", "signup@example.com"));
 
-        // 1) 가입 전 OAuth 검증 → signup token 발급받기
-        String verifyResponseBody = mockMvc.perform(post("/api/auth/signup/verify")
+        // 1) 로그인 시도 → 미가입 회원이므로 signup token 발급받기
+        String loginResponseBody = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
-                                new VerifyRequest(MemberRole.WORKER, OAuthProvider.KAKAO, "fake-id-token"))))
+                                new LoginRequest(OAuthProvider.KAKAO, "fake-id-token"))))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 
-        String signupToken = objectMapper.readTree(verifyResponseBody).get("signupToken").asString();
+        String signupToken = objectMapper.readTree(loginResponseBody).get("signupToken").asString();
 
         // 2) 발급받은 signup token으로 회원가입 완료
         SignupRequest signupRequest =
-                new SignupRequest(signupToken, MemberRole.WORKER, "홍길동");
+                new SignupRequest(signupToken, MemberRole.WORKER, "홍길동", "010-1234-5678");
 
         mockMvc.perform(post("/api/auth/signup")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -170,48 +126,10 @@ class AuthControllerIntegrationTest {
                 .satisfies(account -> assertThat(account.getEmail()).isEqualTo("signup@example.com"));
     }
 
-    @Test
-    @DisplayName("로그아웃 성공 시 refresh token이 revoke되어 이후 refresh 요청은 401을 반환한다")
-    void logout_success_revokesRefreshTokenForSubsequentRefresh() throws Exception {
-        given(extractorManager.extract(OAuthProvider.KAKAO, "fake-id-token"))
-                .willReturn(new ProviderUserInfo("provider_user_id", "test@example.com"));
-
-        saveExistingMemberWithOAuthAccount(OAuthProvider.KAKAO, "provider_user_id", "test@example.com", MemberRole.WORKER);
-
-        String loginResponseBody = mockMvc.perform(post("/api/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(
-                                new LoginRequest(MemberRole.WORKER, OAuthProvider.KAKAO, "fake-id-token"))))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
-
-        String refreshToken = objectMapper.readTree(loginResponseBody)
-                .get("tokens").get("refreshToken").asString();
-
-        mockMvc.perform(post("/api/auth/logout")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(new LogoutRequest(refreshToken))))
-                .andExpect(status().isNoContent());
-
-        mockMvc.perform(post("/api/auth/refresh")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(new RefreshRequest(refreshToken))))
-                .andExpect(status().isUnauthorized());
-    }
-
-    @Test
-    @DisplayName("존재하지 않는 refresh token으로 로그아웃하면 401을 반환한다")
-    void logout_unknownToken_returns401() throws Exception {
-        mockMvc.perform(post("/api/auth/logout")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(new LogoutRequest("unknown-refresh-token"))))
-                .andExpect(status().isUnauthorized());
-    }
-
-    private void saveExistingMemberWithOAuthAccount(
-            OAuthProvider provider, String providerUserId, String email, MemberRole role) {
+    private void saveExistingMemberWithOAuthAccount(OAuthProvider provider, String providerUserId, String email) {
         Member member = Member.builder()
-                .role(role)
+                .role(MemberRole.WORKER)
+                .phone("010-9999-9999")
                 .name("기존회원")
                 .status(MemberStatus.ACTIVE)
                 .build();

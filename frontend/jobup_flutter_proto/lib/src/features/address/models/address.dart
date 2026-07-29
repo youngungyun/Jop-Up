@@ -29,3 +29,24 @@ class AddressSuggestion {
       );
 }
 
+class AddressSearchResult {
+  const AddressSearchResult({
+    required this.totalCount,
+    required this.page,
+    required this.items,
+  });
+
+  final int totalCount;
+  final int page;
+  final List<AddressSuggestion> items;
+
+  factory AddressSearchResult.fromJson(Map<String, Object?> json) =>
+      AddressSearchResult(
+        totalCount: (json['totalCount'] as num?)?.toInt() ?? 0,
+        page: (json['page'] as num?)?.toInt() ?? 1,
+        items: (json['items'] as List<Object?>? ?? const [])
+            .whereType<Map<String, Object?>>()
+            .map(AddressSuggestion.fromJson)
+            .toList(growable: false),
+      );
+}

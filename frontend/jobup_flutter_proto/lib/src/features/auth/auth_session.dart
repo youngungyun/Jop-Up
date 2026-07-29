@@ -1,9 +1,7 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/app_providers.dart';
-import 'models/access_token_claims.dart';
+import 'models/auth_login_result.dart';
 import 'providers/auth_providers.dart';
 
 enum AuthProvider { kakao, naver }
@@ -47,60 +45,19 @@ final authSessionProvider =
       name: 'authSessionProvider',
     );
 
+/// 카카오/네이버 SDK가 실제 로그인 토큰을 내려주기 전까지 채워두는 자리.
+/// SDK 연동 시 로그인 버튼 핸들러가 실제 토큰을 받아 beginLogin에 넘기도록
+/// 바꾸면 된다.
+const _devPlaceholderProviderToken = 'dev-placeholder-token';
+
 class AuthSessionController extends Notifier<AuthSession> {
   @override
-  AuthSession build() {
-    ref.watch(sessionInvalidationProvider);
-    Future<void>.microtask(_restoreSession);
-    return const AuthSession(stage: AuthStage.loading);
-  }
+  AuthSession build() => const AuthSession();
 
-  Future<void> _restoreSession() async {
-    try {
-      final storage = ref.read(authTokenStorageProvider);
-      var accessToken = await storage.readAccessToken();
-      final refreshToken = await storage.readRefreshToken();
-      if (accessToken == null && refreshToken == null) {
-        state = const AuthSession();
-        return;
-      }
-
-      var claims = accessToken == null
-          ? null
-          : AccessTokenClaims.tryParse(accessToken);
-      if (claims == null || claims.isExpired) {
-        if (refreshToken == null || refreshToken.isEmpty) {
-          await storage.clear();
-          state = const AuthSession();
-          return;
-        }
-
-        accessToken = await ref
-            .read(authRepositoryProvider)
-            .refresh(refreshToken: refreshToken);
-        await storage.writeAccessToken(accessToken);
-        claims = AccessTokenClaims.tryParse(accessToken);
-      }
-
-      if (claims == null || claims.isExpired) {
-        await storage.clear();
-        state = const AuthSession();
-        return;
-      }
-
-      state = AuthSession(
-        stage: AuthStage.signedIn,
-        name: _defaultName(claims.role),
-        role: claims.role,
-      );
-    } catch (_) {
-      await ref.read(authTokenStorageProvider).clear();
-      state = const AuthSession();
-    }
-  }
-
-  /// 소셜 SDK 로그인 후 카카오는 ID token, 네이버는 access token을
-  /// 백엔드에 전달한다.
+  /// 서버에 로그인을 시도한다. 이미 가입된 회원이면 바로 로그인 처리하고,
+  /// 가입 이력이 없으면 서버가 내려준 signupToken을 들고 가입 흐름으로
+  /// 넘어간다. 로그인 화면에서 고른 역할은 기존 회원의 실제 역할을 서버가
+  /// 아직 응답에 담아주지 않아, 잠정적으로 그대로 사용한다.
   Future<void> beginLogin(AuthProvider provider, UserRole role) async {
     state = AuthSession(
       stage: AuthStage.loading,
@@ -108,72 +65,38 @@ class AuthSessionController extends Notifier<AuthSession> {
       role: role,
     );
     try {
-      final providerToken = await ref
-          .read(socialAuthRepositoryProvider)
-          .login(provider);
       final repository = ref.read(authRepositoryProvider);
-      final tokens = await repository.login(
-        role: role,
+      final result = await repository.login(
         provider: provider,
-        providerToken: providerToken,
+        providerToken: _devPlaceholderProviderToken,
       );
-      final claims = AccessTokenClaims.tryParse(tokens.accessToken);
-      if (claims == null) {
-        throw const FormatException('백엔드 access token의 role을 확인할 수 없습니다.');
-      }
-      await ref
-          .read(authTokenStorageProvider)
-          .writeTokens(
-            accessToken: tokens.accessToken,
-            refreshToken: tokens.refreshToken,
+      switch (result) {
+        case AuthLoginSucceeded(:final tokens):
+          await ref
+              .read(authTokenStorageProvider)
+              .writeAccessToken(tokens.accessToken);
+          state = AuthSession(
+            stage: AuthStage.signedIn,
+            name: role == UserRole.worker ? '잡업 사용자' : '잡업 구인자',
+            provider: provider,
+            role: role,
           );
-      state = AuthSession(
-        stage: AuthStage.signedIn,
-        name: _defaultName(claims.role),
-        provider: provider,
-        role: claims.role,
-      );
+        case AuthSignupRequired(:final signupToken):
+          state = AuthSession(
+            stage: AuthStage.roleSelection,
+            provider: provider,
+            signupToken: signupToken,
+          );
+      }
     } catch (_) {
-      state = AuthSession(
-        stage: AuthStage.loginFailure,
-        provider: provider,
-        role: role,
-      );
+      state = AuthSession(stage: AuthStage.loginFailure, provider: provider);
     }
   }
 
   void openSignUp() => state = const AuthSession(stage: AuthStage.signUp);
 
-  Future<void> beginSignUp(AuthProvider provider, UserRole role) async {
-    state = AuthSession(
-      stage: AuthStage.loading,
-      provider: provider,
-      role: role,
-    );
-    try {
-      final providerToken = await ref
-          .read(socialAuthRepositoryProvider)
-          .login(provider, signupIntent: true);
-      final signupToken = await ref
-          .read(authRepositoryProvider)
-          .verifySignup(
-            role: role,
-            provider: provider,
-            providerToken: providerToken,
-          );
-      state = AuthSession(
-        stage: AuthStage.profileEntry,
-        provider: provider,
-        role: role,
-        signupToken: signupToken,
-      );
-    } catch (_) {
-      state = AuthSession(
-        stage: AuthStage.loginFailure,
-        provider: provider,
-        role: role,
-      );
-    }
+  void beginSignUp(AuthProvider provider) {
+    state = AuthSession(stage: AuthStage.roleSelection, provider: provider);
   }
 
   void selectRole(UserRole role) {
@@ -187,7 +110,10 @@ class AuthSessionController extends Notifier<AuthSession> {
     );
   }
 
-  Future<void> completeSignUp(String name) async {
+  /// signupToken이 없는 채로(예: 로그인 시도 없이 바로 "회원가입" 버튼으로
+  /// 들어온 경우) 호출되면 서버가 요청을 거부한다 — 실제 SDK 연동 전까지
+  /// 남아있는 한계다.
+  Future<void> completeSignUp(String name, String phone) async {
     final provider = state.provider;
     final role = state.role;
     if (provider == null || role == null) return;
@@ -204,13 +130,11 @@ class AuthSessionController extends Notifier<AuthSession> {
         signupToken: state.signupToken ?? '',
         role: role,
         name: name.trim(),
+        phone: phone.trim(),
       );
       await ref
           .read(authTokenStorageProvider)
-          .writeTokens(
-            accessToken: tokens.accessToken,
-            refreshToken: tokens.refreshToken,
-          );
+          .writeAccessToken(tokens.accessToken);
       state = AuthSession(
         stage: AuthStage.signedIn,
         name: name.trim(),
@@ -224,64 +148,23 @@ class AuthSessionController extends Notifier<AuthSession> {
 
   void backToLogin() => state = const AuthSession();
 
-  void backToSignUp() => state = const AuthSession(stage: AuthStage.signUp);
-
-  Future<void> logout() async {
+  void backToRoleSelection() {
     final provider = state.provider;
-    final tokenStorage = ref.read(authTokenStorageProvider);
-    String? refreshToken;
-    try {
-      refreshToken = await tokenStorage.readRefreshToken();
-    } catch (_) {
-      // 저장소 조회가 실패해도 앱의 로그아웃 상태 전환은 계속한다.
+    if (provider == null) {
+      backToLogin();
+      return;
     }
-
-    try {
-      await tokenStorage.clear();
-    } catch (_) {
-      // 저장소 삭제 실패가 서버·소셜 로그아웃 시도를 막지 않게 한다.
-    } finally {
-      state = const AuthSession();
-    }
-
-    if (refreshToken != null && refreshToken.isNotEmpty) {
-      try {
-        await ref
-            .read(authRepositoryProvider)
-            .logout(refreshToken: refreshToken);
-      } catch (_) {
-        // 서버 폐기 실패와 관계없이 이미 제거한 로컬 세션은 복원하지 않는다.
-      }
-    }
-
-    final socialRepository = ref.read(socialAuthRepositoryProvider);
-    if (provider != null) {
-      try {
-        await socialRepository.logout(provider);
-      } catch (_) {
-        // 소셜 SDK 로그아웃 실패와 관계없이 JobUp 세션은 반드시 제거한다.
-      }
-    } else {
-      for (final socialProvider in AuthProvider.values) {
-        try {
-          await socialRepository.logout(socialProvider);
-        } catch (_) {
-          // 복원 세션은 제공자를 모르므로 두 SDK 로그아웃을 각각 최선으로 시도한다.
-        }
-      }
-    }
+    state = AuthSession(
+      stage: AuthStage.roleSelection,
+      provider: provider,
+      signupToken: state.signupToken,
+    );
   }
 
-  void signOut() {
-    unawaited(logout());
-  }
+  void signOut() => state = const AuthSession();
 
   // 강제로 로그인 실패 상태를 만드는 Mock 메서드
   void simulateLoginFailure() {
     state = const AuthSession(stage: AuthStage.loginFailure);
-  }
-
-  String _defaultName(UserRole role) {
-    return role == UserRole.worker ? '잡업 사용자' : '잡업 구인자';
   }
 }
