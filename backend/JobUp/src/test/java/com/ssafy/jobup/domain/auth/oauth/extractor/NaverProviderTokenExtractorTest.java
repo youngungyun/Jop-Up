@@ -34,7 +34,7 @@ class NaverProviderTokenExtractorTest {
                 .andExpect(header("Authorization", "Bearer " + ACCESS_TOKEN))
                 .andRespond(withSuccess("""
                         {
-                          "resultCode": "00",
+                          "resultcode": "00",
                           "message": "success",
                           "response": {
                             "id": "%s",
@@ -65,7 +65,7 @@ class NaverProviderTokenExtractorTest {
         mockServer.expect(requestTo(USER_INFO_URI))
                 .andRespond(withSuccess("""
                         {
-                          "resultCode": "00",
+                          "resultcode": "00",
                           "message": "success",
                           "response": null
                         }
@@ -81,7 +81,7 @@ class NaverProviderTokenExtractorTest {
         mockServer.expect(requestTo(USER_INFO_URI))
                 .andRespond(withSuccess("""
                         {
-                          "resultCode": "00",
+                          "resultcode": "00",
                           "message": "success",
                           "response": {
                             "id": null
@@ -99,7 +99,7 @@ class NaverProviderTokenExtractorTest {
         mockServer.expect(requestTo(USER_INFO_URI))
                 .andRespond(withSuccess("""
                         {
-                          "resultCode": "024",
+                          "resultcode": "024",
                           "message": "Authentication failed",
                           "response": null
                         }

@@ -1,5 +1,6 @@
 package com.ssafy.jobup.domain.auth.oauth.extractor;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.ssafy.jobup.domain.auth.TokenPrefixer;
 import com.ssafy.jobup.domain.auth.entity.OAuthProvider;
 import com.ssafy.jobup.domain.auth.oauth.exception.InternalProviderException;
@@ -66,7 +67,11 @@ public class NaverProviderTokenExtractor implements ProviderTokenExtractor {
         }
     }
 
-    private record NaverProfileResponse(String resultCode, String message, NaverProfile response) {}
+    private record NaverProfileResponse(
+            @JsonProperty("resultcode") String resultCode,
+            String message,
+            NaverProfile response
+    ) {}
 
     private record NaverProfile(String id, String email) {}
 }
