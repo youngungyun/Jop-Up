@@ -1,4 +1,4 @@
-package com.example.jobup_flutter_proto
+package com.example.jobup
 
 import io.flutter.embedding.android.FlutterFragmentActivity
 

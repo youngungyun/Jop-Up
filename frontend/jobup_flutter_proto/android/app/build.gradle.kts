@@ -28,7 +28,7 @@ fun oauthProperty(name: String, fallback: String): String =
         ?: fallback
 
 android {
-    namespace = "com.example.jobup_flutter_proto"
+    namespace = "com.example.jobup"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -43,7 +43,7 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.jobup_flutter_proto"
+        applicationId = "com.example.jobup"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = 24
