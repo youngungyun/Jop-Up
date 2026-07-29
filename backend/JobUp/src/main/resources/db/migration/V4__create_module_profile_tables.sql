@@ -1,11 +1,11 @@
-CREATE TABLE profile_introduce (
+CREATE TABLE profile_introduction (
     id BIGINT NOT NULL AUTO_INCREMENT,
     member_id BIGINT NOT NULL UNIQUE,
-    introduce TEXT,
+    introduction TEXT,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
-    CONSTRAINT fk_profile_introduce_member
+    CONSTRAINT fk_profile_introduction_member
         FOREIGN KEY (member_id) REFERENCES member (id)
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4
@@ -46,7 +46,7 @@ CREATE TABLE profile_experience (
     id BIGINT NOT NULL AUTO_INCREMENT,
     member_id BIGINT NOT NULL,
     details VARCHAR(100) NOT NULL COMMENT '업무 내용',
-    work_year INT NOT NULL COMMENT '업무 연차',
+    work_month INT NOT NULL COMMENT '업무 월수',
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id),

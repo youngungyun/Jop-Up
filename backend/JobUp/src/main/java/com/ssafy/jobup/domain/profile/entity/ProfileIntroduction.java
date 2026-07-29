@@ -9,29 +9,29 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 @Entity
-@Table(name = "profile_introduce")
+@Table(name = "profile_introduction")
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Getter
-public class ProfileIntroduce extends BaseEntity {
+public class ProfileIntroduction extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
     @Column(columnDefinition = "TEXT")
-    private String introduce;
+    private String introduction;
 
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "member_id", unique = true, nullable = false)
     private Member member;
 
     @Builder
-    private ProfileIntroduce(String introduce, Member member) {
-        this.introduce = introduce;
+    private ProfileIntroduction(String introduction, Member member) {
+        this.introduction = introduction;
         this.member = member;
     }
 
-    public void updateIntroduce(String introduce) {
-        this.introduce = introduce;
+    public void updateIntroduction(String introduction) {
+        this.introduction = introduction;
     }
 }
