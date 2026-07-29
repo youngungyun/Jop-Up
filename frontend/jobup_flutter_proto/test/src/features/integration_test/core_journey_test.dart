@@ -4,6 +4,12 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:jobup_flutter_proto/src/app/app_frame.dart';
 import 'package:jobup_flutter_proto/src/app/app_router.dart';
+import 'package:jobup_flutter_proto/src/features/address/data/interest_district_repository.dart';
+import 'package:jobup_flutter_proto/src/features/address/data/mock_address_repository.dart';
+import 'package:jobup_flutter_proto/src/features/address/models/address.dart';
+import 'package:jobup_flutter_proto/src/features/address/models/interest_district.dart';
+import 'package:jobup_flutter_proto/src/features/address/providers/address_providers.dart';
+import 'package:jobup_flutter_proto/src/features/address/providers/interest_district_providers.dart';
 import 'package:jobup_flutter_proto/src/features/auth/login_page.dart';
 import 'package:jobup_flutter_proto/src/features/jobs/data/mock_job_repository.dart';
 import 'package:jobup_flutter_proto/src/features/jobs/home_page.dart';
@@ -11,9 +17,16 @@ import 'package:jobup_flutter_proto/src/features/jobs/providers/job_providers.da
 
 void main() {
   Widget createTestApp() {
+    final interestDistrictRepository = _MemoryInterestDistrictRepository();
     return ProviderScope(
       overrides: [
         jobRepositoryProvider.overrideWithValue(const MockJobRepository()),
+        addressRepositoryProvider.overrideWithValue(
+          const MockAddressRepository(),
+        ),
+        interestDistrictRepositoryProvider.overrideWithValue(
+          interestDistrictRepository,
+        ),
       ],
       child: const MaterialApp(
         onGenerateRoute: AppRouter.onGenerateRoute,
@@ -50,7 +63,32 @@ void main() {
       await tester.tap(find.text('가입 완료'));
       await tester.pumpAndSettle();
 
-      // 완료 후 구직자 홈(AppFrame) 진입 확인
+      // 가입 API 완료 후 관심 지역을 별도 등록한다.
+      expect(find.text('관심 지역 등록'), findsOneWidget);
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, '관심 지역 등록 완료'),
+            )
+            .onPressed,
+        isNull,
+      );
+
+      await tester.enterText(
+        find.byKey(const Key('interest-district-search-field')),
+        '광주',
+      );
+      await tester.tap(find.byTooltip('주소 검색'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('광주광역시 광산구 관심 지역 추가').first);
+      await tester.pumpAndSettle();
+
+      await tester.drag(find.byType(ListView), const Offset(0, -1000));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('관심 지역 등록 완료'));
+      await tester.pumpAndSettle();
+
+      // 관심 지역 등록 완료 후 구직자 홈(AppFrame) 진입 확인
       expect(find.byType(AppFrame), findsOneWidget);
       expect(find.text('3개의 일자리를 찾았어요'), findsOneWidget);
     });
@@ -126,4 +164,40 @@ void main() {
       expect(find.byType(AppFrame), findsOneWidget);
     });
   });
+}
+
+class _MemoryInterestDistrictRepository implements InterestDistrictRepository {
+  final _districts = <InterestDistrict>[];
+
+  @override
+  Future<List<InterestDistrict>> getInterestDistricts({
+    required int memberId,
+  }) async {
+    return List.unmodifiable(_districts);
+  }
+
+  @override
+  Future<InterestDistrict> addInterestDistrict({
+    required int memberId,
+    required AddressSuggestion address,
+  }) async {
+    final existing = _districts.where(
+      (district) => district.sigunguCode == address.sigunguCode,
+    );
+    if (existing.isNotEmpty) return existing.first;
+
+    final district = InterestDistrict(
+      id: _districts.length + 1,
+      sigunguCode: address.sigunguCode,
+      sido: address.sido,
+      sigungu: address.sigungu,
+    );
+    _districts.add(district);
+    return district;
+  }
+
+  @override
+  Future<void> deleteInterestDistrict({required int id}) async {
+    _districts.removeWhere((district) => district.id == id);
+  }
 }

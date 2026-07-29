@@ -6,6 +6,7 @@ import '../features/jobs/models/job.dart';
 import '../features/profile/availability_page.dart';
 import '../features/profile/certificate_page.dart';
 import '../features/profile/introduction_edit_page.dart';
+import '../features/profile/interest_district_page.dart';
 import '../features/profile/profile_edit_page.dart';
 import '../features/profile/resume_page.dart';
 import '../features/profile/work_experience_page.dart';
@@ -20,6 +21,7 @@ abstract final class AppRoutes {
   static const profileWorkExperience = '/profile/work-experience';
   static const profileCertificate = '/profile/certificate';
   static const profileIntroduction = '/profile/introduction';
+  static const profileInterestDistricts = '/profile/interest-districts';
   static const settlementHistory = '/settlement';
   static const jobApplicationConfirm = '/jobs/application/confirm';
   static const accessDenied = '/access-denied';
@@ -43,6 +45,10 @@ abstract final class AppRouter {
       AppRoutes.profileIntroduction => _page(
         settings,
         const IntroductionEditPage(),
+      ),
+      AppRoutes.profileInterestDistricts => _page(
+        settings,
+        const InterestDistrictPage(),
       ),
       AppRoutes.settlementHistory => _page(
         settings,

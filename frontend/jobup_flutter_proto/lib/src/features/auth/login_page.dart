@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/app_frame.dart';
 import '../../core/theme/app_theme.dart';
 import '../employer/employer_home_page.dart';
+import '../profile/interest_district_page.dart';
 import 'auth_session.dart';
 
 class AuthGate extends ConsumerWidget {
@@ -22,6 +23,12 @@ class AuthGate extends ConsumerWidget {
       AuthStage.profileEntry when session.role == UserRole.worker =>
         const JobSeekerSignUpPage(),
       AuthStage.profileEntry => const RecruiterSignUpPage(),
+      AuthStage.interestDistrictOnboarding => InterestDistrictPage(
+        onboarding: true,
+        onComplete: () => ref
+            .read(authSessionProvider.notifier)
+            .completeInterestDistrictOnboarding(),
+      ),
       AuthStage.signedIn when session.role == UserRole.worker =>
         const AppFrame(),
       AuthStage.signedIn => const EmployerHomePage(),
