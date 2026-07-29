@@ -3,6 +3,7 @@ package com.ssafy.jobup.domain.profile.service;
 import com.ssafy.jobup.domain.member.repository.MemberRepository;
 import com.ssafy.jobup.domain.profile.dto.response.CertificationResponse;
 import com.ssafy.jobup.domain.profile.entity.ProfileCertification;
+import com.ssafy.jobup.domain.profile.exception.AlreadyRegisteredMemberCertificationException;
 import com.ssafy.jobup.domain.profile.repository.CertificationRepository;
 import com.ssafy.jobup.domain.profile.repository.ProfileCertificationRepository;
 import lombok.RequiredArgsConstructor;
@@ -39,10 +40,11 @@ public class ProfileCertificationService {
     }
 
     @Transactional
-    public void registerMemberCertification(Long memberId, Long certificationId) {
+    public void registerMemberCertification(Long memberId, Long certificationId) throws
+            AlreadyRegisteredMemberCertificationException {
         if (profileCertificationRepository
                 .findByMemberIdAndCertificationId(memberId, certificationId).isPresent()) {
-            return;
+            throw new AlreadyRegisteredMemberCertificationException(certificationId);
         }
 
         var member = memberRepository.getReferenceById(memberId);
@@ -54,5 +56,9 @@ public class ProfileCertificationService {
                 .build();
 
         profileCertificationRepository.save(profileCertification);
+    }
+
+    public void deleteMemberCertification(Long memberId, Long certificationId) {
+
     }
 }

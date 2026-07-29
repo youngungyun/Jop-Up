@@ -11,6 +11,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -48,9 +49,10 @@ public class ProfileController {
     }
 
     @Operation(summary = "사용자가 소유한 자격증 추가(액세스 토큰 필요)",
-    description = "이미 등록된 자격증이면 바로 리턴")
+    description = "이미 등록된 자격증이면 409 CONFLICT 리턴")
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "등록 성공")
+            @ApiResponse(responseCode = "200", description = "등록 성공"),
+            @ApiResponse(responseCode = "409", description = "이미 등록된 자격증")
     })
     @PostMapping
     public void registerMemberCertification(
@@ -60,5 +62,19 @@ public class ProfileController {
         certificationService.registerMemberCertification(
                 principal.memberId(), request.certificationId()
         );
+    }
+
+    @Operation(summary = "사용자가 소유 등록한 자격증 삭제(액세스 토큰 필요)")
+    @ApiResponses({
+        @ApiResponse(responseCode = "204", description = "삭제 성공")
+    })
+    @DeleteMapping("/certification/{certificationId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteMemberCertification(
+            @PathVariable Long certificationId,
+            @AuthenticationPrincipal UserPrincipal principal
+    ) {
+        certificationService.deleteMemberCertification(
+                principal.memberId(), certificationId);
     }
 }
