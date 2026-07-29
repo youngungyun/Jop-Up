@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jobup_flutter_proto/src/features/jobs/home_page.dart';
 import 'package:jobup_flutter_proto/src/features/jobs/models/job.dart';
 
 import 'debug_test_harness.dart';
@@ -9,7 +10,7 @@ void main() {
     await pumpDebugApp(tester);
 
     await debugStep(tester, '음성 검색 열기', () async {
-      await tester.tap(find.text('말로 일자리 찾아보기'));
+      await tester.tap(find.byKey(voiceSearchButtonKey));
     });
 
     expect(find.text('어떤 일을 찾으세요?'), findsOneWidget);
@@ -28,7 +29,7 @@ void main() {
 
   testWidgets('추천 문장을 선택하면 신청 가능 필터가 적용된다', (tester) async {
     await pumpDebugApp(tester);
-    await tester.tap(find.text('말로 일자리 찾아보기'));
+    await tester.tap(find.byKey(voiceSearchButtonKey));
     await tester.pumpAndSettle();
 
     await debugStep(tester, '신청 가능 추천 문장 선택', () async {
