@@ -70,29 +70,13 @@ class JobUpBar extends ConsumerWidget implements PreferredSizeWidget {
   @override
   Size get preferredSize => const Size.fromHeight(68);
 
+  // 앱 이름은 아이콘과 스플래시가 이미 알려 주므로 앱바에서는 뺐다.
+  // 화면 폭을 목록에 온전히 넘기려는 것이기도 하다.
   @override
   Widget build(BuildContext context, WidgetRef ref) => AppBar(
     automaticallyImplyLeading: false,
     backgroundColor: paper,
     surfaceTintColor: Colors.transparent,
-    titleSpacing: 20,
-    title: Row(
-      children: [
-        const Text(
-          '잡업',
-          style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900),
-        ),
-        const SizedBox(width: 6),
-        const Text(
-          'Job Up',
-          style: TextStyle(
-            fontSize: 12,
-            color: muted,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ],
-    ),
     actions: [
       IconButton(
         tooltip: '로그아웃',

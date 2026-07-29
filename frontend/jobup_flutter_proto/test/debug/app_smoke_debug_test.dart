@@ -10,7 +10,8 @@ void main() {
 
       expect(find.byType(MaterialApp), findsOneWidget);
       expect(find.byType(Scaffold), findsOneWidget);
-      expect(find.text('잡업'), findsOneWidget);
+      // 앱바에는 제목이 없다. 홈 탭이 그려졌는지로 부팅을 확인한다.
+      expect(find.text('3개의 일자리를 찾았어요'), findsOneWidget);
 
       // 화면 문구 탐색이 필요할 때 아래 주석을 해제하세요.
       // dumpVisibleText(tester);
