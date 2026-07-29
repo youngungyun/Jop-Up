@@ -29,7 +29,7 @@ class MemberRelationTest {
         String providerUserId = "provider_user_id";
         String email = "test@example.com";
 
-        var member = createMember();
+        var member = createMember("010-1234-5678");
         var oAuthAccount = createAccount(member, provider, providerUserId, email);
 
         // member와 함께 oAuthAccount가 DB에 저장됨
@@ -45,9 +45,10 @@ class MemberRelationTest {
         assertThat(found.getEmail()).isEqualTo(email);
     }
 
-    Member createMember() {
+    Member createMember(String phone) {
         Member member = Member.builder()
                 .role(MemberRole.WORKER)
+                .phone(phone)
                 .name("홍길동")
                 .status(MemberStatus.ACTIVE)
                 .build();

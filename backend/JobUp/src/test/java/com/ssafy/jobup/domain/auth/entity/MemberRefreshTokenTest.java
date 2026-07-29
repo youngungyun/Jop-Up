@@ -58,6 +58,7 @@ class MemberRefreshTokenTest {
     private MemberRefreshToken createRefreshToken(Instant issuedAt, Instant expiresAt) {
         Member member = Member.builder()
                 .role(MemberRole.WORKER)
+                .phone("010-1234-5678")
                 .name("홍길동")
                 .status(MemberStatus.ACTIVE)
                 .build();

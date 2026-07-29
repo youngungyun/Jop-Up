@@ -3,23 +3,19 @@
 from __future__ import annotations
 
 import argparse
-import threading
 from pathlib import Path
 
 from faster_whisper import WhisperModel
 
 
 model: WhisperModel | None = None
-_model_lock = threading.Lock()
 
 
 def _get_model() -> WhisperModel:
     """GPU에서 실행할 빠른 기본 STT 모델을 불러온다."""
     global model
     if model is None:
-        with _model_lock:
-            if model is None:
-                model = WhisperModel("medium", device="cuda", compute_type="float16")
+        model = WhisperModel("medium", device="cuda", compute_type="float16")
     return model
 
 

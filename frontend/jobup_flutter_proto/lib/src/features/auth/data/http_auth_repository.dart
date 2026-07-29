@@ -1,52 +1,33 @@
 import '../../../core/network/api_client.dart';
 import '../auth_session.dart';
+import '../models/auth_login_result.dart';
 import '../models/auth_tokens.dart';
 import 'auth_repository.dart';
 
-/// 백엔드 `/api/auth/*`를 호출하는 실제 구현체.
+/// 백엔드 `/api/auth/oauth/*`를 호출하는 실제 구현체.
 ///
 /// login에 넘기는 providerToken은 카카오/네이버 SDK가 발급한 진짜 access/id
-/// 토큰이어야 서버 검증을 통과한다. 실제 앱 진입점에서 이 구현체를 주입하고,
-/// 위젯 테스트에서는 MockAuthRepository를 기본으로 사용한다.
+/// 토큰이어야 서버 검증을 통과한다. SDK 연동 전까지는 이 구현체를 직접 쓰지
+/// 않고 MockAuthRepository를 기본으로 둔다(authProviders.dart 참고).
 class HttpAuthRepository implements AuthRepository {
   const HttpAuthRepository({required this.apiClient});
 
   final ApiClient apiClient;
 
   @override
-  Future<AuthTokens> login({
-    required UserRole role,
+  Future<AuthLoginResult> login({
     required AuthProvider provider,
     required String providerToken,
   }) async {
     final response = await apiClient.post(
-      '/api/auth/login',
-      body: {
-        'role': _roleName(role),
-        'provider': _providerName(provider),
-        'token': providerToken,
-      },
+      '/api/auth/oauth/login',
+      body: {'provider': _providerName(provider), 'token': providerToken},
     );
     final data = response.data as Map<String, Object?>;
-    return _parseTokens(data['tokens']);
-  }
-
-  @override
-  Future<String> verifySignup({
-    required UserRole role,
-    required AuthProvider provider,
-    required String providerToken,
-  }) async {
-    final response = await apiClient.post(
-      '/api/auth/signup/verify',
-      body: {
-        'role': _roleName(role),
-        'provider': _providerName(provider),
-        'token': providerToken,
-      },
-    );
-    final data = response.data as Map<String, Object?>;
-    return data['signupToken'] as String;
+    if (data['isSigned'] == true) {
+      return AuthLoginSucceeded(_parseTokens(data['tokens']));
+    }
+    return AuthSignupRequired(data['signupToken'] as String);
   }
 
   @override
@@ -54,31 +35,19 @@ class HttpAuthRepository implements AuthRepository {
     required String signupToken,
     required UserRole role,
     required String name,
+    required String phone,
   }) async {
     final response = await apiClient.post(
-      '/api/auth/signup',
-      body: {'signupToken': signupToken, 'role': _roleName(role), 'name': name},
+      '/api/auth/oauth/signup',
+      body: {
+        'signupToken': signupToken,
+        'role': _roleName(role),
+        'name': name,
+        'phone': phone,
+      },
     );
     final data = response.data as Map<String, Object?>;
     return _parseTokens(data['tokens']);
-  }
-
-  @override
-  Future<String> refresh({required String refreshToken}) async {
-    final response = await apiClient.post(
-      '/api/auth/refresh',
-      body: {'refreshToken': refreshToken},
-    );
-    final data = response.data as Map<String, Object?>;
-    return data['accessToken'] as String;
-  }
-
-  @override
-  Future<void> logout({required String refreshToken}) async {
-    await apiClient.post(
-      '/api/auth/logout',
-      body: {'refreshToken': refreshToken},
-    );
   }
 
   AuthTokens _parseTokens(Object? tokens) {

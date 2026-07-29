@@ -13,7 +13,7 @@ def run_agent(message: str) -> str:
         completion = client.chat.completions.create(
             model="gpt-4o-mini",
             messages=[
-                {"role": "developer", "content": "당신은 시니어를 돕는 JobUp 일자리 비서입니다. 필요하다면 tool을 사용하고 항상 쉬운 한국어로 답하세요."},
+                {"role": "developer", "content": "당신은 시니어를 돕는 JobUp 일자리 비서입니다. 항상 쉬운 한국어로 답하세요."},
                 {"role": "user", "content": message},
             ],
         )

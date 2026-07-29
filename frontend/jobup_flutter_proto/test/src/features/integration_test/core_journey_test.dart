@@ -26,25 +26,30 @@ void main() {
       WidgetTester tester,
     ) async {
       await tester.pumpWidget(createTestApp());
-      await tester.pumpAndSettle();
 
       // 로그인 화면에서 '회원가입' 버튼 탭
       await tester.tap(find.text('회원가입'));
       await tester.pumpAndSettle();
 
-      // 회원가입 페이지에서 구직자 역할을 선택한 뒤 '카카오로 회원가입' 탭
+      // 회원가입 페이지에서 '카카오로 회원가입' 탭
       expect(find.text('카카오로 회원가입'), findsOneWidget);
-      await tester.tap(find.text('구직자'));
+      await tester.tap(find.text('카카오로 회원가입'));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('카카오로 회원가입'));
+      // 역할 선택 페이지 (구직자 선택)
+      expect(find.text('일을 구해요'), findsOneWidget);
+      await tester.tap(find.text('일을 구해요'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('구직자로 계속하기'));
       await tester.pumpAndSettle();
 
       // 구직자 정보 입력 폼
       expect(find.text('구직자 정보 입력'), findsOneWidget);
 
-      // 이름 입력
-      await tester.enterText(find.byType(TextFormField), '문성준');
+      // 이름, 전화번호 입력
+      await tester.enterText(find.byType(TextFormField).first, '문성준');
+      await tester.enterText(find.byType(TextFormField).last, '01012345678');
 
       await tester.tap(find.text('가입 완료'));
       await tester.pumpAndSettle();
@@ -56,7 +61,6 @@ void main() {
 
     testWidgets('2. 공고 목록 조회 및 상세 화면 신청 흐름', (WidgetTester tester) async {
       await tester.pumpWidget(createTestApp());
-      await tester.pumpAndSettle();
 
       // 카카오 로그인(바로 구직자로 로그인됨)
       await tester.tap(find.text('카카오로 로그인'));
@@ -104,7 +108,6 @@ void main() {
 
     testWidgets('3. AI 일자리 도우미 자연어 검색 흐름', (WidgetTester tester) async {
       await tester.pumpWidget(createTestApp());
-      await tester.pumpAndSettle();
 
       await tester.tap(find.text('카카오로 로그인'));
       await tester.pumpAndSettle();

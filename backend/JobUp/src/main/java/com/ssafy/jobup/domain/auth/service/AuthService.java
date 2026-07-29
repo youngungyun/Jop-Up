@@ -1,14 +1,13 @@
 package com.ssafy.jobup.domain.auth.service;
 
-import com.ssafy.jobup.domain.auth.dto.request.*;
+import com.ssafy.jobup.domain.auth.dto.request.LoginRequest;
+import com.ssafy.jobup.domain.auth.dto.request.RefreshRequest;
+import com.ssafy.jobup.domain.auth.dto.request.SignupRequest;
 import com.ssafy.jobup.domain.auth.dto.response.*;
 import com.ssafy.jobup.domain.auth.entity.MemberRefreshToken;
 import com.ssafy.jobup.domain.auth.entity.OAuthAccount;
-import com.ssafy.jobup.domain.auth.exception.MemberNotFoundException;
-import com.ssafy.jobup.domain.auth.exception.RoleMismatchException;
+import com.ssafy.jobup.domain.auth.exception.DuplicatePhoneException;
 import com.ssafy.jobup.domain.auth.jwt.*;
-import com.ssafy.jobup.domain.auth.exception.AlreadyExistsMemberException;
-import com.ssafy.jobup.domain.auth.jwt.exception.InvalidSignupTokenException;
 import com.ssafy.jobup.domain.auth.oauth.exception.InvalidTokenException;
 import com.ssafy.jobup.domain.auth.oauth.extractor.ProviderTokenExtractorManager;
 import com.ssafy.jobup.domain.auth.oauth.extractor.ProviderUserInfo;
@@ -22,8 +21,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -39,70 +36,46 @@ public class AuthService {
 
 
     /**
-     * 로그인 시도
+     * OAuth 검증
+     * 이미 존재하는 회원이면 로그인 처리. access token과 refresh token 발급
+     * 없는 회원이면 signup token 발급하며 추가 정보 요청
      * @param request
-     * @throws MemberNotFoundException 존재하지 않는 회원
-     * @return 액세스 토큰 및 리프레시 토큰
+     * @return
      */
     @Transactional
-    public LoginResponse login(LoginRequest request) throws
-            MemberNotFoundException, RoleMismatchException {
+    public AuthResult loginIfExistingMember(LoginRequest request) {
         ProviderUserInfo providerUserInfo = extractorManager.extract(
                 request.provider(),
                 request.token()
         );
-        var providerUserId = providerUserInfo.providerUserId();
+        String providerUserId = providerUserInfo.providerUserId();
+        String email = providerUserInfo.email();
 
-        var foundOAuthAccount = oAuthAccountRepository.findByProviderAndProviderUserId(
-                request.provider(), providerUserId)
-                .orElseThrow(() -> new MemberNotFoundException());
+        return oAuthAccountRepository.findByProviderAndProviderUserId(request.provider(), providerUserId)
+                .<AuthResult>map(oAuthAccount -> {
+                    Member member = oAuthAccount.getMember();
+                    Long memberId = member.getId();
+                    MemberRole role = member.getRole();
 
-        if (request.role() != foundOAuthAccount.getMember().getRole()) {
-            throw new RoleMismatchException();
-        }
+                    var accessToken = jwtProvider.createAccessToken(memberId, role);
+                    var refreshTokenInfo = jwtProvider.createRefreshToken(memberId);
 
-        var memberId = foundOAuthAccount.getMember().getId();
-        var role = foundOAuthAccount.getMember().getRole();
-
-        var accessToken = jwtProvider.createAccessToken(memberId, role);
-        var refreshTokenInfo = jwtProvider.createRefreshToken(memberId);
-
-        var memberRefreshToken = createMemberRefreshToken(foundOAuthAccount.getMember(), refreshTokenInfo);
-        refreshTokenRepository.save(memberRefreshToken);
-
-        return new LoginResponse(
-                new AuthTokens(accessToken, refreshTokenInfo.token()
-                ));
-    }
-
-    @Transactional(readOnly = true)
-    public VerifyResponse verify(VerifyRequest request) throws
-            AlreadyExistsMemberException, RoleMismatchException {
-        ProviderUserInfo providerUserInfo = extractorManager.extract(
-                request.provider(),
-                request.token()
-        );
-        var providerUserId = providerUserInfo.providerUserId();
-
-        Optional<OAuthAccount> oAuthAccount = oAuthAccountRepository.findByProviderAndProviderUserId(
-                request.provider(), providerUserId);
-
-        // 이미 가입된 계정
-        if (oAuthAccount.isPresent()) {
-            if (request.role() == oAuthAccount.get().getMember().getRole()) {
-                throw new AlreadyExistsMemberException();
-            }
-            throw new RoleMismatchException();
-        }
-
-        // SignUp Token 발급
-        var signupToken = jwtProvider.createSignupToken(
-                request.provider(),
-                providerUserId,
-                providerUserInfo.email(),
-                request.role()
-        );
-        return new VerifyResponse(signupToken);
+                    log.info("Existing Member. Member ID: {}", memberId);
+                    return new LoginResponse(
+                            true,
+                            new AuthTokens(
+                                    accessToken,
+                                    refreshTokenInfo.token()
+                            )
+                    );
+                })
+                .orElseGet(() -> {
+                    log.info("Signup Required.");
+                    return new SignupRequiredResponse(
+                            false,
+                            jwtProvider.createSignupToken(
+                                    request.provider(), providerUserId, email));
+                });
     }
 
     /**
@@ -112,10 +85,11 @@ public class AuthService {
      */
     @Transactional
     public SignupResponse signup(SignupRequest request) throws
-            InvalidSignupTokenException {
+            DuplicatePhoneException {
+        checkDuplicatePhone(request.phone());
+
         var member = createMember(request);
         var claims = jwtProvider.validateSignupToken(request.signupToken());
-        validateClaims(claims, request.role(), request.signupToken());
         var oAuthAccount = createOAuthAccount(member, claims);
 
         // cascade로 oAuthAccount까지 함께 저장
@@ -156,12 +130,17 @@ public class AuthService {
         return new RefreshResponse(jwtProvider.createAccessToken(memberId, role));
     }
 
-    @Transactional
-    public void logout(LogoutRequest request) {
-        String hashedToken = hasher.hash(request.refreshToken());
-        var memberRefreshToken = refreshTokenRepository.findByTokenHash(hashedToken)
-                .orElseThrow(() -> new InvalidTokenException(request.refreshToken()));
-        memberRefreshToken.revoke();
+    /**
+     * 이미 가입된 전화번호인지 확인
+     * @param phone
+     * @throws DuplicatePhoneException 이미 존재하는 전화번호
+     */
+    private void checkDuplicatePhone(String phone) {
+        boolean existsPhone = memberRepository.existsByPhone(phone);
+        if (existsPhone) {
+            log.warn("Signed reject. Duplicated Phone");
+            throw new DuplicatePhoneException();
+        }
     }
 
     private Member createMember(
@@ -169,6 +148,7 @@ public class AuthService {
     ) {
         return Member.builder()
                 .role(request.role())
+                .phone(request.phone())
                 .name(request.name())
                 .status(MemberStatus.ACTIVE)
                 .build();
@@ -197,15 +177,5 @@ public class AuthService {
                 .issuedAt(refreshTokenInfo.issuedAt())
                 .expiresAt(refreshTokenInfo.expiresAt())
                 .build();
-    }
-
-    /**
-     * Signup Token의 Claims 검증
-     * @param claims
-     */
-    private void validateClaims(SignupTokenClaims claims, MemberRole role, String signupToken) {
-        if (claims.role() != role) {
-            throw new InvalidSignupTokenException(signupToken);
-        }
     }
 }

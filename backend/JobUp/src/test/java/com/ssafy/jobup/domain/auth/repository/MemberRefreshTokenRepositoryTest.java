@@ -28,7 +28,7 @@ class MemberRefreshTokenRepositoryTest {
     @Test
     @DisplayName("memberId와 tokenHash가 모두 일치하는 refresh token을 찾는다")
     void findByMemberIdAndTokenHash_matches_returnsToken() {
-        Member member = createMember();
+        Member member = createMember("010-1234-5678");
         em.persist(member);
         MemberRefreshToken refreshToken = createRefreshToken(member, "hashed-token");
         em.persistAndFlush(refreshToken);
@@ -44,7 +44,7 @@ class MemberRefreshTokenRepositoryTest {
     @Test
     @DisplayName("tokenHash가 다르면 조회되지 않는다")
     void findByMemberIdAndTokenHash_differentHash_returnsEmpty() {
-        Member member = createMember();
+        Member member = createMember("010-1234-5678");
         em.persist(member);
         MemberRefreshToken refreshToken = createRefreshToken(member, "hashed-token");
         em.persistAndFlush(refreshToken);
@@ -58,7 +58,7 @@ class MemberRefreshTokenRepositoryTest {
     @Test
     @DisplayName("memberId가 다르면 조회되지 않는다")
     void findByMemberIdAndTokenHash_differentMemberId_returnsEmpty() {
-        Member member = createMember();
+        Member member = createMember("010-1234-5678");
         em.persist(member);
         MemberRefreshToken refreshToken = createRefreshToken(member, "hashed-token");
         em.persistAndFlush(refreshToken);
@@ -69,9 +69,10 @@ class MemberRefreshTokenRepositoryTest {
         assertThat(found).isEmpty();
     }
 
-    private Member createMember() {
+    private Member createMember(String phone) {
         return Member.builder()
                 .role(MemberRole.WORKER)
+                .phone(phone)
                 .name("홍길동")
                 .status(MemberStatus.ACTIVE)
                 .build();

@@ -4,7 +4,7 @@ import 'address_repository.dart';
 
 /// 실제 백엔드(Spring)를 호출하는 주소 검색 Repository.
 ///
-/// `GET /api/addresses?keyword={검색어}` — 상위 5건이 배열로 온다.
+/// `GET /api/addresses?keyword={검색어}&page={페이지}`
 class HttpAddressRepository implements AddressRepository {
   const HttpAddressRepository({required this.apiClient});
 
@@ -13,18 +13,18 @@ class HttpAddressRepository implements AddressRepository {
   static const _basePath = '/api/addresses';
 
   @override
-  Future<List<AddressSuggestion>> search({required String keyword}) async {
+  Future<AddressSearchResult> search({
+    required String keyword,
+    int page = 1,
+  }) async {
     final response = await apiClient.get(
       _basePath,
-      query: {'keyword': keyword},
+      query: {'keyword': keyword, 'page': page},
     );
     final data = response.data;
-    if (data is! List<Object?>) {
-      return const [];
+    if (data is! Map<String, Object?>) {
+      return AddressSearchResult(totalCount: 0, page: page, items: const []);
     }
-    return data
-        .whereType<Map<String, Object?>>()
-        .map(AddressSuggestion.fromJson)
-        .toList(growable: false);
+    return AddressSearchResult.fromJson(data);
   }
 }
