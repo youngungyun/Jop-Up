@@ -13,9 +13,23 @@ import 'package:jobup_flutter_proto/src/features/auth/data/auth_token_storage.da
 import 'package:jobup_flutter_proto/src/features/auth/data/http_auth_repository.dart';
 import 'package:jobup_flutter_proto/src/features/auth/data/mock_auth_repository.dart';
 import 'package:jobup_flutter_proto/src/features/auth/data/social_auth_repository.dart';
+import 'package:jobup_flutter_proto/src/features/auth/models/access_token_claims.dart';
 import 'package:jobup_flutter_proto/src/features/auth/providers/auth_providers.dart';
 
 void main() {
+  test('access token의 subject에서 memberId를 읽는다', () async {
+    final tokens = await const MockAuthRepository().login(
+      role: UserRole.worker,
+      provider: AuthProvider.kakao,
+      providerToken: 'provider-token',
+    );
+
+    final claims = AccessTokenClaims.tryParse(tokens.accessToken);
+
+    expect(claims?.memberId, 1);
+    expect(claims?.role, UserRole.worker);
+  });
+
   test('로그인 요청에 선택한 역할을 포함한다', () async {
     final apiClient = _RecordingApiClient();
     final repository = HttpAuthRepository(apiClient: apiClient);

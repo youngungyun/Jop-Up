@@ -8,7 +8,7 @@ void main() {
   test('현재 백엔드 공고 응답에서 선택 필드가 없어도 목록을 파싱한다', () async {
     final repository = HttpJobRepository(
       apiClient: _JobPostApiClient(),
-      sigunguCode: '29200',
+      memberId: 1,
     );
 
     final jobs = await repository.getJobs();
@@ -27,8 +27,8 @@ class _JobPostApiClient implements ApiClient {
     String path, {
     Map<String, Object?> query = const {},
   }) async {
-    expect(path, '/api/job-posts');
-    expect(query, {'sigunguCode': '29200'});
+    expect(path, '/api/job-posts/feed');
+    expect(query, {'memberId': 1});
     return const ApiResponse(
       statusCode: HttpStatus.ok,
       data: [

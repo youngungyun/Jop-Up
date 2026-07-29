@@ -1,20 +1,29 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/app_providers.dart';
+import '../../auth/auth_session.dart';
 import '../data/http_job_repository.dart';
 import '../data/job_repository.dart';
+import '../data/mock_job_repository.dart';
 import '../models/job.dart';
 
-/// 로그인·관심지역 조회가 붙기 전 임시 고정 지역(광주 광산구).
-const _temporarySigunguCode = '29200';
+final jobRepositoryProvider = Provider<JobRepository>((ref) {
+  final config = ref.watch(appConfigProvider);
+  if (config.useMockInterestFeed) {
+    return const MockJobRepository();
+  }
 
-final jobRepositoryProvider = Provider<JobRepository>(
-  (ref) => HttpJobRepository(
+  final memberId = ref.watch(
+    authSessionProvider.select((session) => session.memberId),
+  );
+  if (memberId == null) {
+    throw StateError('로그인한 회원 정보를 확인할 수 없습니다.');
+  }
+  return HttpJobRepository(
     apiClient: ref.watch(apiClientProvider),
-    sigunguCode: _temporarySigunguCode,
-  ),
-  name: 'jobRepositoryProvider',
-);
+    memberId: memberId,
+  );
+}, name: 'jobRepositoryProvider');
 
 final jobFilterProvider = NotifierProvider<JobFilterController, JobFilter>(
   JobFilterController.new,

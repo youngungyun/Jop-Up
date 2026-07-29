@@ -19,6 +19,7 @@ enum AuthStage {
   signUp,
   roleSelection,
   profileEntry,
+  interestDistrictOnboarding,
   signedIn,
 }
 
@@ -28,6 +29,7 @@ class AuthSession {
     this.name,
     this.provider,
     this.role,
+    this.memberId,
     this.signupToken,
   });
 
@@ -35,6 +37,7 @@ class AuthSession {
   final String? name;
   final AuthProvider? provider;
   final UserRole? role;
+  final int? memberId;
 
   /// 로그인 시도 결과 "가입 필요"로 응답받은 signupToken. 역할 선택 →
   /// 정보 입력을 거쳐 completeSignUp에 그대로 실어 보낸다.
@@ -94,6 +97,7 @@ class AuthSessionController extends Notifier<AuthSession> {
         stage: AuthStage.signedIn,
         name: _defaultName(claims.role),
         role: claims.role,
+        memberId: claims.memberId,
       );
     } catch (_) {
       await ref.read(authTokenStorageProvider).clear();
@@ -138,6 +142,7 @@ class AuthSessionController extends Notifier<AuthSession> {
         name: _defaultName(claims.role),
         provider: provider,
         role: claims.role,
+        memberId: claims.memberId,
       );
       _debugAuth(
         'Login completed: provider=${provider.name}, role=${claims.role.name}',
@@ -236,6 +241,10 @@ class AuthSessionController extends Notifier<AuthSession> {
         role: role,
         name: name.trim(),
       );
+      final claims = AccessTokenClaims.tryParse(tokens.accessToken);
+      if (claims == null) {
+        throw const FormatException('백엔드 access token의 회원 정보를 확인할 수 없습니다.');
+      }
       await ref
           .read(authTokenStorageProvider)
           .writeTokens(
@@ -243,10 +252,13 @@ class AuthSessionController extends Notifier<AuthSession> {
             refreshToken: tokens.refreshToken,
           );
       state = AuthSession(
-        stage: AuthStage.signedIn,
+        stage: claims.role == UserRole.worker
+            ? AuthStage.interestDistrictOnboarding
+            : AuthStage.signedIn,
         name: name.trim(),
         provider: provider,
-        role: role,
+        role: claims.role,
+        memberId: claims.memberId,
       );
     } catch (_) {
       state = AuthSession(stage: AuthStage.loginFailure, provider: provider);
@@ -256,6 +268,20 @@ class AuthSessionController extends Notifier<AuthSession> {
   void backToLogin() => state = const AuthSession();
 
   void backToSignUp() => state = const AuthSession(stage: AuthStage.signUp);
+
+  void completeInterestDistrictOnboarding() {
+    if (state.stage != AuthStage.interestDistrictOnboarding ||
+        state.role != UserRole.worker) {
+      return;
+    }
+    state = AuthSession(
+      stage: AuthStage.signedIn,
+      name: state.name,
+      provider: state.provider,
+      role: state.role,
+      memberId: state.memberId,
+    );
+  }
 
   Future<void> logout() async {
     final provider = state.provider;

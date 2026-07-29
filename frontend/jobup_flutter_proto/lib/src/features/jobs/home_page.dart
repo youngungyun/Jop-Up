@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/app_router.dart';
 import '../../core/theme/app_theme.dart';
 import 'job_application_flow.dart';
 import 'models/job.dart';
@@ -67,6 +68,11 @@ class HomePage extends ConsumerWidget {
                             onResetFilter: () => ref
                                 .read(jobFilterProvider.notifier)
                                 .select(JobFilter.all),
+                            onRegisterInterestDistrict: () =>
+                                Navigator.pushNamed(
+                                  context,
+                                  AppRoutes.profileInterestDistricts,
+                                ),
                           ),
                         ]
                       : [
@@ -126,10 +132,15 @@ class _JobsLoading extends StatelessWidget {
 }
 
 class _EmptyJobs extends StatelessWidget {
-  const _EmptyJobs({required this.isFiltered, required this.onResetFilter});
+  const _EmptyJobs({
+    required this.isFiltered,
+    required this.onResetFilter,
+    required this.onRegisterInterestDistrict,
+  });
 
   final bool isFiltered;
   final VoidCallback onResetFilter;
+  final VoidCallback onRegisterInterestDistrict;
 
   @override
   Widget build(BuildContext context) {
@@ -180,9 +191,15 @@ class _EmptyJobs extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           const Text(
-            '새 공고가 올라오면 여기에서 볼 수 있어요.\n잠시 후 다시 확인해 주세요.',
+            '관심 지역을 등록하면 해당 지역의 모집 중 공고를\n여기에서 한 번에 확인할 수 있어요.',
             textAlign: TextAlign.center,
             style: TextStyle(color: Colors.black54, height: 1.5),
+          ),
+          const SizedBox(height: 20),
+          FilledButton.tonalIcon(
+            onPressed: onRegisterInterestDistrict,
+            icon: const Icon(Icons.add_location_alt_outlined),
+            label: const Text('관심 지역 등록하기'),
           ),
         ],
       ),

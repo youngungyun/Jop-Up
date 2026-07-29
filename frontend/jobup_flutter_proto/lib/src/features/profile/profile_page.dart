@@ -5,6 +5,7 @@ import '../../app/app_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/common_widgets.dart';
 import '../settlement/providers/settlement_providers.dart';
+import '../address/providers/interest_district_providers.dart';
 import 'providers/certificate_providers.dart';
 import 'providers/profile_providers.dart';
 import 'providers/work_experience_providers.dart';
@@ -28,6 +29,14 @@ class ProfilePage extends ConsumerWidget {
         : workExperiences.map((e) => '${e.title} ${e.period}').join(' · ');
 
     final introduction = ref.watch(profileProvider).value?.introduction ?? '';
+    final interestDistricts = ref.watch(interestDistrictListProvider);
+    final interestDistrictDetail = interestDistricts.when(
+      data: (districts) => districts.isEmpty
+          ? '관심 지역을 등록해 주세요'
+          : districts.map((district) => district.label).join(' · '),
+      loading: () => '관심 지역을 불러오는 중...',
+      error: (error, stackTrace) => '관심 지역을 확인하지 못했어요',
+    );
 
     // 프로필의 "잡업 머니" 총액은 정산 내역 화면과 같은 provider에서 가져온다 —
     // 두 화면이 서로 다른 숫자를 보여주는 일이 없도록 소스를 하나로 둔다.
@@ -168,6 +177,14 @@ class ProfilePage extends ConsumerWidget {
         const SizedBox(height: 24),
         const SectionTitle(kicker: '일자리 맞춤 정보', title: '내 경험과 선호'),
         const SizedBox(height: 10),
+        ProfileModule(
+          icon: Icons.location_on_outlined,
+          title: '관심 지역',
+          detail: interestDistrictDetail,
+          action: () =>
+              Navigator.pushNamed(context, AppRoutes.profileInterestDistricts),
+          incomplete: interestDistricts.value?.isEmpty ?? true,
+        ),
         ProfileModule(
           icon: Icons.badge_outlined,
           title: '자격증·면허',
