@@ -6,7 +6,5 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class ProfileService {
-
-    private final ProfileIntroductionService introductionService;
     private final ProfileExperienceService experienceService;
 }
