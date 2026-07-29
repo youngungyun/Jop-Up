@@ -25,8 +25,9 @@ public class ProfileCertificationService {
 
         return list.stream().map(
                 (element) -> {
+                    Long certificationId = element.getCertification().getId();
                     String name = element.getCertification().getName();
-                    return new CertificationResponse(name);
+                    return new CertificationResponse(certificationId, name);
                 }
         ).toList();
     }

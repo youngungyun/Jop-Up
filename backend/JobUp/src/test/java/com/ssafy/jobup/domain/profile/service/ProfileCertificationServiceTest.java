@@ -18,6 +18,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.BDDMockito.given;
 
 @ExtendWith(MockitoExtension.class)
@@ -32,19 +33,22 @@ class ProfileCertificationServiceTest {
     private ProfileCertificationService certificationService;
 
     @Test
-    @DisplayName("getCertificationList - 조회된 자격증들을 이름만 담은 응답으로 변환한다")
-    void getCertificationList_returnsCertificationResponsesWithNames() {
+    @DisplayName("getCertificationList - 조회된 자격증들을 id와 이름을 담은 응답으로 변환한다")
+    void getCertificationList_returnsCertificationResponsesWithIdAndName() {
         Member member = createMember(MEMBER_ID);
-        ProfileCertification first = createProfileCertification(member, createCertification("정보처리기사"));
-        ProfileCertification second = createProfileCertification(member, createCertification("SQLD"));
+        ProfileCertification first = createProfileCertification(member, createCertification(10L, "정보처리기사"));
+        ProfileCertification second = createProfileCertification(member, createCertification(20L, "SQLD"));
         given(profileCertificationRepository.findByMemberId(MEMBER_ID))
                 .willReturn(List.of(first, second));
 
         List<CertificationResponse> result = certificationService.getCertificationList(MEMBER_ID);
 
         assertThat(result)
-                .extracting(CertificationResponse::name)
-                .containsExactly("정보처리기사", "SQLD");
+                .extracting(CertificationResponse::id, CertificationResponse::name)
+                .containsExactly(
+                        tuple(10L, "정보처리기사"),
+                        tuple(20L, "SQLD")
+                );
     }
 
     @Test
@@ -65,10 +69,12 @@ class ProfileCertificationServiceTest {
                 .build();
     }
 
-    private Certification createCertification(String name) {
-        return Certification.builder()
+    private Certification createCertification(Long id, String name) {
+        Certification certification = Certification.builder()
                 .name(name)
                 .build();
+        ReflectionTestUtils.setField(certification, "id", id);
+        return certification;
     }
 
     private Member createMember(Long memberId) {
