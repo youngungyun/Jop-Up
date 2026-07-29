@@ -1,6 +1,8 @@
 package com.ssafy.jobup.domain.profile.controller;
 
 import com.ssafy.jobup.domain.profile.dto.request.ModifyIntroductionRequest;
+import com.ssafy.jobup.domain.profile.dto.response.CertificationResponse;
+import com.ssafy.jobup.domain.profile.service.ProfileCertificationService;
 import com.ssafy.jobup.domain.profile.service.ProfileIntroductionService;
 import com.ssafy.jobup.domain.profile.service.ProfileService;
 import com.ssafy.jobup.global.security.UserPrincipal;
@@ -9,10 +11,9 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.PatchMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/profile")
@@ -20,6 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class ProfileController {
 
     private final ProfileIntroductionService introductionService;
+    private final ProfileCertificationService certificationService;
     private final ProfileService profileService;
 
     @Operation(summary = "자기소개 변경 API(액세스 토큰 필요)")
@@ -33,4 +35,15 @@ public class ProfileController {
             ) {
         introductionService.modify(principal.memberId(), request.introduction());
     }
+
+    @Operation(summary = "특정 사용자의 자격증 목록 조회")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "조회 성공")
+    })
+    @GetMapping("/{memberId}/certification")
+    public List<CertificationResponse> getCertificationList(
+            @PathVariable Long memberId) {
+        return certificationService.getCertificationList(memberId);
+    }
+
 }

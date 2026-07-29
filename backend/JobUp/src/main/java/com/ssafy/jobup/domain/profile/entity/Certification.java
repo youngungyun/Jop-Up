@@ -2,6 +2,7 @@ package com.ssafy.jobup.domain.profile.entity;
 
 import jakarta.persistence.*;
 import lombok.AccessLevel;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
@@ -17,4 +18,9 @@ public class Certification {
 
     @Column(length = 50, nullable = false, unique = true)
     private String name;
+
+    @Builder
+    private Certification(String name) {
+        this.name = name;
+    }
 }
