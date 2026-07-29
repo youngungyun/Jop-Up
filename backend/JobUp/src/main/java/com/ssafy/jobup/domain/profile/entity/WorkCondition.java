@@ -1,0 +1,23 @@
+package com.ssafy.jobup.domain.profile.entity;
+
+import jakarta.persistence.*;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+@Entity
+@Table(name = "work_condition")
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Getter
+public class WorkCondition {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(length = 50, nullable = false, unique = true)
+    private String code;
+
+    @Column(length = 50, nullable = false)
+    private String details;
+}
