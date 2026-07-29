@@ -1,10 +1,13 @@
 package com.ssafy.jobup.domain.profile.service;
 
+import com.ssafy.jobup.domain.member.repository.MemberRepository;
 import com.ssafy.jobup.domain.profile.dto.response.CertificationResponse;
 import com.ssafy.jobup.domain.profile.entity.ProfileCertification;
+import com.ssafy.jobup.domain.profile.repository.CertificationRepository;
 import com.ssafy.jobup.domain.profile.repository.ProfileCertificationRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -13,12 +16,15 @@ import java.util.List;
 public class ProfileCertificationService {
 
     private final ProfileCertificationRepository profileCertificationRepository;
+    private final MemberRepository memberRepository;
+    private final CertificationRepository certificationRepository;
 
     /**
      * 특정 멤버의 자격증 목록 조회
      * @param memberId
      * @return
      */
+    @Transactional(readOnly = true)
     public List<CertificationResponse> getCertificationList(Long memberId) {
         List<ProfileCertification> list = profileCertificationRepository
                 .findByMemberId(memberId);
@@ -27,8 +33,26 @@ public class ProfileCertificationService {
                 (element) -> {
                     Long certificationId = element.getCertification().getId();
                     String name = element.getCertification().getName();
-                    return new CertificationResponse(certificationId, name);
+                    return new CertificationResponse(certificationId, name, element.getVerifyStatus());
                 }
         ).toList();
+    }
+
+    @Transactional
+    public void registerMemberCertification(Long memberId, Long certificationId) {
+        if (profileCertificationRepository
+                .findByMemberIdAndCertificationId(memberId, certificationId).isPresent()) {
+            return;
+        }
+
+        var member = memberRepository.getReferenceById(memberId);
+        var certification = certificationRepository.getReferenceById(certificationId);
+
+        var profileCertification = ProfileCertification.builder()
+                .member(member)
+                .certification(certification)
+                .build();
+
+        profileCertificationRepository.save(profileCertification);
     }
 }
