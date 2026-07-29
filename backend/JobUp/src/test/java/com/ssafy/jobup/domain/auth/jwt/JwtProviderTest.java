@@ -74,17 +74,18 @@ class JwtProviderTest {
     }
 
     @Test
-    @DisplayName("signup token을 만들고 파싱하면 provider, providerUserId, email을 그대로 돌려받는다")
+    @DisplayName("signup token을 만들고 파싱하면 provider, providerUserId, email, role을 그대로 돌려받는다")
     void createSignupToken_then_parse_returnsOriginalClaims() {
         String providerUserId = "provider_user_id";
         String email = "test@example.com";
 
-        String signupToken = jwtProvider.createSignupToken(OAuthProvider.KAKAO, providerUserId, email);
+        String signupToken = jwtProvider.createSignupToken(OAuthProvider.KAKAO, providerUserId, email, MemberRole.WORKER);
         SignupTokenClaims claims = jwtProvider.validateSignupToken(signupToken);
 
         assertThat(claims.provider()).isEqualTo(OAuthProvider.KAKAO);
         assertThat(claims.providerUserId()).isEqualTo(providerUserId);
         assertThat(claims.email()).isEqualTo(email);
+        assertThat(claims.role()).isEqualTo(MemberRole.WORKER);
     }
 
     @Test
@@ -99,7 +100,8 @@ class JwtProviderTest {
     @Test
     @DisplayName("email 클레임이 없는 signup token을 파싱하면 예외가 발생한다")
     void validateSignupToken_missingEmailClaim_throwsException() {
-        String signupTokenWithoutEmail = jwtProvider.createSignupToken(OAuthProvider.KAKAO, "provider_user_id", null);
+        String signupTokenWithoutEmail = jwtProvider.createSignupToken(
+                OAuthProvider.KAKAO, "provider_user_id", null, MemberRole.WORKER);
 
         assertThatThrownBy(() -> jwtProvider.validateSignupToken(signupTokenWithoutEmail))
                 .isInstanceOf(InvalidSignupTokenException.class);
@@ -111,7 +113,7 @@ class JwtProviderTest {
         JwtProvider expiredTokenProvider = new JwtProvider(
                 SECRET, ACCESS_TOKEN_EXPIRATION, REFRESH_TOKEN_EXPIRATION, -1_000L);
         String expiredSignupToken = expiredTokenProvider.createSignupToken(
-                OAuthProvider.KAKAO, "provider_user_id", "test@example.com");
+                OAuthProvider.KAKAO, "provider_user_id", "test@example.com", MemberRole.WORKER);
 
         assertThatThrownBy(() -> jwtProvider.validateSignupToken(expiredSignupToken))
                 .isInstanceOf(InvalidSignupTokenException.class);
@@ -124,7 +126,7 @@ class JwtProviderTest {
                 "other-secret-key-that-is-also-long-enough-1234567890",
                 ACCESS_TOKEN_EXPIRATION, REFRESH_TOKEN_EXPIRATION, SIGNUP_TOKEN_EXPIRATION);
         String tokenSignedWithOtherKey = otherKeyProvider.createSignupToken(
-                OAuthProvider.KAKAO, "provider_user_id", "test@example.com");
+                OAuthProvider.KAKAO, "provider_user_id", "test@example.com", MemberRole.WORKER);
 
         assertThatThrownBy(() -> jwtProvider.validateSignupToken(tokenSignedWithOtherKey))
                 .isInstanceOf(InvalidSignupTokenException.class);
@@ -145,7 +147,8 @@ class JwtProviderTest {
     @Test
     @DisplayName("access token이 아닌 토큰(signup token)을 검증하면 예외가 발생한다")
     void validateAccessToken_signupToken_throwsException() {
-        String signupToken = jwtProvider.createSignupToken(OAuthProvider.KAKAO, "provider_user_id", "test@example.com");
+        String signupToken = jwtProvider.createSignupToken(
+                OAuthProvider.KAKAO, "provider_user_id", "test@example.com", MemberRole.WORKER);
 
         assertThatThrownBy(() -> jwtProvider.validateAccessToken(signupToken))
                 .isInstanceOf(InvalidAccessTokenException.class);

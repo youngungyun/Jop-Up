@@ -50,3 +50,14 @@ def test_audio_upload_returns_transcription(monkeypatch):
 
     assert response.status_code == 200
     assert response.json() == {"language": "ko", "text": "안녕하세요"}
+
+
+def test_opus_audio_upload_is_allowed(monkeypatch):
+    monkeypatch.setattr(api, "transcribe", lambda _: {"language": "ko", "text": "테스트"})
+
+    response = TestClient(app).post(
+        "/api/stt",
+        files={"file": ("voice.opus", b"audio", "audio/opus")},
+    )
+
+    assert response.status_code == 200
