@@ -21,17 +21,17 @@ public class ProfileExperience extends BaseEntity {
     @Column(length = 100, nullable = false)
     private String details;
 
-    @Column(name = "work_year", nullable = false, comment = "업무 연차")
-    private Integer workYear;
+    @Column(name = "work_month", nullable = false, comment = "업무 월수")
+    private Integer workMonth;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "member_id", nullable = false)
     private Member member;
 
     @Builder
-    private ProfileExperience(String details, Integer workYear, Member member) {
+    private ProfileExperience(String details, Integer workMonth, Member member) {
         this.details = details;
-        this.workYear = workYear;
+        this.workMonth = workMonth;
         this.member = member;
     }
 }

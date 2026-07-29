@@ -2,6 +2,7 @@ package com.ssafy.jobup.domain.profile.entity;
 
 import jakarta.persistence.*;
 import lombok.AccessLevel;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
@@ -20,4 +21,10 @@ public class WorkCondition {
 
     @Column(length = 50, nullable = false)
     private String details;
+
+    @Builder
+    private WorkCondition(String code, String details) {
+        this.code = code;
+        this.details = details;
+    }
 }
