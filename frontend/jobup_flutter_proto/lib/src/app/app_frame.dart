@@ -78,14 +78,6 @@ class JobUpBar extends ConsumerWidget implements PreferredSizeWidget {
     titleSpacing: 20,
     title: Row(
       children: [
-        // 옆에 '잡업 Job Up' 글자가 이미 있으므로 이미지는 장식으로 둔다.
-        Image.asset(
-          'assets/images/jobup_mark.png',
-          height: 38,
-          fit: BoxFit.contain,
-          excludeFromSemantics: true,
-        ),
-        const SizedBox(width: 10),
         const Text(
           '잡업',
           style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900),

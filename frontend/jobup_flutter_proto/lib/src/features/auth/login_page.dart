@@ -29,12 +29,33 @@ class AuthGate extends ConsumerWidget {
   }
 }
 
+/// 앱을 켰을 때 저장된 세션을 확인하는 동안, 그리고 로그인 처리 중에 보이는
+/// 화면. 시스템 스플래시(마크만 보인다)에서 이어지는 첫 화면이라
+/// 마크·JOB UP·잡업이 함께 든 로고를 그대로 보여준다.
 class _AuthLoadingPage extends StatelessWidget {
   const _AuthLoadingPage();
 
   @override
-  Widget build(BuildContext context) =>
-      const Scaffold(body: Center(child: CircularProgressIndicator()));
+  Widget build(BuildContext context) => Scaffold(
+    body: Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Image.asset(
+            'assets/images/jobup_logo.png',
+            width: 180,
+            excludeFromSemantics: true,
+          ),
+          const SizedBox(height: 36),
+          const SizedBox(
+            width: 26,
+            height: 26,
+            child: CircularProgressIndicator(strokeWidth: 3),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class LoginPage extends ConsumerStatefulWidget {
