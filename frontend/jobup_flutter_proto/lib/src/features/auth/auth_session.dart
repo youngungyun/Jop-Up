@@ -1,8 +1,10 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/app_providers.dart';
+import '../../core/network/api_client.dart';
 import 'models/access_token_claims.dart';
 import 'providers/auth_providers.dart';
 
@@ -102,6 +104,7 @@ class AuthSessionController extends Notifier<AuthSession> {
   /// 소셜 SDK 로그인 후 카카오는 ID token, 네이버는 access token을
   /// 백엔드에 전달한다.
   Future<void> beginLogin(AuthProvider provider, UserRole role) async {
+    var phase = 'social-login';
     state = AuthSession(
       stage: AuthStage.loading,
       provider: provider,
@@ -111,16 +114,19 @@ class AuthSessionController extends Notifier<AuthSession> {
       final providerToken = await ref
           .read(socialAuthRepositoryProvider)
           .login(provider);
+      phase = 'backend-login';
       final repository = ref.read(authRepositoryProvider);
       final tokens = await repository.login(
         role: role,
         provider: provider,
         providerToken: providerToken,
       );
+      phase = 'access-token-parse';
       final claims = AccessTokenClaims.tryParse(tokens.accessToken);
       if (claims == null) {
         throw const FormatException('백엔드 access token의 role을 확인할 수 없습니다.');
       }
+      phase = 'session-token-storage';
       await ref
           .read(authTokenStorageProvider)
           .writeTokens(
@@ -133,7 +139,18 @@ class AuthSessionController extends Notifier<AuthSession> {
         provider: provider,
         role: claims.role,
       );
-    } catch (_) {
+      _debugAuth(
+        'Login completed: provider=${provider.name}, role=${claims.role.name}',
+      );
+    } catch (error, stackTrace) {
+      _debugAuthFailure(
+        flow: 'login',
+        phase: phase,
+        provider: provider,
+        role: role,
+        error: error,
+        stackTrace: stackTrace,
+      );
       state = AuthSession(
         stage: AuthStage.loginFailure,
         provider: provider,
@@ -145,6 +162,7 @@ class AuthSessionController extends Notifier<AuthSession> {
   void openSignUp() => state = const AuthSession(stage: AuthStage.signUp);
 
   Future<void> beginSignUp(AuthProvider provider, UserRole role) async {
+    var phase = 'social-signup';
     state = AuthSession(
       stage: AuthStage.loading,
       provider: provider,
@@ -154,6 +172,7 @@ class AuthSessionController extends Notifier<AuthSession> {
       final providerToken = await ref
           .read(socialAuthRepositoryProvider)
           .login(provider, signupIntent: true);
+      phase = 'backend-signup-verify';
       final signupToken = await ref
           .read(authRepositoryProvider)
           .verifySignup(
@@ -161,13 +180,25 @@ class AuthSessionController extends Notifier<AuthSession> {
             provider: provider,
             providerToken: providerToken,
           );
+      _debugAuth(
+        'Signup verification completed: '
+        'provider=${provider.name}, role=${role.name}',
+      );
       state = AuthSession(
         stage: AuthStage.profileEntry,
         provider: provider,
         role: role,
         signupToken: signupToken,
       );
-    } catch (_) {
+    } catch (error, stackTrace) {
+      _debugAuthFailure(
+        flow: 'signup-verify',
+        phase: phase,
+        provider: provider,
+        role: role,
+        error: error,
+        stackTrace: stackTrace,
+      );
       state = AuthSession(
         stage: AuthStage.loginFailure,
         provider: provider,
@@ -279,6 +310,31 @@ class AuthSessionController extends Notifier<AuthSession> {
   // 강제로 로그인 실패 상태를 만드는 Mock 메서드
   void simulateLoginFailure() {
     state = const AuthSession(stage: AuthStage.loginFailure);
+  }
+
+  void _debugAuth(String message) {
+    if (kDebugMode) {
+      debugPrint('[Auth] $message');
+    }
+  }
+
+  void _debugAuthFailure({
+    required String flow,
+    required String phase,
+    required AuthProvider provider,
+    required UserRole role,
+    required Object error,
+    required StackTrace stackTrace,
+  }) {
+    if (!kDebugMode) return;
+    final statusCode = error is ApiException ? error.statusCode : null;
+    debugPrint(
+      '[Auth] Flow failed: flow=$flow, phase=$phase, '
+      'provider=${provider.name}, role=${role.name}, '
+      'statusCode=${statusCode ?? 'unavailable'}, '
+      'errorType=${error.runtimeType}',
+    );
+    debugPrintStack(stackTrace: stackTrace);
   }
 
   String _defaultName(UserRole role) {

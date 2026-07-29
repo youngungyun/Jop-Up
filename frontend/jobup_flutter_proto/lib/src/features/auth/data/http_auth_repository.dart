@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../../../core/network/api_client.dart';
 import '../auth_session.dart';
 import '../models/auth_tokens.dart';
@@ -19,16 +21,29 @@ class HttpAuthRepository implements AuthRepository {
     required AuthProvider provider,
     required String providerToken,
   }) async {
-    final response = await apiClient.post(
-      '/api/auth/login',
-      body: {
-        'role': _roleName(role),
-        'provider': _providerName(provider),
-        'token': providerToken,
-      },
+    const path = '/api/auth/login';
+    _debugAuthRequest(
+      path: path,
+      provider: provider,
+      role: role,
+      providerToken: providerToken,
     );
-    final data = response.data as Map<String, Object?>;
-    return _parseTokens(data['tokens']);
+    try {
+      final response = await apiClient.post(
+        path,
+        body: {
+          'role': _roleName(role),
+          'provider': _providerName(provider),
+          'token': providerToken,
+        },
+      );
+      _debugAuthResponse(path: path, statusCode: response.statusCode);
+      final data = response.data as Map<String, Object?>;
+      return _parseTokens(data['tokens']);
+    } catch (error) {
+      _debugAuthFailure(path: path, error: error);
+      rethrow;
+    }
   }
 
   @override
@@ -37,16 +52,29 @@ class HttpAuthRepository implements AuthRepository {
     required AuthProvider provider,
     required String providerToken,
   }) async {
-    final response = await apiClient.post(
-      '/api/auth/signup/verify',
-      body: {
-        'role': _roleName(role),
-        'provider': _providerName(provider),
-        'token': providerToken,
-      },
+    const path = '/api/auth/signup/verify';
+    _debugAuthRequest(
+      path: path,
+      provider: provider,
+      role: role,
+      providerToken: providerToken,
     );
-    final data = response.data as Map<String, Object?>;
-    return data['signupToken'] as String;
+    try {
+      final response = await apiClient.post(
+        path,
+        body: {
+          'role': _roleName(role),
+          'provider': _providerName(provider),
+          'token': providerToken,
+        },
+      );
+      _debugAuthResponse(path: path, statusCode: response.statusCode);
+      final data = response.data as Map<String, Object?>;
+      return data['signupToken'] as String;
+    } catch (error) {
+      _debugAuthFailure(path: path, error: error);
+      rethrow;
+    }
   }
 
   @override
@@ -98,4 +126,47 @@ class HttpAuthRepository implements AuthRepository {
     UserRole.worker => 'WORKER',
     UserRole.employer => 'EMPLOYER',
   };
+
+  void _debugAuthRequest({
+    required String path,
+    required AuthProvider provider,
+    required UserRole role,
+    required String providerToken,
+  }) {
+    if (!kDebugMode) return;
+    final baseUri = apiClient is HttpApiClient
+        ? (apiClient as HttpApiClient).baseUri
+        : 'custom-client';
+    debugPrint(
+      '[Auth] Backend request started: path=$path, '
+      'baseUri=$baseUri, '
+      'provider=${_providerName(provider)}, role=${_roleName(role)}, '
+      'tokenPresent=${providerToken.isNotEmpty}, '
+      'tokenLength=${providerToken.length}',
+    );
+  }
+
+  void _debugAuthResponse({required String path, required int statusCode}) {
+    if (kDebugMode) {
+      debugPrint(
+        '[Auth] Backend request succeeded: '
+        'path=$path, statusCode=$statusCode',
+      );
+    }
+  }
+
+  void _debugAuthFailure({required String path, required Object error}) {
+    if (!kDebugMode) return;
+    final statusCode = error is ApiException ? error.statusCode : null;
+    final message = error is ApiException ? error.message : 'unavailable';
+    final causeType = error is ApiException
+        ? error.cause?.runtimeType
+        : error.runtimeType;
+    debugPrint(
+      '[Auth] Backend request failed: path=$path, '
+      'statusCode=${statusCode ?? 'unavailable'}, '
+      'errorType=${error.runtimeType}, causeType=${causeType ?? 'unavailable'}, '
+      'message=$message',
+    );
+  }
 }

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_naver_login/flutter_naver_login.dart';
 import 'package:flutter_naver_login/interface/types/naver_login_status.dart';
 import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart';
@@ -38,11 +39,26 @@ class KakaoNaverSocialAuthRepository implements SocialAuthRepository {
   const KakaoNaverSocialAuthRepository();
 
   @override
-  Future<String> login(AuthProvider provider, {bool signupIntent = false}) {
-    return switch (provider) {
-      AuthProvider.kakao => _loginWithKakao(),
-      AuthProvider.naver => _loginWithNaver(),
-    };
+  Future<String> login(
+    AuthProvider provider, {
+    bool signupIntent = false,
+  }) async {
+    _debugAuth(
+      'Social login started: provider=${provider.name}, '
+      'intent=${signupIntent ? 'signup' : 'login'}',
+    );
+    try {
+      return await switch (provider) {
+        AuthProvider.kakao => _loginWithKakao(),
+        AuthProvider.naver => _loginWithNaver(),
+      };
+    } catch (error) {
+      _debugAuth(
+        'Social login failed: provider=${provider.name}, '
+        'errorType=${error.runtimeType}',
+      );
+      rethrow;
+    }
   }
 
   Future<String> _loginWithKakao() async {
@@ -58,6 +74,10 @@ class KakaoNaverSocialAuthRepository implements SocialAuthRepository {
     }
 
     final idToken = token.idToken;
+    _debugAuth(
+      'Kakao ID token issued: present=${idToken != null}, '
+      'length=${idToken?.length ?? 0}',
+    );
     if (idToken == null || idToken.isEmpty) {
       throw const SocialLoginException(
         '카카오 OpenID Connect가 활성화되지 않아 ID 토큰을 받지 못했습니다.',
@@ -73,6 +93,10 @@ class KakaoNaverSocialAuthRepository implements SocialAuthRepository {
     }
 
     final token = await FlutterNaverLogin.getCurrentAccessToken();
+    _debugAuth(
+      'Naver access token issued: valid=${token.isValid()}, '
+      'length=${token.accessToken.length}',
+    );
     if (!token.isValid() || token.accessToken.isEmpty) {
       throw const SocialLoginException('유효한 네이버 access token이 없습니다.');
     }
@@ -87,5 +111,11 @@ class KakaoNaverSocialAuthRepository implements SocialAuthRepository {
       case AuthProvider.naver:
         await FlutterNaverLogin.logOut();
     }
+  }
+}
+
+void _debugAuth(String message) {
+  if (kDebugMode) {
+    debugPrint('[Auth] $message');
   }
 }
