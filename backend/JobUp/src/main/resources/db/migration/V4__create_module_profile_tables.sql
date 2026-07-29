@@ -94,6 +94,8 @@ CREATE TABLE work_time (
     start_time TIME NOT NULL COMMENT '시간대의 시작 시간(하루 전체면 00:00)',
     end_time TIME NOT NULL COMMENT '시간대의 끝 시간(하루 전체면 24:00)',
     PRIMARY KEY (id),
+    CONSTRAINT ck_day_type
+        CHECK (day_type IN ('WEEKDAY', 'SATURDAY', 'SUNDAY')),
     CONSTRAINT ck_work_time_start_range
         CHECK (start_time >= '00:00:00' AND start_time <= '24:00:00'),
     CONSTRAINT ck_work_time_end_range
