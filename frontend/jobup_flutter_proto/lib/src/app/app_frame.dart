@@ -15,14 +15,11 @@ class AppFrame extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final selectedTab = ref.watch(appTabProvider);
-    final pages = [
-      HomePage(
-        openSchedule: () =>
-            ref.read(appTabProvider.notifier).select(AppTab.schedule),
-      ),
-      const SchedulePage(),
-      const NotificationsPage(),
-      const ProfilePage(),
+    const pages = [
+      HomePage(),
+      SchedulePage(),
+      NotificationsPage(),
+      ProfilePage(),
     ];
     return Center(
       child: ConstrainedBox(
@@ -81,22 +78,12 @@ class JobUpBar extends ConsumerWidget implements PreferredSizeWidget {
     titleSpacing: 20,
     title: Row(
       children: [
-        Container(
-          width: 38,
+        // 옆에 '잡업 Job Up' 글자가 이미 있으므로 이미지는 장식으로 둔다.
+        Image.asset(
+          'assets/images/jobup_mark.png',
           height: 38,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: blue,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: const Text(
-            'J',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 22,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
+          fit: BoxFit.contain,
+          excludeFromSemantics: true,
         ),
         const SizedBox(width: 10),
         const Text(

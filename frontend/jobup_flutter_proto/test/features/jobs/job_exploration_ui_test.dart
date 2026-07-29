@@ -4,14 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../debug/debug_test_harness.dart';
 
 void main() {
-  testWidgets('등록 주소 기준 목록과 필터를 한 화면에 표시한다', (tester) async {
+  testWidgets('홈 첫 화면에 필터와 공고 목록을 함께 표시한다', (tester) async {
     await pumpDebugApp(tester);
 
-    expect(find.text('등록한 주소의 행정구역이 자동 적용돼요'), findsOneWidget);
-
-    await scrollTo(tester, find.text('내 동네 일자리를 찾아보세요'));
-
-    expect(find.text('등록 주소 기준'), findsOneWidget);
+    // 홈은 공고 목록 전용이므로 스크롤 없이 필터와 목록이 바로 보여야 한다.
     expect(find.widgetWithText(ChoiceChip, '전체'), findsOneWidget);
     expect(find.widgetWithText(ChoiceChip, '오늘'), findsOneWidget);
     expect(find.widgetWithText(ChoiceChip, '오전'), findsOneWidget);

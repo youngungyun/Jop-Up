@@ -102,7 +102,6 @@ Future<void> showJobSheet(BuildContext context, Job job) async {
               runSpacing: 8,
               children: [
                 Chip(label: Text(job.day)),
-                Chip(label: Text(job.type)),
                 Chip(
                   avatar: const Icon(Icons.people_outline, size: 18),
                   label: Text(job.remainingSlotsLabel),
