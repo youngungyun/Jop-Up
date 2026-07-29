@@ -8,6 +8,8 @@ import com.ssafy.jobup.domain.profile.dto.response.CertificationResponse;
 import com.ssafy.jobup.domain.profile.entity.Certification;
 import com.ssafy.jobup.domain.profile.entity.ProfileCertification;
 import com.ssafy.jobup.domain.profile.entity.VerifyStatus;
+import com.ssafy.jobup.domain.profile.exception.AlreadyRegisteredProfileCertificationException;
+import com.ssafy.jobup.domain.profile.exception.ProfileCertificationNotFoundException;
 import com.ssafy.jobup.domain.profile.repository.CertificationRepository;
 import com.ssafy.jobup.domain.profile.repository.ProfileCertificationRepository;
 import org.junit.jupiter.api.DisplayName;
@@ -23,6 +25,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
@@ -99,18 +102,44 @@ class ProfileCertificationServiceTest {
     }
 
     @Test
-    @DisplayName("registerMemberCertification - 이미 등록된 자격증이면 예외 없이 저장을 건너뛴다")
-    void registerMemberCertification_alreadyRegistered_doesNotSaveAgain() {
+    @DisplayName("registerMemberCertification - 이미 등록된 자격증이면 예외를 던지고 저장하지 않는다")
+    void registerMemberCertification_alreadyRegistered_throwsAndDoesNotSave() {
         Member member = createMember(MEMBER_ID);
         ProfileCertification existing = createProfileCertification(member, createCertification(CERTIFICATION_ID, "정보처리기사"));
         given(profileCertificationRepository.findByMemberIdAndCertificationId(MEMBER_ID, CERTIFICATION_ID))
                 .willReturn(Optional.of(existing));
 
-        certificationService.registerMemberCertification(MEMBER_ID, CERTIFICATION_ID);
+        assertThatThrownBy(() -> certificationService.registerMemberCertification(MEMBER_ID, CERTIFICATION_ID))
+                .isInstanceOf(AlreadyRegisteredProfileCertificationException.class);
 
         verify(profileCertificationRepository, never()).save(any());
         verify(memberRepository, never()).getReferenceById(any());
         verify(certificationRepository, never()).getReferenceById(any());
+    }
+
+    @Test
+    @DisplayName("deleteMemberCertification - 등록된 자격증이면 해당 레코드를 삭제한다")
+    void deleteMemberCertification_registered_deletesProfileCertification() {
+        Member member = createMember(MEMBER_ID);
+        ProfileCertification existing = createProfileCertification(member, createCertification(CERTIFICATION_ID, "정보처리기사"));
+        given(profileCertificationRepository.findByMemberIdAndCertificationId(MEMBER_ID, CERTIFICATION_ID))
+                .willReturn(Optional.of(existing));
+
+        certificationService.deleteMemberCertification(MEMBER_ID, CERTIFICATION_ID);
+
+        verify(profileCertificationRepository).delete(existing);
+    }
+
+    @Test
+    @DisplayName("deleteMemberCertification - 등록되지 않은 자격증이면 예외를 던지고 삭제하지 않는다")
+    void deleteMemberCertification_notRegistered_throwsAndDoesNotDelete() {
+        given(profileCertificationRepository.findByMemberIdAndCertificationId(MEMBER_ID, CERTIFICATION_ID))
+                .willReturn(Optional.empty());
+
+        assertThatThrownBy(() -> certificationService.deleteMemberCertification(MEMBER_ID, CERTIFICATION_ID))
+                .isInstanceOf(ProfileCertificationNotFoundException.class);
+
+        verify(profileCertificationRepository, never()).delete(any());
     }
 
     private ProfileCertification createProfileCertification(Member member, Certification certification) {
