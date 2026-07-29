@@ -2,6 +2,7 @@ package com.ssafy.jobup.domain.profile.entity;
 
 import jakarta.persistence.*;
 import lombok.AccessLevel;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
@@ -35,4 +36,15 @@ public class WorkTime {
 
     @Column(name = "end_time", nullable = false)
     private LocalTime endTime;
+
+    @Builder
+    private WorkTime(String code, String details, Integer sortOrder,
+                     DayType dayType, LocalTime startTime, LocalTime endTime) {
+        this.code = code;
+        this.details = details;
+        this.sortOrder = sortOrder;
+        this.dayType = dayType;
+        this.startTime = startTime;
+        this.endTime = endTime;
+    }
 }
