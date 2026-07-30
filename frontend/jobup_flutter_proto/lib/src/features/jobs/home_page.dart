@@ -36,7 +36,7 @@ class HomePage extends ConsumerWidget {
               // 내용이 짧아도 당길 수 있도록.
               physics: const AlwaysScrollableScrollPhysics(),
               // 아래 여백은 떠 있는 음성 버튼이 마지막 카드를 가리지 않을 만큼.
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 96),
+              padding: AppSizing.pagePaddingFloating,
               children: [
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
@@ -59,7 +59,7 @@ class HomePage extends ConsumerWidget {
                         .toList(),
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: AppSizing.itemGap),
                 ...jobsState.when(
                   data: (jobs) => jobs.isEmpty
                       ? [
@@ -88,7 +88,9 @@ class HomePage extends ConsumerWidget {
                           ),
                           ...jobs.map(
                             (job) => Padding(
-                              padding: const EdgeInsets.only(bottom: 12),
+                              padding: const EdgeInsets.only(
+                                bottom: AppSizing.itemGap,
+                              ),
                               child: JobCard(
                                 job: job,
                                 onTap: () => showJobSheet(context, job),

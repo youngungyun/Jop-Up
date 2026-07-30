@@ -4,8 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'debug_test_harness.dart';
 
 void main() {
-  testWidgets('일자리 상세 확인부터 신청 확정과 홈 복귀까지 완료한다', (tester) async {
+  testWidgets('일자리 상세 확인부터 신청 확정과 목록 복귀까지 완료한다', (tester) async {
     await pumpDebugApp(tester);
+    await openJobsTab(tester);
 
     const jobTitle = '하남동 물류센터 소포 분류';
     await scrollTo(tester, find.text(jobTitle));
@@ -34,19 +35,21 @@ void main() {
     expect(find.text('근무가 확정됐어요!'), findsOneWidget);
     expect(find.text(jobTitle), findsOneWidget);
 
-    await debugStep(tester, '신청 완료 후 홈 복귀', () async {
+    await debugStep(tester, '신청 완료 후 목록 복귀', () async {
       await tester.tap(find.widgetWithText(FilledButton, '홈으로 돌아가기'));
     });
 
+    // 신청을 시작한 "일자리 찾기" 탭(1번)으로 그대로 돌아와야 한다.
     final navigationBar = tester.widget<NavigationBar>(
       find.byType(NavigationBar),
     );
-    expect(navigationBar.selectedIndex, 0);
+    expect(navigationBar.selectedIndex, 1);
     expect(find.text('근무가 확정됐어요!'), findsNothing);
   });
 
   testWidgets('신청 전 확인 화면에서 돌아갈 수 있다', (tester) async {
     await pumpDebugApp(tester);
+    await openJobsTab(tester);
 
     const jobTitle = '하남동 물류센터 소포 분류';
     await scrollTo(tester, find.text(jobTitle));
@@ -55,7 +58,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, '이 일 신청하기'));
     await tester.pumpAndSettle();
 
-    await debugStep(tester, '신청 취소 후 홈 화면 복귀', () async {
+    await debugStep(tester, '신청 취소 후 목록 화면 복귀', () async {
       await tester.tap(find.text('돌아가기'));
     });
 

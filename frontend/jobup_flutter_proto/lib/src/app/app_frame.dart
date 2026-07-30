@@ -15,34 +15,34 @@ class AppFrame extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final selectedTab = ref.watch(appTabProvider);
+    // 순서는 AppTab 열거형과 반드시 같아야 한다.
     const pages = [
-      HomePage(),
       SchedulePage(),
+      HomePage(),
       NotificationsPage(),
       ProfilePage(),
     ];
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 520),
+        constraints: const BoxConstraints(maxWidth: 560),
         child: Scaffold(
           appBar: const JobUpBar(),
           body: IndexedStack(index: selectedTab.index, children: pages),
           bottomNavigationBar: NavigationBar(
             selectedIndex: selectedTab.index,
-            height: 72,
             labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
             onDestinationSelected: (value) =>
                 ref.read(appTabProvider.notifier).select(AppTab.values[value]),
             destinations: const [
               NavigationDestination(
-                icon: Icon(Icons.home_outlined),
-                selectedIcon: Icon(Icons.home),
-                label: '홈',
+                icon: Icon(Icons.event_note_outlined),
+                selectedIcon: Icon(Icons.event_note),
+                label: '내 일정',
               ),
               NavigationDestination(
-                icon: Icon(Icons.calendar_month_outlined),
-                selectedIcon: Icon(Icons.calendar_month),
-                label: '내 일정',
+                icon: Icon(Icons.work_outline),
+                selectedIcon: Icon(Icons.work),
+                label: '일자리 찾기',
               ),
               NavigationDestination(
                 icon: Badge(

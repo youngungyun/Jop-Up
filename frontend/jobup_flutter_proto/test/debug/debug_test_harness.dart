@@ -9,6 +9,7 @@ import 'package:jobup_flutter_proto/src/features/employer/data/mock_job_posting_
 import 'package:jobup_flutter_proto/src/features/employer/providers/employer_job_posting_providers.dart';
 import 'package:jobup_flutter_proto/src/features/jobs/data/mock_job_repository.dart';
 import 'package:jobup_flutter_proto/src/features/jobs/providers/job_providers.dart';
+import 'package:jobup_flutter_proto/src/features/schedule/schedule_page.dart';
 
 /// 디버그용 위젯 테스트에서 공통으로 사용하는 앱 부팅 도우미입니다.
 ///
@@ -119,6 +120,45 @@ Future<void> openBottomTab(WidgetTester tester, String label) {
   return debugStep(tester, '$label 탭 이동', () async {
     await tester.tap(find.text(label).last);
   });
+}
+
+/// 앱을 열면 "내 일정"이 먼저 보이므로, 공고 목록을 다루는 테스트는
+/// 부팅 직후 이 함수로 "일자리 찾기" 탭에 들어가야 합니다.
+Future<void> openJobsTab(WidgetTester tester) =>
+    openBottomTab(tester, '일자리 찾기');
+
+/// 대상을 화면 안으로 옮긴 뒤 누릅니다.
+///
+/// 글꼴·여백을 키운 뒤로는 예전에 한 화면에 들어왔던 버튼이 접힘선 아래로
+/// 밀려날 수 있습니다. 화면 밖 좌표를 그냥 누르면 아무 일도 일어나지 않고
+/// 뒤늦게 엉뚱한 단정문에서 실패하므로, 누르기 전에 항상 보이게 만듭니다.
+Future<void> tapVisible(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+/// "내 일정" 달력을 [target]이 있는 주로 옮기고 그 날짜를 고릅니다.
+///
+/// 달력은 오늘이 있는 주에서 시작하므로, 주 이동 화살표를 필요한 횟수만큼
+/// 누른 뒤 날짜 칸을 누릅니다.
+Future<void> goToScheduleDate(WidgetTester tester, DateTime target) async {
+  DateTime mondayOf(DateTime date) {
+    final day = DateTime(date.year, date.month, date.day);
+    return day.subtract(Duration(days: day.weekday - DateTime.monday));
+  }
+
+  final weeks =
+      (mondayOf(target).difference(mondayOf(DateTime.now())).inDays / 7).round();
+  final tooltip = weeks < 0 ? '이전 주' : '다음 주';
+  for (var step = 0; step < weeks.abs(); step++) {
+    await tester.tap(find.byTooltip(tooltip));
+    await tester.pumpAndSettle();
+  }
+
+  await tester.tap(find.byKey(scheduleDayKey(target)));
+  await tester.pumpAndSettle();
 }
 
 /// 스크롤 가능한 화면에서 대상 위젯을 찾을 때까지 이동합니다.

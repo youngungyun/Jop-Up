@@ -66,8 +66,10 @@ class _QrScanPageState extends ConsumerState<QrScanPage> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text('${widget.stage.label} QR 스캔')),
     body: SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
+      // 정사각 미리보기 + 버튼 4개는 글꼴을 키우거나 작은 기기에 오면
+      // 화면 높이를 넘긴다. 넘치면 잘리지 않고 스크롤되도록 둔다.
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(AppSizing.pageGutter),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

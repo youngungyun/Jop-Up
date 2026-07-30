@@ -4,10 +4,11 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../debug/debug_test_harness.dart';
 
 void main() {
-  testWidgets('홈 첫 화면에 필터와 공고 목록을 함께 표시한다', (tester) async {
+  testWidgets('일자리 찾기 첫 화면에 필터와 공고 목록을 함께 표시한다', (tester) async {
     await pumpDebugApp(tester);
+    await openJobsTab(tester);
 
-    // 홈은 공고 목록 전용이므로 스크롤 없이 필터와 목록이 바로 보여야 한다.
+    // 이 탭은 공고 목록 전용이므로 스크롤 없이 필터와 목록이 바로 보여야 한다.
     expect(find.widgetWithText(ChoiceChip, '전체'), findsOneWidget);
     expect(find.widgetWithText(ChoiceChip, '오늘'), findsOneWidget);
     expect(find.widgetWithText(ChoiceChip, '오전'), findsOneWidget);
@@ -17,6 +18,7 @@ void main() {
 
   testWidgets('공고 상세에서 필수 정보를 확인한다', (tester) async {
     await pumpDebugApp(tester);
+    await openJobsTab(tester);
 
     const title = '하남동 물류센터 소포 분류';
     await scrollTo(tester, find.text(title));
