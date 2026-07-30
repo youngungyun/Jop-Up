@@ -55,6 +55,7 @@ public class ProfileCertificationController {
     description = "이미 등록된 자격증이면 409 CONFLICT 리턴")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "등록 성공"),
+            @ApiResponse(responseCode = "401", description = "유효하지 않은 토큰"),
             @ApiResponse(responseCode = "409", description = "이미 등록된 자격증")
     })
     @PostMapping("/me/certification")
