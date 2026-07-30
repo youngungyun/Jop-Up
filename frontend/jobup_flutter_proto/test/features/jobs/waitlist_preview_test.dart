@@ -38,14 +38,17 @@ void main() {
 
     expect(find.text('현재 대기번호'), findsOneWidget);
     expect(inWaitlistCard('3'), findsOneWidget);
-    expect(find.text('내 앞에 2명이 기다리고 있어요.'), findsOneWidget);
 
     // 언제 일하는 자리인지 모르면 수락 여부를 판단할 수 없다.
+    // 돈과 시간은 각자의 줄에 있어야 시급인지 총액인지 헷갈리지 않는다.
     final workDay = DateTime.now().add(const Duration(days: 4));
     expect(find.text('날짜'), findsOneWidget);
     expect(find.text(dateLabel(workDay)), findsOneWidget);
     expect(find.text('오전 9:00~오후 1:00'), findsOneWidget);
-    expect(find.text('48,000원 · 4시간'), findsOneWidget);
+    expect(find.text('총 시간'), findsOneWidget);
+    expect(find.text('4시간'), findsOneWidget);
+    expect(find.text('받는 돈'), findsOneWidget);
+    expect(find.text('48,000원'), findsOneWidget);
 
     for (var i = 0; i < 2; i++) {
       await tester.tap(find.byTooltip('대기 상태 새로고침'));
@@ -53,7 +56,6 @@ void main() {
     }
 
     expect(inWaitlistCard('1'), findsOneWidget);
-    expect(find.text('다음 자리가 나면 바로 알려드려요.'), findsOneWidget);
 
     await debugStep(tester, '자리 발생까지 새로고침', () async {
       await tester.tap(find.byTooltip('대기 상태 새로고침'));

@@ -702,6 +702,7 @@ class _WaitlistWorkDetail extends StatelessWidget {
     final rows = <(String, String)>[
       if (waitlist.workDateLabel case final date?) ('날짜', date),
       if (waitlist.workTimeLabel case final time?) ('시간', time),
+      if (waitlist.workDurationLabel case final duration?) ('총 시간', duration),
       if (waitlist.payLabel case final pay?) ('받는 돈', pay),
     ];
     if (rows.isEmpty) return const SizedBox.shrink();
@@ -761,7 +762,6 @@ class _WaitlistPreviewCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final canAccept = waitlist.canAccept;
     final waitlistNumber = waitlist.waitlistNumber;
-    final aheadCount = waitlist.aheadCount;
 
     return Card(
       color: canAccept ? const Color(0xFF087A5B) : blue,
@@ -878,51 +878,37 @@ class _WaitlistPreviewCard extends StatelessWidget {
                 ),
               ),
             ] else
+              // 대기번호만 크게 보여준다. "내 앞에 N명" 같은 설명을 덧붙이면
+              // 같은 사실을 두 번 말하게 되고, 정작 번호가 묻힌다.
               Row(
                 children: [
+                  Text(
+                    '현재 대기번호',
+                    style: TextStyle(
+                      color: blueSoft,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
                   Container(
-                    width: 60,
-                    height: 60,
+                    constraints: const BoxConstraints(
+                      minWidth: 60,
+                      minHeight: 60,
+                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
                     alignment: Alignment.center,
-                    decoration: const BoxDecoration(
+                    decoration: BoxDecoration(
                       color: Colors.white,
-                      shape: BoxShape.circle,
+                      borderRadius: BorderRadius.circular(30),
                     ),
                     child: Text(
                       '$waitlistNumber',
                       style: TextStyle(
                         color: blue,
-                        fontSize: 24,
+                        fontSize: 26,
                         fontWeight: FontWeight.w900,
                       ),
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '현재 대기번호',
-                          style: TextStyle(
-                            color: blueSoft,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          aheadCount > 0
-                              ? '내 앞에 $aheadCount명이 기다리고 있어요.'
-                              : '다음 자리가 나면 바로 알려드려요.',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 17,
-                            fontWeight: FontWeight.w800,
-                            height: 1.4,
-                          ),
-                        ),
-                      ],
                     ),
                   ),
                 ],

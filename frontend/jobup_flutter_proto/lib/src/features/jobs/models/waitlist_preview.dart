@@ -54,8 +54,8 @@ class WaitlistPreview {
 
   /// 예: "오전 9:00~오후 1:00". 시각을 모르면 null.
   ///
-  /// 근무 시간("4시간")은 일부러 뺐다. 붙여 두면 글자를 키운 화면에서 시각
-  /// 범위 한가운데가 잘려 두 줄로 접힌다. 급여와 함께 [payLabel]에 붙인다.
+  /// 근무 길이("4시간")는 [workDurationLabel]로 따로 뺐다. 한 줄에 붙이면
+  /// 글자를 키운 화면에서 시각 범위 한가운데가 잘려 두 줄로 접힌다.
   String? get workTimeLabel {
     final start = startAt;
     final end = endAt;
@@ -63,14 +63,17 @@ class WaitlistPreview {
     return '${clockLabel(start)}~${clockLabel(end)}';
   }
 
-  /// 예: "48,000원 · 4시간". 급여를 모르면 null.
-  String? get payLabel {
-    final amount = pay;
-    if (amount == null) return null;
-
+  /// 예: "4시간". 시각을 모르면 null.
+  String? get workDurationLabel {
     final start = startAt;
     final end = endAt;
-    if (start == null || end == null) return wonLabel(amount);
-    return '${wonLabel(amount)} · ${durationLabel(start, end)}';
+    if (start == null || end == null) return null;
+    return durationLabel(start, end);
   }
+
+  /// 예: "48,000원". 급여를 모르면 null.
+  ///
+  /// 근무 길이를 여기에 붙이지 않는다. "48,000원 · 4시간"은 시급인지 총액인지
+  /// 헷갈린다. 돈은 돈 줄에만 둔다.
+  String? get payLabel => pay == null ? null : wonLabel(pay!);
 }
