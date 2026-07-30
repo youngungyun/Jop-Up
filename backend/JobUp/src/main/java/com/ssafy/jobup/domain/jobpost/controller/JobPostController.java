@@ -78,6 +78,13 @@ public class JobPostController {
         return jobPostService.listBySigungu(sigunguCode);
     }
 
+    // 내 피드 — 구직자용, 관심구역 전체의 모집 중 공고 (F08)
+    // employerId처럼 memberId도 인증(JWT) 도입 전 임시 파라미터.
+    @GetMapping("/feed")
+    public List<JobPostResponse> feed(@RequestParam Long memberId) {
+        return jobPostService.listByMemberInterest(memberId);
+    }
+
     // 내 공고 목록 — 구인자용, 모든 상태 포함 (F05)
     // 인증(F01) 전이라 employerId를 쿼리로 받는다. JWT 도입 시 파라미터만 빼고
     // 로그인 주체에서 꺼내도록 바꾸면 되며, 경로는 그대로라 클라이언트 수정이 없다.
