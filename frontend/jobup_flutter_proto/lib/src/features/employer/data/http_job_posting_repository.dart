@@ -39,7 +39,10 @@ class HttpJobPostingRepository implements JobPostingRepository {
 
   @override
   Future<JobPosting> createJobPosting(JobPostingDraft draft) async {
-    final response = await apiClient.post(_basePath, body: _toCreateBody(draft));
+    final response = await apiClient.post(
+      _basePath,
+      body: _toCreateBody(draft),
+    );
     // 서버는 201 + Location 헤더만 준다(본문 없음). 위치에서 id를 얻어 다시 조회한다.
     final id = _idFromLocation(response.headers['location']);
     if (id == null) {
@@ -72,9 +75,13 @@ class HttpJobPostingRepository implements JobPostingRepository {
   }
 
   Map<String, Object?> _toCreateBody(JobPostingDraft draft) {
-    // 폼의 location 한 줄을 서버의 주소 필드들로 나눠 담는다.
-    // 주소 검색(GET /api/addresses)에서 항목을 선택했으면 그 값을 쓰고,
-    // 직접 타이핑만 했다면(검색 결과를 고르지 않음) 기본값(광주 광산구)으로 채운다.
+    // GET /api/addresses에서 선택한 주소와 행정구역 코드를 그대로 담는다.
+    // 임의 기본 지역으로 대체하면 다른 지역 공고가 광산구 공고로 노출되므로,
+    // 화면 검증을 우회한 호출도 여기서 한 번 더 차단한다.
+    final bcode = _requiredAddressValue(draft.bcode);
+    final sigunguCode = _requiredAddressValue(draft.sigunguCode);
+    final sido = _requiredAddressValue(draft.sido);
+    final sigungu = _requiredAddressValue(draft.sigungu);
     return {
       'employerId': employerId,
       'title': draft.title,
@@ -84,10 +91,10 @@ class HttpJobPostingRepository implements JobPostingRepository {
       'pay': draft.payAmount,
       'addressBase': draft.location,
       'addressDetail': null,
-      'bcode': draft.bcode ?? _defaultBcode,
-      'sigunguCode': draft.sigunguCode ?? _defaultSigunguCode,
-      'sido': draft.sido ?? _defaultSido,
-      'sigungu': draft.sigungu ?? _defaultSigungu,
+      'bcode': bcode,
+      'sigunguCode': sigunguCode,
+      'sido': sido,
+      'sigungu': sigungu,
       'recruitCount': draft.capacity,
       'applicationDeadline': _toServerDateTime(draft.applicationDeadline),
     };
@@ -137,9 +144,11 @@ class HttpJobPostingRepository implements JobPostingRepository {
     final segments = location.split('/').where((s) => s.isNotEmpty).toList();
     return segments.isEmpty ? null : segments.last;
   }
-}
 
-const _defaultBcode = '2920011000';
-const _defaultSigunguCode = '29200';
-const _defaultSido = '광주광역시';
-const _defaultSigungu = '광산구';
+  String _requiredAddressValue(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      throw const ApiException(message: '검색 결과에서 근무 장소를 선택해 주세요.');
+    }
+    return value;
+  }
+}

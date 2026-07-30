@@ -89,7 +89,13 @@ class _JobPostingFormPageState extends State<JobPostingFormPage> {
     if (time == null || !mounted) return;
 
     setState(() {
-      _workStartAt = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+      _workStartAt = DateTime(
+        date.year,
+        date.month,
+        date.day,
+        time.hour,
+        time.minute,
+      );
       _workStartError = null;
     });
   }
@@ -115,7 +121,10 @@ class _JobPostingFormPageState extends State<JobPostingFormPage> {
     );
     if (date == null || !mounted) return;
 
-    final defaultEndTime = TimeOfDay(hour: (start.hour + 4) % 24, minute: start.minute);
+    final defaultEndTime = TimeOfDay(
+      hour: (start.hour + 4) % 24,
+      minute: start.minute,
+    );
     final time = await showTimePicker(
       context: context,
       initialTime: _workEndAt != null
@@ -125,7 +134,13 @@ class _JobPostingFormPageState extends State<JobPostingFormPage> {
     if (time == null || !mounted) return;
 
     setState(() {
-      _workEndAt = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+      _workEndAt = DateTime(
+        date.year,
+        date.month,
+        date.day,
+        time.hour,
+        time.minute,
+      );
       _workEndError = null;
     });
   }
@@ -153,8 +168,13 @@ class _JobPostingFormPageState extends State<JobPostingFormPage> {
     if (time == null || !mounted) return;
 
     setState(() {
-      _applicationDeadline =
-          DateTime(date.year, date.month, date.day, time.hour, time.minute);
+      _applicationDeadline = DateTime(
+        date.year,
+        date.month,
+        date.day,
+        time.hour,
+        time.minute,
+      );
       _deadlineError = null;
     });
   }
@@ -215,7 +235,9 @@ class _JobPostingFormPageState extends State<JobPostingFormPage> {
     );
 
     Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => JobPostingReviewPage(draft: draft)),
+      MaterialPageRoute<void>(
+        builder: (_) => JobPostingReviewPage(draft: draft),
+      ),
     );
   }
 
@@ -231,20 +253,28 @@ class _JobPostingFormPageState extends State<JobPostingFormPage> {
             TextFormField(
               key: const Key('employer-form-title'),
               controller: _titleController,
-              decoration: _fieldDecoration(label: '근무 내용 (필수)', helperText: '예: 반찬가게 포장 보조'),
+              decoration: _fieldDecoration(
+                label: '근무 내용 (필수)',
+                helperText: '예: 반찬가게 포장 보조',
+              ),
               textInputAction: TextInputAction.next,
               autovalidateMode: AutovalidateMode.onUserInteraction,
-              validator: (value) => validateRequiredText(value, message: '근무 내용을 입력해 주세요.'),
+              validator: (value) =>
+                  validateRequiredText(value, message: '근무 내용을 입력해 주세요.'),
             ),
             const SizedBox(height: 16),
             TextFormField(
               key: const Key('employer-form-description'),
               controller: _descriptionController,
-              decoration: _fieldDecoration(label: '상세 설명 (필수)', helperText: '할 일을 구체적으로 적어주세요'),
+              decoration: _fieldDecoration(
+                label: '상세 설명 (필수)',
+                helperText: '할 일을 구체적으로 적어주세요',
+              ),
               minLines: 2,
               maxLines: 4,
               autovalidateMode: AutovalidateMode.onUserInteraction,
-              validator: (value) => validateRequiredText(value, message: '상세 설명을 입력해 주세요.'),
+              validator: (value) =>
+                  validateRequiredText(value, message: '상세 설명을 입력해 주세요.'),
             ),
             const SizedBox(height: 16),
             _WorkAtField(
@@ -273,17 +303,23 @@ class _JobPostingFormPageState extends State<JobPostingFormPage> {
             const SizedBox(height: 16),
             _AddressSearchField(
               controller: _locationController,
-              onSelected: (address) => setState(() => _selectedAddress = address),
+              selectedAddress: _selectedAddress,
+              onSelected: (address) =>
+                  setState(() => _selectedAddress = address),
             ),
             const SizedBox(height: 20),
             Text('급여', style: Theme.of(context).textTheme.titleSmall),
             const SizedBox(height: 8),
             SegmentedButton<PayType>(
               segments: PayType.values
-                  .map((type) => ButtonSegment(value: type, label: Text(type.label)))
+                  .map(
+                    (type) =>
+                        ButtonSegment(value: type, label: Text(type.label)),
+                  )
                   .toList(),
               selected: {_payType},
-              onSelectionChanged: (selection) => setState(() => _payType = selection.first),
+              onSelectionChanged: (selection) =>
+                  setState(() => _payType = selection.first),
             ),
             const SizedBox(height: 12),
             TextFormField(
@@ -306,7 +342,10 @@ class _JobPostingFormPageState extends State<JobPostingFormPage> {
             TextFormField(
               key: const Key('employer-form-capacity'),
               controller: _capacityController,
-              decoration: _fieldDecoration(label: '모집 정원 (필수)', helperText: '숫자만 입력해요 (명)'),
+              decoration: _fieldDecoration(
+                label: '모집 정원 (필수)',
+                helperText: '숫자만 입력해요 (명)',
+              ),
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               autovalidateMode: AutovalidateMode.onUserInteraction,
@@ -352,16 +391,22 @@ class _JobPostingFormPageState extends State<JobPostingFormPage> {
 
 /// 근무 장소 입력란. 입력한 글자를 GET /api/addresses로 검색해서 드롭다운으로
 /// 후보를 보여준다. 후보를 고르면 도로명 주소로 채워지고, [onSelected]로
-/// 행정구역 코드 등 상세 정보를 부모에게 전달한다. 검색 결과를 고르지 않고
-/// 직접 입력만 해도 등록은 가능하다(필수 검증은 빈 문자열 여부만 본다).
+/// 행정구역 코드 등 상세 정보를 부모에게 전달한다. 지역 기반 공고 조회에
+/// 필요한 코드가 누락되지 않도록 반드시 검색 결과를 골라야 한다.
 class _AddressSearchField extends ConsumerStatefulWidget {
-  const _AddressSearchField({required this.controller, required this.onSelected});
+  const _AddressSearchField({
+    required this.controller,
+    required this.selectedAddress,
+    required this.onSelected,
+  });
 
   final TextEditingController controller;
+  final AddressSuggestion? selectedAddress;
   final ValueChanged<AddressSuggestion> onSelected;
 
   @override
-  ConsumerState<_AddressSearchField> createState() => _AddressSearchFieldState();
+  ConsumerState<_AddressSearchField> createState() =>
+      _AddressSearchFieldState();
 }
 
 class _AddressSearchFieldState extends ConsumerState<_AddressSearchField> {
@@ -403,7 +448,7 @@ class _AddressSearchFieldState extends ConsumerState<_AddressSearchField> {
   void _onTextChanged() {
     final keyword = widget.controller.text.trim();
     _debounce?.cancel();
-    if (keyword.isEmpty) {
+    if (keyword.length < 2) {
       _requestId++;
       setState(() {
         _suggestions = const [];
@@ -414,7 +459,10 @@ class _AddressSearchFieldState extends ConsumerState<_AddressSearchField> {
       return;
     }
     // 타이핑할 때마다 요청하지 않고, 잠깐 멈췄을 때만 검색한다.
-    _debounce = Timer(const Duration(milliseconds: 300), () => _search(keyword));
+    _debounce = Timer(
+      const Duration(milliseconds: 300),
+      () => _search(keyword),
+    );
   }
 
   Future<void> _search(String keyword) async {
@@ -450,6 +498,9 @@ class _AddressSearchFieldState extends ConsumerState<_AddressSearchField> {
 
   void _select(AddressSuggestion address) {
     widget.controller.text = address.roadAddress;
+    // controller listener가 선택된 전체 주소를 다시 검색하도록 예약한 타이머를
+    // 취소한다. 선택 한 번당 주소 API 요청도 한 번으로 끝나야 한다.
+    _debounce?.cancel();
     widget.controller.selection = TextSelection.collapsed(
       offset: widget.controller.text.length,
     );
@@ -508,11 +559,14 @@ class _AddressSearchFieldState extends ConsumerState<_AddressSearchField> {
       focusNode: _focusNode,
       decoration: _fieldDecoration(
         label: '근무 장소 (필수)',
-        helperText: '주소를 입력하면 검색 결과가 나와요',
+        helperText: '두 글자 이상 입력한 뒤 검색 결과에서 선택해 주세요',
       ),
       textInputAction: TextInputAction.next,
       autovalidateMode: AutovalidateMode.onUserInteraction,
-      validator: (value) => validateRequiredText(value, message: '근무 장소를 입력해 주세요.'),
+      validator: (value) => validateSelectedWorkLocation(
+        value,
+        selectedAddress: widget.selectedAddress,
+      ),
     ),
   );
 }
@@ -615,22 +669,46 @@ extension on DateTime {
   }
 }
 
-InputDecoration _fieldDecoration({required String label, String? helperText}) => InputDecoration(
-  labelText: label,
-  helperText: helperText,
-  border: const OutlineInputBorder(),
-  enabledBorder: const OutlineInputBorder(borderSide: BorderSide(color: Colors.black26)),
-  focusedBorder: const OutlineInputBorder(borderSide: BorderSide(color: blue, width: 2)),
-  errorBorder: const OutlineInputBorder(borderSide: BorderSide(color: _formError, width: 2)),
-  focusedErrorBorder: const OutlineInputBorder(borderSide: BorderSide(color: _formError, width: 2)),
-  errorStyle: const TextStyle(color: _formError, fontWeight: FontWeight.w600),
-);
+InputDecoration _fieldDecoration({required String label, String? helperText}) =>
+    InputDecoration(
+      labelText: label,
+      helperText: helperText,
+      border: const OutlineInputBorder(),
+      enabledBorder: const OutlineInputBorder(
+        borderSide: BorderSide(color: Colors.black26),
+      ),
+      focusedBorder: const OutlineInputBorder(
+        borderSide: BorderSide(color: blue, width: 2),
+      ),
+      errorBorder: const OutlineInputBorder(
+        borderSide: BorderSide(color: _formError, width: 2),
+      ),
+      focusedErrorBorder: const OutlineInputBorder(
+        borderSide: BorderSide(color: _formError, width: 2),
+      ),
+      errorStyle: const TextStyle(
+        color: _formError,
+        fontWeight: FontWeight.w600,
+      ),
+    );
 
 const _formError = Color(0xFFBA1A1A);
 
 String? validateRequiredText(String? value, {required String message}) {
   final trimmed = value?.trim() ?? '';
   return trimmed.isEmpty ? message : null;
+}
+
+String? validateSelectedWorkLocation(
+  String? value, {
+  required AddressSuggestion? selectedAddress,
+}) {
+  final requiredError = validateRequiredText(value, message: '근무 장소를 입력해 주세요.');
+  if (requiredError != null) return requiredError;
+  if (selectedAddress == null || selectedAddress.roadAddress != value!.trim()) {
+    return '검색 결과에서 근무 장소를 선택해 주세요.';
+  }
+  return null;
 }
 
 String? validatePositiveInteger(

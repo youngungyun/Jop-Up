@@ -1,7 +1,18 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jobup_flutter_proto/src/features/address/models/address.dart';
 import 'package:jobup_flutter_proto/src/features/employer/job_posting_form_page.dart';
 
 void main() {
+  const selectedAddress = AddressSuggestion(
+    roadAddress: '광주광역시 광산구 하남산단6번로 100',
+    jibunAddress: '광주광역시 광산구 하남동 1234',
+    zipCode: '62224',
+    bcode: '2920011000',
+    sigunguCode: '29200',
+    sido: '광주광역시',
+    sigungu: '광산구',
+  );
+
   group('validateRequiredText', () {
     test('빈 값이면 메시지를 반환한다', () {
       expect(validateRequiredText('', message: '필수입니다'), '필수입니다');
@@ -35,6 +46,42 @@ void main() {
     test('1 이상 숫자는 통과한다', () {
       expect(validate('1'), isNull);
       expect(validate('12000'), isNull);
+    });
+  });
+
+  group('validateSelectedWorkLocation', () {
+    test('빈 값은 근무 장소 입력 오류를 반환한다', () {
+      expect(
+        validateSelectedWorkLocation('', selectedAddress: null),
+        '근무 장소를 입력해 주세요.',
+      );
+    });
+
+    test('직접 입력만 하고 검색 결과를 고르지 않으면 오류를 반환한다', () {
+      expect(
+        validateSelectedWorkLocation('테스트 장소', selectedAddress: null),
+        '검색 결과에서 근무 장소를 선택해 주세요.',
+      );
+    });
+
+    test('검색 결과의 도로명 주소를 그대로 선택하면 통과한다', () {
+      expect(
+        validateSelectedWorkLocation(
+          selectedAddress.roadAddress,
+          selectedAddress: selectedAddress,
+        ),
+        isNull,
+      );
+    });
+
+    test('선택한 뒤 주소 문자열을 수정하면 다시 선택해야 한다', () {
+      expect(
+        validateSelectedWorkLocation(
+          '${selectedAddress.roadAddress} 수정',
+          selectedAddress: selectedAddress,
+        ),
+        '검색 결과에서 근무 장소를 선택해 주세요.',
+      );
     });
   });
 
