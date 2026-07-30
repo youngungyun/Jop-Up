@@ -44,13 +44,38 @@ class SchedulePage extends ConsumerWidget {
 
     // 좌우 여백을 ListView가 아니라 항목마다 준다. 달력 띠만 여백을 좁게 잡아
     // 날짜 한 칸이 Android 최소 터치 크기(48dp)를 넘게 하려는 것이다.
+    //
+    // 대기중 띠는 스크롤 밖에 두어 화면 맨 아래에 붙여 둔다. 목록 안에 있으면
+    // 스크롤을 내리는 순간 사라지는데, 자리가 났다는 소식은 언제든 보여야 한다.
+    return Column(
+      children: [
+        Expanded(
+          child: _scrollArea(
+            context,
+            ref,
+            selectedDate,
+            schedules,
+            calendarState,
+          ),
+        ),
+        const _WaitlistBanner(),
+      ],
+    );
+  }
+
+  Widget _scrollArea(
+    BuildContext context,
+    WidgetRef ref,
+    DateTime selectedDate,
+    List<Schedule> schedules,
+    AsyncValue<List<Schedule>> calendarState,
+  ) {
     return RefreshIndicator(
       onRefresh: () => ref.read(confirmedSchedulesProvider.notifier).refresh(),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.symmetric(vertical: AppSizing.pageTop),
         children: [
-          _gutter(const _WaitlistBanner()),
           _gutter(_MonthHeader(schedules: schedules)),
           const SizedBox(height: AppSizing.itemGap),
           Padding(
@@ -141,9 +166,7 @@ class _MonthHeader extends ConsumerWidget {
         ),
         const SizedBox(width: 12),
         Text(
-          ofMonth.isEmpty
-              ? '근무 없음'
-              : '${ofMonth.length}건 · ${wonLabel(total)}',
+          ofMonth.isEmpty ? '근무 없음' : '${ofMonth.length}건 · ${wonLabel(total)}',
           style: const TextStyle(color: blue, fontWeight: FontWeight.w800),
         ),
       ],
@@ -270,7 +293,8 @@ class _DayCell extends StatelessWidget {
     return Semantics(
       button: true,
       selected: isSelected,
-      label: '${date.month}월 ${date.day}일 $weekdayLabel요일'
+      label:
+          '${date.month}월 ${date.day}일 $weekdayLabel요일'
           '${hasSchedule ? ', 근무 있음' : ''}',
       child: InkWell(
         onTap: onTap,
@@ -505,12 +529,12 @@ class _CalendarError extends StatelessWidget {
   );
 }
 
-/// 대기중인 신청을 알리는 한 줄 띠. 누르면 상세 시트가 열린다.
+/// 화면 맨 아래에 붙어 있는 대기중 신청 띠. 누르면 상세 시트가 열린다.
 ///
-/// 대기중 카드를 화면 아래에 늘 펼쳐 두지 않는 이유는 달력이 주인공이어야
-/// 해서다. 그렇다고 서랍에 접어 두지도 않았다 — 수락 창이 짧은 알림이라
-/// 사용자가 열어보지 않으면 자리를 놓친다. 자리가 나면 띠 색과 문구가
-/// 바뀌어 화면을 열자마자 눈에 들어온다.
+/// 대기중 카드를 목록 안에 펼쳐 두지 않는 이유는 달력이 주인공이어야 해서다.
+/// 그렇다고 서랍에 접어 두지도 않았다 — 수락 창이 짧은 알림이라 사용자가
+/// 열어보지 않으면 자리를 놓친다. 스크롤과 무관하게 늘 같은 자리에 있고,
+/// 자리가 나면 색과 문구가 바뀌어 눈에 들어온다.
 class _WaitlistBanner extends ConsumerWidget {
   const _WaitlistBanner();
 
@@ -524,8 +548,15 @@ class _WaitlistBanner extends ConsumerWidget {
     final background = canAccept ? const Color(0xFF087A5B) : blueSoft;
     final foreground = canAccept ? Colors.white : const Color(0xFF042C53);
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSizing.itemGap),
+    return Container(
+      // 목록이 띠 밑으로 지나가므로, 배경을 깔아 글자가 겹쳐 보이지 않게 한다.
+      color: paper,
+      padding: const EdgeInsets.fromLTRB(
+        AppSizing.pageGutter,
+        8,
+        AppSizing.pageGutter,
+        12,
+      ),
       child: Material(
         color: background,
         borderRadius: BorderRadius.circular(14),
