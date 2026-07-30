@@ -126,6 +126,18 @@ Future<void> openBottomTab(WidgetTester tester, String label) {
 Future<void> openJobsTab(WidgetTester tester) =>
     openBottomTab(tester, '일자리 찾기');
 
+/// 대상을 화면 안으로 옮긴 뒤 누릅니다.
+///
+/// 글꼴·여백을 키운 뒤로는 예전에 한 화면에 들어왔던 버튼이 접힘선 아래로
+/// 밀려날 수 있습니다. 화면 밖 좌표를 그냥 누르면 아무 일도 일어나지 않고
+/// 뒤늦게 엉뚱한 단정문에서 실패하므로, 누르기 전에 항상 보이게 만듭니다.
+Future<void> tapVisible(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
 /// 스크롤 가능한 화면에서 대상 위젯을 찾을 때까지 이동합니다.
 Future<void> scrollTo(
   WidgetTester tester,

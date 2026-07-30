@@ -32,7 +32,7 @@ class _SchedulePageState extends State<SchedulePage> {
 
   @override
   Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+    padding: AppSizing.pagePadding,
     children: [
       const Text(
         '김영희님의 근무',
@@ -44,6 +44,9 @@ class _SchedulePageState extends State<SchedulePage> {
       const _CalendarCard(),
       const SizedBox(height: 16),
       SegmentedButton<ScheduleView>(
+        // 글꼴을 키우면 체크 아이콘까지 들어갈 폭이 없어 라벨이 두 줄로 접힌다.
+        // 어느 칸이 켜졌는지는 배경색으로 이미 드러나므로 아이콘을 뺀다.
+        showSelectedIcon: false,
         segments: const [
           ButtonSegment(value: ScheduleView.upcoming, label: Text('예정된 일')),
           ButtonSegment(value: ScheduleView.waiting, label: Text('대기중인 일')),
@@ -69,16 +72,20 @@ class _CalendarCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Card(
     child: Padding(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(AppSizing.cardPadding),
       child: Column(
         children: [
+          // 글꼴을 키우면 좁은 화면(320px)에서 두 문구가 부딪힌다.
+          // 건수는 그대로 두고 달 표시가 남는 폭만 쓰게 한다.
           const Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                '2026년 7월',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+              Expanded(
+                child: Text(
+                  '2026년 7월',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                ),
               ),
+              SizedBox(width: 8),
               Text(
                 '확정 3건',
                 style: TextStyle(color: blue, fontWeight: FontWeight.w700),
@@ -141,7 +148,7 @@ class _UpcomingSchedules extends StatelessWidget {
         Card(
           color: blue,
           child: Padding(
-            padding: const EdgeInsets.all(18),
+            padding: const EdgeInsets.all(AppSizing.cardPadding),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -249,7 +256,7 @@ class _WaitingSchedules extends ConsumerWidget {
         else
           const Card(
             child: Padding(
-              padding: EdgeInsets.all(18),
+              padding: EdgeInsets.all(AppSizing.cardPadding),
               child: Text('대기 중인 신청이 없어요.'),
             ),
           ),
@@ -314,7 +321,7 @@ class _WaitlistPreviewCard extends StatelessWidget {
     return Card(
       color: canAccept ? const Color(0xFF087A5B) : blue,
       child: Padding(
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.all(AppSizing.cardPadding),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -511,11 +518,16 @@ class _PastSchedulesContent extends StatelessWidget {
         Card(
           color: blueSoft,
           child: Padding(
-            padding: const EdgeInsets.all(18),
+            padding: const EdgeInsets.all(AppSizing.cardPadding),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('일한 횟수\n받은 돈 ${summary.totalPaidAmountLabel}'),
+                // 횟수는 그대로 두고 설명이 남는 폭만 쓰게 한다.
+                Expanded(
+                  child: Text(
+                    '일한 횟수\n받은 돈 ${summary.totalPaidAmountLabel}',
+                  ),
+                ),
+                const SizedBox(width: 12),
                 Text(
                   '${paidJobs.length}번',
                   style: const TextStyle(

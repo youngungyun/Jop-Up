@@ -141,11 +141,15 @@ Future<void> _openApplication(
     300,
     scrollable: find.byType(Scrollable).first,
   );
-  await tester.drag(find.byType(Scrollable).first, const Offset(0, -180));
   await tester.pumpAndSettle();
   await tester.tap(find.text(jobTitle).first);
   await tester.pumpAndSettle();
-  await tester.tap(find.widgetWithText(FilledButton, '이 일 신청하기'));
+
+  // 상세 바텀시트가 길어 신청 버튼이 접힘선 아래에 있을 수 있다.
+  final applyButton = find.widgetWithText(FilledButton, '이 일 신청하기');
+  await tester.ensureVisible(applyButton);
+  await tester.pumpAndSettle();
+  await tester.tap(applyButton);
   await tester.pumpAndSettle();
 }
 

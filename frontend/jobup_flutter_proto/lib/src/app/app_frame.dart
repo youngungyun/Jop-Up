@@ -24,13 +24,12 @@ class AppFrame extends ConsumerWidget {
     ];
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 520),
+        constraints: const BoxConstraints(maxWidth: 560),
         child: Scaffold(
           appBar: const JobUpBar(),
           body: IndexedStack(index: selectedTab.index, children: pages),
           bottomNavigationBar: NavigationBar(
             selectedIndex: selectedTab.index,
-            height: 72,
             labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
             onDestinationSelected: (value) =>
                 ref.read(appTabProvider.notifier).select(AppTab.values[value]),

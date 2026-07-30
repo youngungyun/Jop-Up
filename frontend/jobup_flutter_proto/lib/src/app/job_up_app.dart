@@ -13,6 +13,20 @@ class JobUpApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       initialRoute: AppRoutes.home,
       onGenerateRoute: AppRouter.onGenerateRoute,
+      // 글자 크기는 테마의 fontSize가 아니라 배율로 올린다. 화면 곳곳에 남아
+      // 있는 고정 fontSize까지 함께 커져야 한 벌로 맞기 때문이다.
+      builder: (context, child) {
+        final media = MediaQuery.of(context);
+        return MediaQuery(
+          data: media.copyWith(
+            textScaler: media.textScaler.clamp(
+              minScaleFactor: AppSizing.minTextScale,
+              maxScaleFactor: AppSizing.maxTextScale,
+            ),
+          ),
+          child: child!,
+        );
+      },
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(seedColor: blue, surface: paper),
@@ -51,12 +65,37 @@ class JobUpApp extends StatelessWidget {
             borderRadius: BorderRadius.all(Radius.circular(18)),
           ),
         ),
+        navigationBarTheme: const NavigationBarThemeData(
+          height: AppSizing.navBarHeight,
+          labelTextStyle: WidgetStatePropertyAll(
+            TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+          ),
+        ),
+        listTileTheme: const ListTileThemeData(
+          contentPadding: EdgeInsets.all(AppSizing.tilePadding),
+        ),
+        chipTheme: const ChipThemeData(
+          padding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          labelStyle: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+        ),
         filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
-            minimumSize: const Size.fromHeight(54),
+            minimumSize: const Size.fromHeight(AppSizing.buttonHeight),
             textStyle: const TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.w800,
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+          ),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(AppSizing.buttonHeight),
+            textStyle: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
             ),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(14),

@@ -15,9 +15,10 @@ void main() {
     expect(find.text('정산 내역'), findsOneWidget);
     expect(find.text('지금까지 받은 돈'), findsOneWidget);
     expect(find.text('486,000원'), findsOneWidget);
-    expect(find.text('신창동 꽃가게 포장'), findsOneWidget);
 
     await debugStep(tester, '정산 내역 한 건 상세 열기', () async {
+      // 목록이 길어 마지막 항목은 굴려야 만들어진다.
+      await scrollTo(tester, find.text('신창동 꽃가게 포장'));
       await tester.tap(find.text('신창동 꽃가게 포장'));
     });
 

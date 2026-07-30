@@ -41,8 +41,7 @@ void main() {
     expect(find.text('자리 났어요'), findsOneWidget);
     expect(find.text('지금 수락하면 근무가 확정돼요.'), findsOneWidget);
 
-    await tester.tap(find.text('근무 수락'));
-    await tester.pumpAndSettle();
+    await tapVisible(tester, find.text('근무 수락'));
     expect(find.text('근무를 수락할까요?'), findsOneWidget);
 
     await tester.tap(find.text('수락하기'));
