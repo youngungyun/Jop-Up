@@ -3,8 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/widgets/common_widgets.dart';
 import '../address/models/address.dart';
-import '../address/providers/address_providers.dart';
 import '../address/providers/interest_district_providers.dart';
+import '../address/widgets/address_search_dropdown.dart';
 
 class InterestDistrictPage extends ConsumerStatefulWidget {
   const InterestDistrictPage({
@@ -22,46 +22,7 @@ class InterestDistrictPage extends ConsumerStatefulWidget {
 }
 
 class _InterestDistrictPageState extends ConsumerState<InterestDistrictPage> {
-  final _searchController = TextEditingController();
-  List<AddressSuggestion> _searchResults = const [];
-  bool _isSearching = false;
-  String? _searchError;
   String _successMessage = '관심 지역을 저장했어요.';
-  int _requestId = 0;
-
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _search() async {
-    final keyword = _searchController.text.trim();
-    if (keyword.isEmpty || _isSearching) return;
-
-    final requestId = ++_requestId;
-    setState(() {
-      _isSearching = true;
-      _searchError = null;
-    });
-    try {
-      final results = await ref
-          .read(addressRepositoryProvider)
-          .search(keyword: keyword);
-      if (!mounted || requestId != _requestId) return;
-      setState(() {
-        _searchResults = results;
-        _isSearching = false;
-      });
-    } catch (_) {
-      if (!mounted || requestId != _requestId) return;
-      setState(() {
-        _searchResults = const [];
-        _isSearching = false;
-        _searchError = '주소를 검색하지 못했어요. 다시 시도해 주세요.';
-      });
-    }
-  }
 
   Future<void> _add(AddressSuggestion address) async {
     _successMessage = '${address.sido} ${address.sigungu}를 추가했어요.';
@@ -153,52 +114,7 @@ class _InterestDistrictPageState extends ConsumerState<InterestDistrictPage> {
                 ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 10),
-              TextField(
-                key: const Key('interest-district-search-field'),
-                controller: _searchController,
-                enabled: !isMutating,
-                textInputAction: TextInputAction.search,
-                onSubmitted: (_) => _search(),
-                decoration: InputDecoration(
-                  labelText: '도로명이나 지역 이름',
-                  hintText: '예: 광주 광산구',
-                  suffixIcon: IconButton(
-                    tooltip: '주소 검색',
-                    onPressed: isMutating || _isSearching ? null : _search,
-                    icon: const Icon(Icons.search),
-                  ),
-                ),
-              ),
-              if (_isSearching)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 20),
-                  child: Center(child: CircularProgressIndicator()),
-                )
-              else if (_searchError != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: Text(
-                    _searchError!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-                )
-              else if (_searchResults.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                for (final address in _searchResults)
-                  Card(
-                    child: ListTile(
-                      title: Text('${address.sido} ${address.sigungu}'),
-                      subtitle: Text(address.roadAddress),
-                      trailing: IconButton.filledTonal(
-                        tooltip: '${address.sido} ${address.sigungu} 관심 지역 추가',
-                        onPressed: isMutating ? null : () => _add(address),
-                        icon: const Icon(Icons.add_location_alt_outlined),
-                      ),
-                    ),
-                  ),
-              ],
+              AddressSearchDropdown(enabled: !isMutating, onSelected: _add),
               if (actionState.hasError)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),

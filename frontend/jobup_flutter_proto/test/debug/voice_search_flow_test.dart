@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jobup_flutter_proto/src/features/jobs/home_page.dart';
 import 'package:jobup_flutter_proto/src/features/jobs/models/job.dart';
+import 'package:jobup_flutter_proto/src/features/jobs/widgets/voice_assistant_mascot.dart';
+import 'package:jobup_flutter_proto/src/features/jobs/widgets/voice_record_button.dart';
 
 import 'debug_test_harness.dart';
 
@@ -15,16 +17,71 @@ void main() {
 
     expect(find.text('어떤 일을 찾으세요?'), findsOneWidget);
     expect(find.text('눌러서 말하기'), findsOneWidget);
+    expect(find.byKey(VoiceAssistantState.idle.imageKey), findsOneWidget);
 
-    await debugStep(tester, '음성 듣기 시작', () async {
-      await tester.tap(find.widgetWithText(FilledButton, '눌러서 말하기'));
-    });
+    await tester.tap(find.widgetWithText(FilledButton, '눌러서 말하기'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 220));
     expect(find.text('듣고 있어요…'), findsOneWidget);
+    expect(find.byKey(VoiceAssistantState.listening.imageKey), findsOneWidget);
+    expect(find.byKey(voiceListeningWaveKey), findsOneWidget);
 
-    await debugStep(tester, '음성 듣기 중지', () async {
-      await tester.tap(find.widgetWithText(FilledButton, '듣고 있어요…'));
-    });
+    List<double> waveMatrix() => List<double>.of(
+      tester
+          .widget<Transform>(find.byKey(voiceListeningWaveKey))
+          .transform
+          .storage,
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+    final firstWave = waveMatrix();
+    await tester.pump(const Duration(milliseconds: 170));
+    final nextWave = waveMatrix();
+    expect(nextWave, isNot(equals(firstWave)));
+
+    await tester.tap(find.widgetWithText(FilledButton, '듣고 있어요…'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 220));
     expect(find.text('눌러서 말하기'), findsOneWidget);
+    expect(find.byKey(VoiceAssistantState.idle.imageKey), findsOneWidget);
+  });
+
+  testWidgets('디버그 모션 미리보기에서 상황별 비서 상태를 확인할 수 있다', (tester) async {
+    await pumpDebugApp(tester);
+    await tester.tap(find.byKey(voiceSearchButtonKey));
+    await tester.pumpAndSettle();
+
+    for (final state in [
+      VoiceAssistantState.searching,
+      VoiceAssistantState.answering,
+      VoiceAssistantState.apology,
+    ]) {
+      await debugStep(tester, '${state.previewLabel} 모션 확인', () async {
+        await tester.tap(find.byKey(state.previewKey));
+      });
+      expect(find.byKey(state.imageKey), findsOneWidget);
+      expect(find.text(state.message), findsOneWidget);
+    }
+  });
+
+  testWidgets('대기 상태 캐릭터는 진입 모션 뒤에도 작게 계속 움직인다', (tester) async {
+    await pumpDebugApp(tester);
+    await tester.tap(find.byKey(voiceSearchButtonKey));
+    await tester.pumpAndSettle();
+
+    List<double> motionMatrix() => List<double>.of(
+      tester
+          .widget<Transform>(find.byKey(VoiceAssistantState.idle.motionKey))
+          .transform
+          .storage,
+    );
+
+    await tester.pump(const Duration(milliseconds: 1300));
+    await tester.pump(const Duration(milliseconds: 240));
+    final firstMotion = motionMatrix();
+    await tester.pump(const Duration(milliseconds: 240));
+    final nextMotion = motionMatrix();
+
+    expect(nextMotion, isNot(equals(firstMotion)));
   });
 
   testWidgets('추천 문장을 선택하면 신청 가능 필터가 적용된다', (tester) async {
