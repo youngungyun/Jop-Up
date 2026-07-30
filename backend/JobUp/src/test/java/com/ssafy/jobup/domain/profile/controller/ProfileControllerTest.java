@@ -1,6 +1,6 @@
 package com.ssafy.jobup.domain.profile.controller;
 
-import com.ssafy.jobup.domain.auth.jwt.JwtProvider;
+import com.ssafy.jobup.global.security.AccessTokenVerifier;
 import com.ssafy.jobup.domain.profile.dto.response.CertificationResponse;
 import com.ssafy.jobup.domain.profile.dto.response.ExperienceResponse;
 import com.ssafy.jobup.domain.profile.dto.response.IntroductionResponse;
@@ -68,7 +68,7 @@ class ProfileControllerTest {
 
     // SecurityConfig 의 JwtAuthenticationFilter 가 요구하는 의존성
     @MockitoBean
-    private JwtProvider jwtProvider;
+    private AccessTokenVerifier accessTokenVerifier;
 
     /**
      * @WebMvcTest 슬라이스에는 @AuthenticationPrincipal 을 처리하는

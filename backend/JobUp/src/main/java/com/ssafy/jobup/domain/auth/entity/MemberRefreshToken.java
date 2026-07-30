@@ -7,7 +7,6 @@ import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.Instant;
 
@@ -48,8 +47,30 @@ public class MemberRefreshToken {
         this.expiresAt = expiresAt;
     }
 
+    /**
+     * 이 토큰이 재발급에 쓸 수 있는 상태인지 확인한다. 쓸 수 없으면 예외를 던진다.
+     * <p>
+     * 만료된 경우에는 다시 쓰이지 않도록 폐기까지 함께 처리한다.
+     * 호출자가 상태를 꺼내 판단하지 않도록 엔티티가 직접 불변식을 지킨다.
+     *
+     * @throws UnusableRefreshTokenException 이미 폐기되었거나 만료된 토큰
+     */
+    public void ensureUsable(Instant now) {
+        if (isRevoked()) {
+            throw new UnusableRefreshTokenException("already revoked");
+        }
+        if (expiresAt.isBefore(now)) {
+            revoke(now);
+            throw new UnusableRefreshTokenException("expired");
+        }
+    }
+
     public boolean isExpired() {
-        return expiresAt.isBefore(Instant.now());
+        return isExpired(Instant.now());
+    }
+
+    public boolean isExpired(Instant now) {
+        return expiresAt.isBefore(now);
     }
 
     public boolean isRevoked() {
@@ -57,6 +78,10 @@ public class MemberRefreshToken {
     }
 
     public void revoke() {
-        this.revokedAt = Instant.now();
+        revoke(Instant.now());
+    }
+
+    public void revoke(Instant now) {
+        this.revokedAt = now;
     }
 }

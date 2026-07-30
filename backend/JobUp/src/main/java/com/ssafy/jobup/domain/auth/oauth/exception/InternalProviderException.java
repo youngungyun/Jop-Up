@@ -1,6 +1,6 @@
 package com.ssafy.jobup.domain.auth.oauth.exception;
 
-import com.ssafy.jobup.domain.auth.TokenPrefixer;
+import com.ssafy.jobup.global.util.TokenPrefixer;
 
 public class InternalProviderException extends OAuthException {
     public InternalProviderException(String token) {
