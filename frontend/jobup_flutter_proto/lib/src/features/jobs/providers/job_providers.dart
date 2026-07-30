@@ -22,6 +22,7 @@ final jobRepositoryProvider = Provider<JobRepository>((ref) {
   return HttpJobRepository(
     apiClient: ref.watch(apiClientProvider),
     memberId: memberId,
+    demoSigunguCode: config.demoJobSigunguCode,
   );
 }, name: 'jobRepositoryProvider');
 

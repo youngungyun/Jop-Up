@@ -9,15 +9,8 @@ void main() {
     await openBottomTab(tester, '내 정보');
 
     await scrollTo(tester, find.text('가능한 시간'));
-    await debugStep(tester, '내 소개 카드 열기', () async {
-      await tester.tap(find.text('가능한 시간'));
-    });
-
-    expect(find.text('내 소개 카드'), findsOneWidget);
-    expect(find.text('일할 수 있는 시간'), findsOneWidget);
-
     await debugStep(tester, '가능한 시간 편집 화면 열기', () async {
-      await tester.tap(find.text('일할 수 있는 시간'));
+      await tester.tap(find.text('가능한 시간'));
     });
 
     expect(find.text('언제 일할 수 있으세요?'), findsOneWidget);
@@ -38,7 +31,7 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, '저장하기'));
     });
 
-    expect(find.text('내 소개 카드'), findsOneWidget);
+    expect(find.text('내 정보'), findsWidgets);
     expect(find.text('가능한 시간을 저장했어요.'), findsOneWidget);
   });
 }

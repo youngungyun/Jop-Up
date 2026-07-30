@@ -9,16 +9,24 @@ import 'job_repository.dart';
 /// - type: 업종 필드가 아직 없다 → '단기'
 /// - JobFilter.available: 자격 조건(F04·F10)이 미구현이라 모두 신청 가능으로 본다
 class HttpJobRepository implements JobRepository {
-  const HttpJobRepository({required this.apiClient, required this.memberId});
+  const HttpJobRepository({
+    required this.apiClient,
+    required this.memberId,
+    this.demoSigunguCode = '',
+  });
 
   final ApiClient apiClient;
   final int memberId;
+  final String demoSigunguCode;
 
   @override
   Future<List<Job>> getJobs({JobFilter filter = JobFilter.all}) async {
+    final useDemoFeed = demoSigunguCode.isNotEmpty;
     final response = await apiClient.get(
-      '/api/job-posts/feed',
-      query: {'memberId': memberId},
+      useDemoFeed ? '/api/job-posts' : '/api/job-posts/feed',
+      query: useDemoFeed
+          ? {'sigunguCode': demoSigunguCode}
+          : {'memberId': memberId},
     );
     final data = response.data;
     if (data is! List) return const [];
