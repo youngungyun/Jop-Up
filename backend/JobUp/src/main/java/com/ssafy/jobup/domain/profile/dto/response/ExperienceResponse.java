@@ -7,9 +7,9 @@ public record ExperienceResponse(
 
         @Schema(description = "경력 ID")
         Long experienceId,
-        @Schema(description = "경력 설명")
+        @Schema(description = "경력 세부 사항")
         String details,
-        @Schema(description = "경력 개월수")
+        @Schema(description = "근무 개월")
         Integer workMonth
 ) {
 }
