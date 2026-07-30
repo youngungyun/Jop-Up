@@ -19,71 +19,34 @@ class JobCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Text(
+              '${job.day}  ·  ${job.district}',
+              style: const TextStyle(
+                color: blue,
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(job.title, style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 4),
+            Text(job.time),
+            const Divider(height: 26),
             Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Container(
-                  width: 50,
-                  height: 50,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: blueSoft,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
+                // 금액을 키운 만큼 좁은 화면(320px)에서 오른쪽 정보와 부딪힌다.
+                // 남는 폭만 쓰도록 두고, 모자라면 줄바꿈하게 한다.
+                Expanded(
                   child: Text(
-                    job.type,
+                    job.pay,
                     style: const TextStyle(
-                      color: blue,
+                      fontSize: 25,
                       fontWeight: FontWeight.w900,
                     ),
                   ),
                 ),
                 const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${job.day}  ·  ${job.district}',
-                        style: const TextStyle(
-                          color: blue,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        job.title,
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: 4),
-                      Text(job.time),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const Divider(height: 26),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      job.pay,
-                      style: const TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    const Text(
-                      '일 끝나면 바로 지급',
-                      style: TextStyle(fontSize: 12, color: muted),
-                    ),
-                  ],
-                ),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [

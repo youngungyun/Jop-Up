@@ -15,4 +15,6 @@ public interface MemberRefreshTokenRepository extends JpaRepository<MemberRefres
         WHERE rt.member.id = :memberId AND rt.tokenHash = :tokenHash            
     """)
     Optional<MemberRefreshToken> findByMemberIdAndTokenHash(Long memberId, String tokenHash);
+
+    Optional<MemberRefreshToken> findByTokenHash(String tokenHash);
 }

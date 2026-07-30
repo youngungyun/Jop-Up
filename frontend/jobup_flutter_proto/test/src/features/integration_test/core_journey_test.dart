@@ -4,15 +4,29 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:jobup_flutter_proto/src/app/app_frame.dart';
 import 'package:jobup_flutter_proto/src/app/app_router.dart';
+import 'package:jobup_flutter_proto/src/features/address/data/interest_district_repository.dart';
+import 'package:jobup_flutter_proto/src/features/address/data/mock_address_repository.dart';
+import 'package:jobup_flutter_proto/src/features/address/models/address.dart';
+import 'package:jobup_flutter_proto/src/features/address/models/interest_district.dart';
+import 'package:jobup_flutter_proto/src/features/address/providers/address_providers.dart';
+import 'package:jobup_flutter_proto/src/features/address/providers/interest_district_providers.dart';
 import 'package:jobup_flutter_proto/src/features/auth/login_page.dart';
 import 'package:jobup_flutter_proto/src/features/jobs/data/mock_job_repository.dart';
+import 'package:jobup_flutter_proto/src/features/jobs/home_page.dart';
 import 'package:jobup_flutter_proto/src/features/jobs/providers/job_providers.dart';
 
 void main() {
   Widget createTestApp() {
+    final interestDistrictRepository = _MemoryInterestDistrictRepository();
     return ProviderScope(
       overrides: [
         jobRepositoryProvider.overrideWithValue(const MockJobRepository()),
+        addressRepositoryProvider.overrideWithValue(
+          const MockAddressRepository(),
+        ),
+        interestDistrictRepositoryProvider.overrideWithValue(
+          interestDistrictRepository,
+        ),
       ],
       child: const MaterialApp(
         onGenerateRoute: AppRouter.onGenerateRoute,
@@ -26,41 +40,62 @@ void main() {
       WidgetTester tester,
     ) async {
       await tester.pumpWidget(createTestApp());
+      await tester.pumpAndSettle();
 
       // 로그인 화면에서 '회원가입' 버튼 탭
       await tester.tap(find.text('회원가입'));
       await tester.pumpAndSettle();
 
-      // 회원가입 페이지에서 '카카오로 회원가입' 탭
+      // 회원가입 페이지에서 구직자 역할을 선택한 뒤 '카카오로 회원가입' 탭
       expect(find.text('카카오로 회원가입'), findsOneWidget);
+      await tester.tap(find.text('구직자'));
+      await tester.pumpAndSettle();
+
       await tester.tap(find.text('카카오로 회원가입'));
-      await tester.pumpAndSettle();
-
-      // 역할 선택 페이지 (구직자 선택)
-      expect(find.text('일을 구해요'), findsOneWidget);
-      await tester.tap(find.text('일을 구해요'));
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text('구직자로 계속하기'));
       await tester.pumpAndSettle();
 
       // 구직자 정보 입력 폼
       expect(find.text('구직자 정보 입력'), findsOneWidget);
 
-      // 이름, 전화번호 입력
-      await tester.enterText(find.byType(TextFormField).first, '문성준');
-      await tester.enterText(find.byType(TextFormField).last, '01012345678');
+      // 이름 입력
+      await tester.enterText(find.byType(TextFormField), '문성준');
 
       await tester.tap(find.text('가입 완료'));
       await tester.pumpAndSettle();
 
-      // 완료 후 구직자 홈(AppFrame) 진입 확인
+      // 가입 API 완료 후 관심 지역을 별도 등록한다.
+      expect(find.text('관심 지역 등록'), findsOneWidget);
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, '관심 지역 등록 완료'),
+            )
+            .onPressed,
+        isNull,
+      );
+
+      await tester.enterText(
+        find.byKey(const Key('interest-district-search-field')),
+        '광주',
+      );
+      await tester.tap(find.byTooltip('주소 검색'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('광주광역시 광산구 관심 지역 추가').first);
+      await tester.pumpAndSettle();
+
+      await tester.drag(find.byType(ListView), const Offset(0, -1000));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('관심 지역 등록 완료'));
+      await tester.pumpAndSettle();
+
+      // 관심 지역 등록 완료 후 구직자 홈(AppFrame) 진입 확인
       expect(find.byType(AppFrame), findsOneWidget);
-      expect(find.textContaining('좋은 일 찾아볼까요?'), findsOneWidget);
+      expect(find.text('3개의 일자리를 찾았어요'), findsOneWidget);
     });
 
     testWidgets('2. 공고 목록 조회 및 상세 화면 신청 흐름', (WidgetTester tester) async {
       await tester.pumpWidget(createTestApp());
+      await tester.pumpAndSettle();
 
       // 카카오 로그인(바로 구직자로 로그인됨)
       await tester.tap(find.text('카카오로 로그인'));
@@ -108,18 +143,13 @@ void main() {
 
     testWidgets('3. AI 일자리 도우미 자연어 검색 흐름', (WidgetTester tester) async {
       await tester.pumpWidget(createTestApp());
+      await tester.pumpAndSettle();
 
       await tester.tap(find.text('카카오로 로그인'));
       await tester.pumpAndSettle();
 
-      // 말로 일자리 찾아보기 탭 (스크롤 필요할 수 있음)
-      final voiceBtn = find.text('말로 일자리 찾아보기');
-      await tester.dragUntilVisible(
-        voiceBtn,
-        find.byType(Scrollable).first,
-        const Offset(0, -300),
-      );
-      await tester.tap(voiceBtn);
+      // 목록 위에 떠 있는 음성 검색 버튼 탭
+      await tester.tap(find.byKey(voiceSearchButtonKey));
       await tester.pumpAndSettle();
 
       // AI 바텀시트 열림 확인
@@ -134,4 +164,40 @@ void main() {
       expect(find.byType(AppFrame), findsOneWidget);
     });
   });
+}
+
+class _MemoryInterestDistrictRepository implements InterestDistrictRepository {
+  final _districts = <InterestDistrict>[];
+
+  @override
+  Future<List<InterestDistrict>> getInterestDistricts({
+    required int memberId,
+  }) async {
+    return List.unmodifiable(_districts);
+  }
+
+  @override
+  Future<InterestDistrict> addInterestDistrict({
+    required int memberId,
+    required AddressSuggestion address,
+  }) async {
+    final existing = _districts.where(
+      (district) => district.sigunguCode == address.sigunguCode,
+    );
+    if (existing.isNotEmpty) return existing.first;
+
+    final district = InterestDistrict(
+      id: _districts.length + 1,
+      sigunguCode: address.sigunguCode,
+      sido: address.sido,
+      sigungu: address.sigungu,
+    );
+    _districts.add(district);
+    return district;
+  }
+
+  @override
+  Future<void> deleteInterestDistrict({required int id}) async {
+    _districts.removeWhere((district) => district.id == id);
+  }
 }
