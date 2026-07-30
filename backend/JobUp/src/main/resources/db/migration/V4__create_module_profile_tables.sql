@@ -92,14 +92,14 @@ CREATE TABLE work_time (
     sort_order INT NOT NULL DEFAULT 0 COMMENT '정렬 순서 맞추기 위한 컬럼',
     day_type VARCHAR(20) NOT NULL COMMENT '요일 구분 (평일/토요일/일요일)',
     start_time TIME NOT NULL COMMENT '시간대의 시작 시간(하루 전체면 00:00)',
-    end_time TIME NOT NULL COMMENT '시간대의 끝 시간(하루 전체면 24:00)',
+    end_time TIME NOT NULL COMMENT '시간대의 끝 시간(하루 전체면 23:59:59). 엔티티가 LocalTime이라 24:00은 쓸 수 없다',
     PRIMARY KEY (id),
     CONSTRAINT ck_day_type
         CHECK (day_type IN ('WEEKDAY', 'SATURDAY', 'SUNDAY')),
     CONSTRAINT ck_work_time_start_range
-        CHECK (start_time >= '00:00:00' AND start_time <= '24:00:00'),
+        CHECK (start_time >= '00:00:00' AND start_time < '24:00:00'),
     CONSTRAINT ck_work_time_end_range
-        CHECK (end_time >= '00:00:00' AND end_time <= '24:00:00')
+        CHECK (end_time >= '00:00:00' AND end_time < '24:00:00')
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4
   COLLATE = utf8mb4_unicode_ci
