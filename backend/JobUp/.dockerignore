@@ -1,0 +1,7 @@
+.gradle
+.idea
+build
+docker-compose.yaml
+README.md
+src/test
+*.iml
