@@ -13,7 +13,7 @@ pipeline {
     parameters {
         booleanParam(
             name: 'DISTRIBUTE_MOBILE',
-            defaultValue: false,
+            defaultValue: true,
             description: 'Upload the signed APK to Firebase App Distribution.'
         )
     }
@@ -193,6 +193,7 @@ pipeline {
 
         stage('Firebase App Distribution') {
             when {
+                beforeAgent true
                 expression { params.DISTRIBUTE_MOBILE }
             }
             agent {
