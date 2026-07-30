@@ -2,6 +2,8 @@ package com.ssafy.jobup.domain.profile.controller;
 
 import com.ssafy.jobup.domain.profile.exception.AlreadyRegisteredProfileCertificationException;
 import com.ssafy.jobup.domain.profile.exception.ProfileCertificationNotFoundException;
+import com.ssafy.jobup.domain.profile.exception.ProfileExperienceNotFoundException;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -29,6 +31,17 @@ public class ProfileExceptionHandler {
                 HttpStatus.NOT_FOUND, "등록되지 않은 자격증입니다."
         );
         problem.setTitle("Unregistered Certification");
+        return problem;
+    }
+
+    @ExceptionHandler(ProfileExperienceNotFoundException.class)
+    public ProblemDetail handleProfileExperienceNotFoundException(
+            ProfileExperienceNotFoundException exception
+    ) {
+        var problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.NOT_FOUND, "등록되지 않은 경력입니다."
+        );
+        problem.setTitle("Unregistered Experience");
         return problem;
     }
 }

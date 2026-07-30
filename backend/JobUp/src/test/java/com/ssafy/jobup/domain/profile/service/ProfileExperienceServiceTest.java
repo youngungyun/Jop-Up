@@ -6,6 +6,7 @@ import com.ssafy.jobup.domain.member.entity.MemberStatus;
 import com.ssafy.jobup.domain.member.repository.MemberRepository;
 import com.ssafy.jobup.domain.profile.dto.response.ExperienceResponse;
 import com.ssafy.jobup.domain.profile.entity.ProfileExperience;
+import com.ssafy.jobup.domain.profile.exception.ProfileExperienceNotFoundException;
 import com.ssafy.jobup.domain.profile.repository.ProfileExperienceRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -17,16 +18,21 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
 class ProfileExperienceServiceTest {
 
     private static final Long MEMBER_ID = 1L;
+    private static final Long EXPERIENCE_ID = 10L;
 
     @Mock
     private ProfileExperienceRepository profileExperienceRepository;
@@ -81,6 +87,31 @@ class ProfileExperienceServiceTest {
         assertThat(saved.getMember()).isEqualTo(member);
         assertThat(saved.getDetails()).isEqualTo("백엔드 개발");
         assertThat(saved.getWorkMonth()).isEqualTo(12);
+    }
+
+    @Test
+    @DisplayName("removeMemberExperience - 본인 소유 경력이면 해당 레코드를 삭제한다")
+    void removeMemberExperience_ownedByMember_deletesProfileExperience() {
+        Member member = createMember(MEMBER_ID);
+        ProfileExperience existing = createProfileExperience(EXPERIENCE_ID, member, "백엔드 개발", 12);
+        given(profileExperienceRepository.findByIdAndMemberId(EXPERIENCE_ID, MEMBER_ID))
+                .willReturn(Optional.of(existing));
+
+        experienceService.removeMemberExperience(MEMBER_ID, EXPERIENCE_ID);
+
+        verify(profileExperienceRepository).delete(existing);
+    }
+
+    @Test
+    @DisplayName("removeMemberExperience - 존재하지 않거나 본인 소유가 아니면 예외를 던지고 삭제하지 않는다")
+    void removeMemberExperience_notFound_throwsAndDoesNotDelete() {
+        given(profileExperienceRepository.findByIdAndMemberId(EXPERIENCE_ID, MEMBER_ID))
+                .willReturn(Optional.empty());
+
+        assertThatThrownBy(() -> experienceService.removeMemberExperience(MEMBER_ID, EXPERIENCE_ID))
+                .isInstanceOf(ProfileExperienceNotFoundException.class);
+
+        verify(profileExperienceRepository, never()).delete(any());
     }
 
     private ProfileExperience createProfileExperience(Long id, Member member, String details, Integer workMonth) {

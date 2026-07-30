@@ -106,4 +106,19 @@ public class ProfileController {
                 principal.memberId(), request.details(), request.workMonth()
         );
     }
+
+    @Operation(summary = "사용자가 추가한 경력 삭제(액세스 토큰 필요)")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "삭제 성공"),
+            @ApiResponse(responseCode = "404", description = "삭제하려는 경력 없음")
+    })
+    @DeleteMapping("/experience/{experienceId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void removeMemberExperience(
+            @PathVariable Long experienceId,
+            @AuthenticationPrincipal UserPrincipal principal
+    ) {
+        experienceService.removeMemberExperience(
+                principal.memberId(), experienceId);
+    }
 }
