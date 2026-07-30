@@ -2,13 +2,26 @@
 
 중장년 사용자가 동네 일자리를 탐색하고 신청한 뒤 일정·알림·프로필을 관리하는 흐름을 검증하기 위한 **Android 전용 Flutter UI 프로토타입**임.
 
-현재 화면 데이터, 사용자, 신청 결과, 음성 검색, 일정, 알림, 정산 정보는 Mock Repository 또는 화면 메모리 상태로 동작함. 앱을 다시 실행하면 변경 내용이 초기화됨. 실제 API를 연결하기 위한 네트워크 클라이언트, 공고·신청 Repository 인터페이스, 토큰 저장 인터페이스는 마련했지만 운영 서버와 보안 저장소는 아직 연결하지 않았음.
+기능마다 서버 연동 정도가 다름. 아래 표가 현재 상태임.
+
+| 기능 | Repository | 상태 |
+| --- | --- | --- |
+| 인증 (카카오·네이버 로그인, 회원가입) | `HttpAuthRepository` | **서버 연동됨.** 실제 OAuth SDK와 백엔드 JWT 사용 |
+| 공고 목록 | `HttpJobRepository` | **서버 연동됨.** 시군구 코드 기준 조회 |
+| 공고 등록·관리 (구인자) | `HttpJobPostingRepository` | **서버 연동됨** |
+| 주소 검색 | `HttpAddressRepository` | **서버 연동됨** |
+| 공고 신청·대기열 | Mock | 미연동 |
+| 일정, 알림, 정산, 출퇴근, 설문, 프로필 | Mock 또는 화면 메모리 | 미연동 |
+
+Mock으로 동작하는 기능은 앱을 다시 실행하면 변경 내용이 초기화됨. 음성 인식, 푸시 알림, 실제 결제는 구현되어 있지 않음.
+
+인증 토큰은 `SecureAuthTokenStorage`(`flutter_secure_storage`)에 저장함. Mock 인증 모드에서는 `MemoryAuthTokenStorage`로 대체됨.
 
 ## 현재 구현 범위
 
-- 홈과 지역 안내
+- 공고 목록 전용 홈 화면 (필터칩 + 카드 목록)
 - 오늘·오전·신청 가능 일자리 필터
-- 음성 검색 UI 모형
+- 목록 위에 떠 있는 음성 검색 버튼 (드래그로 위치 이동)
 - 일자리 상세와 신청 전 확인
 - 신청 결과의 확정·대기 순번·신청 불가 분기
 - 신청 취소 확인, 오류 재시도, 중복 요청 방지
@@ -24,14 +37,14 @@
 - 잡업 로그인 화면과 카카오·네이버 OAuth 로그인·회원가입 선택
 - 최초 회원가입의 구직자·구인자 역할 선택과 역할별 정보 입력
 - 회원가입 필수값·입력 형식 검증과 항목별 오류 테두리·안내 문구
-- 구인자 전화번호 SMS 인증 UI와 3분 만료·재전송·인증 확인 흐름
-- 메모리 세션 기반 로그인·로그아웃 및 역할별 시작 화면 분리
+- 세션 복원과 역할별 시작 화면 분리
 - 로그인 화면에서 구직자·구인자 역할을 먼저 선택한 뒤 로그인하는 기능
 - 구인자 홈 화면과 "내 공고" 목록(로딩·빈 상태·오류·재시도)
 - 공고 작성 폼(근무 시작·종료 일시, 장소, 급여, 정원, 선택 자격 조건·신뢰 점수 하한)과 등록 전 확인 화면
 - 공고 상세, 확정자 명단 표시, 마감·취소(확인 다이얼로그와 처리 중 중복 요청 방지)
-
-카카오·네이버 버튼은 현재 화면 흐름 검증을 위한 메모리 세션만 생성함. 실제 OAuth 인증, 운영 API 연동, 보안 토큰 저장, 음성 인식, 푸시 알림, 결제·정산, 영구 데이터 저장은 구현되어 있지 않음.
+- QR 출퇴근 인증 화면과 구인자 QR 표시
+- 정산 내역, 퇴근 후 근로자 설문
+- 잡업 로고 기반 앱 아이콘·스플래시와 세션 확인 중 로고 화면
 
 ## 실행 방법
 
@@ -50,6 +63,12 @@
 flutter pub get
 flutter devices
 flutter run
+```
+
+카카오·네이버 키가 없거나 백엔드를 띄우지 않은 채로 화면만 확인하려면 Mock 인증 모드로 실행함. 로그인 버튼을 누르면 OAuth 없이 바로 홈으로 진입함. 릴리스 빌드에서는 이 값이 무시됨.
+
+```powershell
+flutter run --dart-define=USE_MOCK_AUTH=true
 ```
 
 API 기본 주소는 Android 에뮬레이터에서 로컬 Spring 서버에 접근할 수 있는 `http://10.0.2.2:8080`임. 다른 개발 서버를 사용할 때는 빌드 환경값으로 주입함.
@@ -90,7 +109,9 @@ JobUpApp
          └─ 공고 상세 → 확정자 명단 · 마감 · 취소
 ```
 
-`AuthGate`는 로그인 세션 상태를 구독하여 로그아웃 상태에는 잡업 OAuth 로그인 화면을 표시함. 기존 사용자는 로그인 화면에서 구직자·구인자 역할을 먼저 선택한 뒤 카카오·네이버 로그인으로 진입함. 실제 서버 연동 전까지는 OAuth 콜백이 계정의 역할을 판정하는 대신, 화면에서 고른 값을 그대로 세션 role로 사용함. 신규 사용자는 회원가입 화면에서 OAuth 계정을 선택한 뒤 최초 1회 역할을 정함. 구직자는 이름·연락처, 구인자는 성명·SMS 전화번호 인증과 선택 사업자 정보를 입력한 뒤 역할별 시작 화면으로 이동함. 별도 잡업 계정·비밀번호는 제공하지 않음. 현재 OAuth와 SMS 버튼은 화면 흐름 검증용 메모리 동작이며, 세션은 앱 실행 중에만 유지되고 로그아웃하면 즉시 로그인 화면으로 돌아감.
+`AuthGate`는 로그인 세션 상태를 구독하여 로그아웃 상태에는 잡업 OAuth 로그인 화면을 표시함. 기존 사용자는 로그인 화면에서 구직자·구인자 역할을 먼저 선택한 뒤 카카오·네이버 로그인으로 진입함. 신규 사용자는 회원가입 화면에서 OAuth 계정을 선택한 뒤 최초 1회 역할을 정함. 구직자는 이름, 구인자는 성명과 선택 사업자 정보를 입력한 뒤 역할별 시작 화면으로 이동함. 별도 잡업 계정·비밀번호는 제공하지 않음.
+
+소셜 SDK가 받아온 토큰을 백엔드에 넘기면 백엔드가 자체 JWT(access·refresh)를 발급하고, 앱은 이를 보안 저장소에 보관함. 앱을 다시 켜면 `AuthSessionController.build()`가 저장된 토큰으로 세션을 복원하며, 그동안 `AuthStage.loading` 화면(잡업 로고)이 표시됨. 아직 가입하지 않은 계정은 백엔드가 signup 토큰을 돌려주고 역할·정보 입력 단계로 이어짐.
 
 구인자 시작 화면(`EmployerHomePage`)은 등록한 공고 목록을 보여주고, 공고 작성·등록 전 확인·상세·마감·취소까지 기능 내부에서 자체적으로 화면을 전환함. 중앙 라우팅(`AppRouter`)에는 아직 등록하지 않았으며, 이유는 "중앙 라우팅" 절에서 설명함.
 
@@ -104,61 +125,26 @@ JobUpApp
 lib/
 ├─ main.dart
 └─ src/
-   ├─ app/
-   │  ├─ job_up_app.dart
-   │  ├─ app_frame.dart
-   │  ├─ app_router.dart
-   │  ├─ app_providers.dart
-   │  └─ app_tab_controller.dart
-   ├─ core/
-   │  ├─ config/app_config.dart
-   │  ├─ network/api_client.dart
-   │  └─ theme/app_theme.dart
+   ├─ app/          job_up_app · app_frame · app_router · app_providers · app_tab_controller
+   ├─ core/         config/app_config · network/api_client · theme/app_theme
    ├─ features/
-   │  ├─ auth/
-   │  │  ├─ auth_session.dart
-   │  │  ├─ login_page.dart
-   │  │  └─ data/auth_token_storage.dart
-   │  ├─ employer/
-   │  │  ├─ employer_home_page.dart
-   │  │  ├─ job_posting_form_page.dart
-   │  │  ├─ job_posting_review_page.dart
-   │  │  ├─ job_posting_detail_page.dart
-   │  │  ├─ data/
-   │  │  │  ├─ job_posting_repository.dart
-   │  │  │  ├─ mock_job_posting_repository.dart
-   │  │  │  └─ mock_job_postings.dart
-   │  │  ├─ models/job_posting.dart
-   │  │  ├─ providers/employer_job_posting_providers.dart
-   │  │  └─ widgets/job_posting_card.dart
-   │  ├─ jobs/
-   │  │  ├─ home_page.dart
-   │  │  ├─ job_application_flow.dart
-   │  │  ├─ data/
-   │  │  │  ├─ job_application_repository.dart
-   │  │  │  ├─ job_repository.dart
-   │  │  │  ├─ mock_job_application_repository.dart
-   │  │  │  ├─ mock_job_repository.dart
-   │  │  │  └─ mock_jobs.dart
-   │  │  ├─ models/
-   │  │  │  ├─ job.dart
-   │  │  │  └─ job_application.dart
-   │  │  ├─ providers/
-   │  │  │  ├─ job_application_providers.dart
-   │  │  │  └─ job_providers.dart
-   │  │  └─ widgets/job_card.dart
-   │  ├─ schedule/schedule_page.dart
-   │  ├─ notifications/notifications_page.dart
-   │  └─ profile/
-   │     ├─ profile_page.dart
-   │     ├─ resume_page.dart
-   │     ├─ availability_page.dart
-   │     └─ widgets/
-   │        ├─ profile_module.dart
-   │        └─ resume_module.dart
-   └─ shared/
-      └─ widgets/common_widgets.dart
+   │  ├─ address/       주소 검색
+   │  ├─ attendance/    QR 출퇴근 인증, 구인자 QR 표시
+   │  ├─ auth/          로그인·회원가입, 세션, 토큰 저장소
+   │  ├─ employer/      구인자 공고 등록·관리
+   │  ├─ jobs/          공고 목록(홈), 상세·신청 흐름
+   │  ├─ notifications/ 알림, 대기 제안 수락·거절
+   │  ├─ profile/       프로필, 이력, 자격증, 가능 시간
+   │  ├─ schedule/      내 일정, 대기중인 일
+   │  ├─ settlement/    정산 내역
+   │  └─ survey/        퇴근 후 근로자 설문
+   └─ shared/       widgets/common_widgets
+
+assets/images/   jobup_logo(전체 락업) · jobup_mark(마크만, 런처 아이콘 원본)
+android/app/src/main/res/   런처 아이콘 · 스플래시 리소스
 ```
+
+기능 폴더는 대체로 `data/`(Repository 인터페이스와 구현) · `models/` · `providers/` · `widgets/`와 화면 파일로 구성함. 다만 모든 기능이 네 폴더를 다 갖지는 않음 — 서버 연동이 없는 `notifications`, `schedule`은 아직 화면 파일 하나로만 되어 있음 ("현재 구조 평가" 2번 참고).
 
 ### 디렉터리 책임
 
@@ -232,11 +218,11 @@ lib/
 - 2xx 이외 응답을 `ApiException`으로 변환
 - 쿼리 매개변수와 환경별 기본 주소 결합
 
-현재 `MemoryAuthTokenStorage`는 개발·테스트 전용임. 실제 로그인 연동에서는 Android 보안 저장소를 사용하는 구현으로 교체하며 일반 로컬 설정 저장소에 인증 토큰을 평문으로 저장하지 않음.
+인증 토큰 저장소는 두 구현을 둠. 실제 실행에서는 `SecureAuthTokenStorage`(`flutter_secure_storage`)를 쓰고, Mock 인증 모드와 테스트에서는 `MemoryAuthTokenStorage`를 씀. `main.dart`가 `AppConfig.useMockAuth`에 따라 Provider override로 교체함. 일반 로컬 설정 저장소에 토큰을 평문으로 저장하지 않음.
 
 ### 과도한 파일 분리 방지
 
-재사용되는 `JobCard`, `ProfileModule`, `ResumeModule`은 독립 파일로 분리함. 반면 홈에서만 쓰이는 `_LocationCard`, `_TodayScheduleCard`, `_VoiceSearchButton`은 `home_page.dart`에 비공개 위젯으로 유지함.
+재사용되는 `JobCard`, `ProfileModule`, `ResumeModule`은 독립 파일로 분리함. 반면 홈에서만 쓰이는 `_DraggableVoiceButton`, `_EmptyJobs`, `_JobsError`는 `home_page.dart`에 비공개 위젯으로 유지함.
 
 작은 위젯까지 무조건 별도 파일로 만드는 대신 다음 조건 중 하나를 만족할 때 분리하는 것을 원칙으로 함.
 
@@ -287,7 +273,7 @@ features/jobs/
 
 ### 4. 역할 기반 라우팅은 아직 없음
 
-로그인 여부와 최초 역할 선택에 따른 시작 화면 분리는 구현했지만, 가입 정보 영속화와 경로별 역할 가드는 아직 구현하지 않았음. 실제 OAuth 흐름을 연결할 때 역할 정보를 서버 세션에 저장하고 경로별 가드를 추가해야 함.
+로그인 여부와 역할에 따른 시작 화면 분리는 구현했고, 역할은 백엔드 access token의 claim에서 읽음. 다만 **경로별 역할 가드는 아직 없음** — `AppRouter`에 등록된 경로는 세션 역할을 확인하지 않으므로, 구인자 세션에서 구직자 전용 경로를 직접 호출하면 그대로 열림. 딥링크나 알림 진입이 붙기 전에 가드를 추가해야 함.
 
 ### 5. 테마 토큰이 표현 중심임
 
@@ -313,14 +299,17 @@ features/jobs/
 4. 남은 프로필 편집 흐름 테스트 추가
 5. 색상 토큰을 의미 중심 이름으로 정리
 
-### API 연결 시
+### API 연결 (진행 중)
 
-1. 백엔드 API 명세에 맞춘 기능별 Repository와 data source 구현
-2. `MemoryAuthTokenStorage`를 Android 보안 저장소 구현으로 교체
-3. 신청 이외 기능의 로딩·빈 화면·네트워크 오류·재시도 상태 정의
-4. 신청 이외 기능의 `AsyncNotifier`에 중복 요청 방지와 새로고침 정책 추가
-5. 남아 있는 화면의 목업 데이터 직접 참조를 제거하고 Repository Provider 연결
-6. 메모리 로그인 세션을 실제 OAuth 결과·보안 토큰 저장소에 연결하고 역할별 라우팅 가드 추가
+인증·공고 목록·구인자 공고·주소 검색은 연결을 마쳤음. 남은 항목은 다음과 같음.
+
+1. 공고 신청·대기열 Repository를 백엔드 API에 연결
+2. 일정·알림·정산·출퇴근·설문·프로필의 Mock Repository를 실제 구현으로 교체
+3. 연결한 기능마다 로딩·빈 화면·네트워크 오류·재시도 상태 정의
+4. 연결한 기능의 `AsyncNotifier`에 중복 요청 방지와 새로고침 정책 추가
+5. 화면이 목업 데이터를 직접 참조하는 부분 제거
+6. 경로별 역할 가드 추가 ("현재 구조 평가" 4번 참고)
+7. `HttpJobRepository`의 임시 고정 시군구 코드(`29200`)를 회원의 관심 행정구역 조회로 교체
 
 화면 파일을 더 많이 만드는 것 자체가 목표는 아님. 기능 코드와 공유 코드의 소유권을 명확히 하고, 변경 이유가 같은 코드끼리 배치하는 것이 목표임.
 
@@ -331,9 +320,10 @@ features/jobs/
 - 로그아웃 상태의 로그인 화면 표시
 - 기존 사용자의 OAuth 로그인과 로그아웃
 - OAuth 회원가입 후 구직자·구인자 역할 선택
-- 구직자·구인자 필수값과 전화번호·사업자등록번호 형식 검증
+- 구직자·구인자 필수값과 사업자등록번호 형식 검증
 - 잘못된 회원가입 항목의 빨간 테두리와 항목별 오류 문구 표시
-- 구인자 SMS 인증번호 전송·3분 만료·확인 완료 후 가입
+- 세션 확인 중 잡업 로고 화면 표시와 로고 자산의 번들 포함 여부
+- 대기 제안 수락 시 알림 카드 색 전환
 - 하단 내비게이션을 통한 일정 탭 이동
 - 오늘 필터 선택 시 해당 일자리만 표시
 - 프로필 편집과 신청 확인·결과의 이름 기반 라우팅
@@ -361,7 +351,7 @@ flutter test
 최근 검증 결과는 다음과 같음.
 
 - Dart 정적 분석 오류 및 경고 없음
-- 전체 테스트 72개 통과
+- 전체 테스트 108개 통과 (테스트 파일 31개)
 - `lib`, `test` 전체 Dart 포맷 적용 완료
 
 ## Flutter 실행 주의사항

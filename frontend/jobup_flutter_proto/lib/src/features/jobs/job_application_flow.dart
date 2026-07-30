@@ -102,7 +102,6 @@ Future<void> showJobSheet(BuildContext context, Job job) async {
               runSpacing: 8,
               children: [
                 Chip(label: Text(job.day)),
-                Chip(label: Text(job.type)),
                 Chip(
                   avatar: const Icon(Icons.people_outline, size: 18),
                   label: Text(job.remainingSlotsLabel),
@@ -128,26 +127,7 @@ Future<void> showJobSheet(BuildContext context, Job job) async {
                     ? '${job.employerDisplayName}\n연락처 인증 완료'
                     : job.employerDisplayName,
               ),
-            Container(
-              margin: const EdgeInsets.symmetric(vertical: 16),
-              padding: const EdgeInsets.all(15),
-              decoration: BoxDecoration(
-                color: const Color(0xFFE0EADF),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: const Row(
-                children: [
-                  Icon(Icons.check_circle, color: Color(0xFF315D3A)),
-                  SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      '신청 가능 여부와 결과는\n신청할 때 서버에서 확인해요.',
-                      style: TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            const SizedBox(height: 24),
             FilledButton(
               onPressed: () {
                 Navigator.pop(context);

@@ -431,7 +431,7 @@ class _AddressSearchFieldState extends ConsumerState<_AddressSearchField> {
       if (!mounted || requestId != _requestId) return;
       setState(() {
         _isLoading = false;
-        _suggestions = result.items;
+        _suggestions = result;
       });
     } catch (_) {
       if (!mounted || requestId != _requestId) return;

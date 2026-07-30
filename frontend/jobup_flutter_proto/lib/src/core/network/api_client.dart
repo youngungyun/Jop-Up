@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 
 typedef AccessTokenProvider = Future<String?> Function();
+typedef AccessTokenRefresher = Future<String?> Function();
+typedef AuthenticationFailureHandler = Future<void> Function();
 
 abstract interface class ApiClient {
   Future<ApiResponse> get(String path, {Map<String, Object?> query = const {}});
@@ -43,14 +45,26 @@ class HttpApiClient implements ApiClient {
   HttpApiClient({
     required this.baseUri,
     required this.accessTokenProvider,
+    this.refreshAccessToken,
+    this.onAuthenticationFailed,
+    this.refreshExcludedPaths = const {
+      '/api/auth/login',
+      '/api/auth/signup',
+      '/api/auth/refresh',
+    },
     this.timeout = const Duration(seconds: 10),
     HttpClient? httpClient,
   }) : _httpClient = httpClient ?? HttpClient();
 
   final Uri baseUri;
   final AccessTokenProvider accessTokenProvider;
+  final AccessTokenRefresher? refreshAccessToken;
+  final AuthenticationFailureHandler? onAuthenticationFailed;
+  final Set<String> refreshExcludedPaths;
   final Duration timeout;
   final HttpClient _httpClient;
+  Future<String?>? _refreshingAccessToken;
+  Future<void>? _handlingAuthenticationFailure;
 
   void close() {
     _httpClient.close(force: true);
@@ -84,6 +98,7 @@ class HttpApiClient implements ApiClient {
     String path, {
     Map<String, Object?> query = const {},
     Object? body,
+    bool canRetryAfterRefresh = true,
   }) async {
     final uri = _resolve(path, query);
 
@@ -116,6 +131,29 @@ class HttpApiClient implements ApiClient {
       );
 
       if (!result.isSuccessful) {
+        if (result.statusCode == HttpStatus.unauthorized &&
+            refreshAccessToken != null &&
+            !refreshExcludedPaths.contains(path)) {
+          if (canRetryAfterRefresh) {
+            final latestAccessToken = await accessTokenProvider();
+            final refreshedToken =
+                latestAccessToken != null &&
+                    latestAccessToken.isNotEmpty &&
+                    latestAccessToken != accessToken
+                ? latestAccessToken
+                : await _refreshAccessTokenOnce();
+            if (refreshedToken != null && refreshedToken.isNotEmpty) {
+              return _send(
+                method,
+                path,
+                query: query,
+                body: body,
+                canRetryAfterRefresh: false,
+              );
+            }
+          }
+          await _handleAuthenticationFailureOnce();
+        }
         throw ApiException(
           statusCode: result.statusCode,
           message: _errorMessage(parsedBody),
@@ -131,6 +169,43 @@ class HttpApiClient implements ApiClient {
     } on FormatException catch (error) {
       throw ApiException(message: '서버 응답 형식이 올바르지 않습니다.', cause: error);
     }
+  }
+
+  Future<String?> _refreshAccessTokenOnce() {
+    final inProgress = _refreshingAccessToken;
+    if (inProgress != null) return inProgress;
+
+    late final Future<String?> refreshFuture;
+    refreshFuture = _runRefresh().whenComplete(() {
+      if (identical(_refreshingAccessToken, refreshFuture)) {
+        _refreshingAccessToken = null;
+      }
+    });
+    _refreshingAccessToken = refreshFuture;
+    return refreshFuture;
+  }
+
+  Future<String?> _runRefresh() async {
+    try {
+      return await refreshAccessToken?.call();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _handleAuthenticationFailureOnce() {
+    final inProgress = _handlingAuthenticationFailure;
+    if (inProgress != null) return inProgress;
+
+    late final Future<void> failureFuture;
+    failureFuture = (onAuthenticationFailed?.call() ?? Future<void>.value())
+        .whenComplete(() {
+          if (identical(_handlingAuthenticationFailure, failureFuture)) {
+            _handlingAuthenticationFailure = null;
+          }
+        });
+    _handlingAuthenticationFailure = failureFuture;
+    return failureFuture;
   }
 
   Uri _resolve(String path, Map<String, Object?> query) {
