@@ -9,19 +9,20 @@ import 'models/job.dart';
 import 'models/job_application.dart';
 import 'providers/job_application_providers.dart';
 import 'widgets/slot_number_badge.dart';
+import 'widgets/voice_assistant_mascot.dart';
 
 Future<void> showVoiceSheet(
   BuildContext context,
   VoidCallback applyFilter,
 ) async {
-  var listening = false;
+  var assistantState = VoiceAssistantState.idle;
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
     builder: (context) => StatefulBuilder(
       builder: (context, setSheetState) => SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -38,7 +39,17 @@ Future<void> showVoiceSheet(
               ),
               const SizedBox(height: 8),
               const Text('편하게 말씀하거나, 아래 문장을 눌러도 돼요.'),
-              const SizedBox(height: 14),
+              const SizedBox(height: 8),
+              Center(child: VoiceAssistantMascot(state: assistantState)),
+              if (kDebugMode) ...[
+                const SizedBox(height: 8),
+                _VoiceAssistantPreview(
+                  selectedState: assistantState,
+                  onSelected: (state) =>
+                      setSheetState(() => assistantState = state),
+                ),
+              ],
+              const SizedBox(height: 12),
               ...[
                 '내일 오전에 3시간 일하고 싶어요',
                 '집에서 가까운 포장 일을 찾아줘',
@@ -60,9 +71,22 @@ Future<void> showVoiceSheet(
               ),
               const SizedBox(height: 8),
               FilledButton.icon(
-                onPressed: () => setSheetState(() => listening = !listening),
-                icon: Icon(listening ? Icons.graphic_eq : Icons.mic),
-                label: Text(listening ? '듣고 있어요…' : '눌러서 말하기'),
+                onPressed: () => setSheetState(() {
+                  assistantState =
+                      assistantState == VoiceAssistantState.listening
+                      ? VoiceAssistantState.idle
+                      : VoiceAssistantState.listening;
+                }),
+                icon: Icon(
+                  assistantState == VoiceAssistantState.listening
+                      ? Icons.graphic_eq
+                      : Icons.mic,
+                ),
+                label: Text(
+                  assistantState == VoiceAssistantState.listening
+                      ? '듣고 있어요…'
+                      : '눌러서 말하기',
+                ),
               ),
               const SizedBox(height: 8),
               const Center(
@@ -76,6 +100,44 @@ Future<void> showVoiceSheet(
         ),
       ),
     ),
+  );
+}
+
+class _VoiceAssistantPreview extends StatelessWidget {
+  const _VoiceAssistantPreview({
+    required this.selectedState,
+    required this.onSelected,
+  });
+
+  final VoiceAssistantState selectedState;
+  final ValueChanged<VoiceAssistantState> onSelected;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        '모션 미리보기',
+        style: Theme.of(context).textTheme.labelLarge?.copyWith(color: muted),
+      ),
+      const SizedBox(height: 6),
+      Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: VoiceAssistantState.values
+            .map(
+              (state) => ChoiceChip(
+                key: state.previewKey,
+                label: Text(state.previewLabel),
+                selected: state == selectedState,
+                showCheckmark: false,
+                visualDensity: VisualDensity.compact,
+                onSelected: (_) => onSelected(state),
+              ),
+            )
+            .toList(),
+      ),
+    ],
   );
 }
 
