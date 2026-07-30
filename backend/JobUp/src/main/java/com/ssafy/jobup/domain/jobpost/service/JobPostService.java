@@ -5,6 +5,7 @@ import com.ssafy.jobup.domain.jobpost.dto.JobPostResponse;
 import com.ssafy.jobup.domain.jobpost.dto.JobPostUpdateRequest;
 import com.ssafy.jobup.domain.jobpost.entity.JobPost;
 import com.ssafy.jobup.domain.jobpost.entity.JobPostStatus;
+import com.ssafy.jobup.domain.interestdistrict.service.InterestDistrictService;
 import com.ssafy.jobup.domain.jobpost.repository.JobPostRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -24,6 +25,7 @@ import java.util.NoSuchElementException;
 public class JobPostService {
 
     private final JobPostRepository jobPostRepository;
+    private final InterestDistrictService interestDistrictService;
 
     @Transactional
     public Long create(JobPostCreateRequest req) {
@@ -56,6 +58,22 @@ public class JobPostService {
         return jobPostRepository
                 .findBySigunguCodeAndStatusAndApplicationDeadlineAfterOrderByWorkStartAtAsc(
                         sigunguCode, JobPostStatus.OPEN, LocalDateTime.now())
+                .stream()
+                .map(JobPostResponse::from)
+                .toList();
+    }
+
+    // 구직자 피드 (F08): 회원이 등록한 관심 시군구 전체의 신청 가능한 공고.
+    // 필터·정렬 규칙은 listBySigungu와 동일 — 지역이 1개냐 여러 개냐만 다르다.
+    public List<JobPostResponse> listByMemberInterest(Long memberId) {
+        List<String> sigunguCodes = interestDistrictService.getSigunguCodes(memberId);
+        if (sigunguCodes.isEmpty()) {
+            // 관심구역 미등록 회원 — 빈 피드. 프론트는 이걸 보고 관심구역 등록을 유도한다.
+            return List.of();
+        }
+        return jobPostRepository
+                .findBySigunguCodeInAndStatusAndApplicationDeadlineAfterOrderByWorkStartAtAsc(
+                        sigunguCodes, JobPostStatus.OPEN, LocalDateTime.now())
                 .stream()
                 .map(JobPostResponse::from)
                 .toList();
