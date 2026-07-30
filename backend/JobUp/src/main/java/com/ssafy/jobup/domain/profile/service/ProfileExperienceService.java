@@ -4,6 +4,7 @@ import com.ssafy.jobup.domain.member.entity.Member;
 import com.ssafy.jobup.domain.member.repository.MemberRepository;
 import com.ssafy.jobup.domain.profile.dto.response.ExperienceResponse;
 import com.ssafy.jobup.domain.profile.entity.ProfileExperience;
+import com.ssafy.jobup.domain.profile.exception.ProfileExperienceNotFoundException;
 import com.ssafy.jobup.domain.profile.repository.ProfileExperienceRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -45,5 +46,14 @@ public class ProfileExperienceService {
                 .build();
 
         profileExperienceRepository.save(experience);
+    }
+
+    @Transactional
+    public void removeMemberExperience(Long memberId, Long experienceId) {
+        var profileExperience = profileExperienceRepository
+                .findByIdAndMemberId(experienceId, memberId)
+                .orElseThrow(() -> new ProfileExperienceNotFoundException(experienceId));
+
+        profileExperienceRepository.delete(profileExperience);
     }
 }
