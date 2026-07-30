@@ -19,16 +19,40 @@ void main() {
     expect(jobs.single.district, '광산구');
     expect(jobs.single.remainingSlots, 3);
   });
+
+  test('시연 모드에서는 시군구 공고 조회 API를 사용한다', () async {
+    final repository = HttpJobRepository(
+      apiClient: _JobPostApiClient(
+        expectedPath: '/api/job-posts',
+        expectedQuery: const {'sigunguCode': '29200'},
+      ),
+      memberId: 1,
+      demoSigunguCode: '29200',
+    );
+
+    final jobs = await repository.getJobs();
+
+    expect(jobs, hasLength(1));
+    expect(jobs.single.district, '광산구');
+  });
 }
 
 class _JobPostApiClient implements ApiClient {
+  const _JobPostApiClient({
+    this.expectedPath = '/api/job-posts/feed',
+    this.expectedQuery = const {'memberId': 1},
+  });
+
+  final String expectedPath;
+  final Map<String, Object?> expectedQuery;
+
   @override
   Future<ApiResponse> get(
     String path, {
     Map<String, Object?> query = const {},
   }) async {
-    expect(path, '/api/job-posts/feed');
-    expect(query, {'memberId': 1});
+    expect(path, expectedPath);
+    expect(query, expectedQuery);
     return const ApiResponse(
       statusCode: HttpStatus.ok,
       data: [

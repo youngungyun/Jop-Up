@@ -32,15 +32,15 @@ public class JwtAuthenticationEntryPoint implements AuthenticationEntryPoint {
 
         if (authException instanceof ExpiredAccessTokenException) {
             problemDetail.setTitle("Expired Token");
-            problemDetail.setDetail("토큰이 만료되었습니다.");
-            problemDetail.setProperty("errorCode", "TOPEN_EXPIRED");
+            problemDetail.setDetail("Token is expired.");
+            problemDetail.setProperty("errorCode", "TOKEN_EXPIRED");
         } else if (authException instanceof InvalidAccessTokenException) {
             problemDetail.setTitle("Invalid Token");
-            problemDetail.setDetail("유효하지 않은 토큰입니다.");
+            problemDetail.setDetail("Token is invalud.");
             problemDetail.setProperty("errorCode", "INVALID_TOKEN");
         } else {
             problemDetail.setTitle("Unauthorized");
-            problemDetail.setDetail("인증에 실패했습니다.");
+            problemDetail.setDetail("Authorization is failed.");
             problemDetail.setProperty("errorCode", "INVALID_TOKEN");
         }
 

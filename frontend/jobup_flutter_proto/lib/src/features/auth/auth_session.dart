@@ -109,13 +109,14 @@ class AuthSessionController extends Notifier<AuthSession> {
   /// 백엔드에 전달한다.
   Future<void> beginLogin(AuthProvider provider, UserRole role) async {
     var phase = 'social-login';
+    String? providerToken;
     state = AuthSession(
       stage: AuthStage.loading,
       provider: provider,
       role: role,
     );
     try {
-      final providerToken = await ref
+      providerToken = await ref
           .read(socialAuthRepositoryProvider)
           .login(provider);
       phase = 'backend-login';
@@ -148,6 +149,46 @@ class AuthSessionController extends Notifier<AuthSession> {
         'Login completed: provider=${provider.name}, role=${claims.role.name}',
       );
     } catch (error, stackTrace) {
+      if (error is ApiException &&
+          error.statusCode == 404 &&
+          providerToken != null) {
+        phase = 'backend-signup-verify';
+        try {
+          final signupToken = await ref
+              .read(authRepositoryProvider)
+              .verifySignup(
+                role: role,
+                provider: provider,
+                providerToken: providerToken,
+              );
+          state = AuthSession(
+            stage: AuthStage.profileEntry,
+            provider: provider,
+            role: role,
+            signupToken: signupToken,
+          );
+          _debugAuth(
+            'Unregistered login continued to signup: '
+            'provider=${provider.name}, role=${role.name}',
+          );
+          return;
+        } catch (signupError, signupStackTrace) {
+          _debugAuthFailure(
+            flow: 'login-to-signup',
+            phase: phase,
+            provider: provider,
+            role: role,
+            error: signupError,
+            stackTrace: signupStackTrace,
+          );
+          state = AuthSession(
+            stage: AuthStage.loginFailure,
+            provider: provider,
+            role: role,
+          );
+          return;
+        }
+      }
       _debugAuthFailure(
         flow: 'login',
         phase: phase,

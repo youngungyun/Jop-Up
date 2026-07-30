@@ -17,7 +17,9 @@ void main() {
     testWidgets('공고가 없으면 빈 상태 문구를 보여준다', (tester) async {
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [jobPostingRepositoryProvider.overrideWithValue(_EmptyRepository())],
+          overrides: [
+            jobPostingRepositoryProvider.overrideWithValue(_EmptyRepository()),
+          ],
           child: const MaterialApp(home: EmployerHomePage()),
         ),
       );
@@ -31,7 +33,9 @@ void main() {
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            jobPostingRepositoryProvider.overrideWithValue(_NeverCompletingRepository()),
+            jobPostingRepositoryProvider.overrideWithValue(
+              _NeverCompletingRepository(),
+            ),
           ],
           child: const MaterialApp(home: EmployerHomePage()),
         ),
@@ -45,7 +49,9 @@ void main() {
       final repository = _FlakyOnceRepository();
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [jobPostingRepositoryProvider.overrideWithValue(repository)],
+          overrides: [
+            jobPostingRepositoryProvider.overrideWithValue(repository),
+          ],
           child: const MaterialApp(home: EmployerHomePage()),
         ),
       );
@@ -81,8 +87,14 @@ void main() {
       // 있고 화면 밖이면 "offstage" 취급). 그래서 "근무 내용"은 지금 화면에
       // 보이는 채로 직접 입력을 지웠다 확인하고,
       await debugStep(tester, '근무 내용 빈 값 검증 오류 표시', () async {
-        await tester.enterText(find.byKey(const Key('employer-form-title')), 'x');
-        await tester.enterText(find.byKey(const Key('employer-form-title')), '');
+        await tester.enterText(
+          find.byKey(const Key('employer-form-title')),
+          'x',
+        );
+        await tester.enterText(
+          find.byKey(const Key('employer-form-title')),
+          '',
+        );
       });
       expect(find.text('근무 내용을 입력해 주세요.'), findsOneWidget);
 
@@ -99,8 +111,15 @@ void main() {
       await scrollTo(tester, find.text('근무 시작 일시를 선택해 주세요.'), delta: -300);
       expect(find.text('근무 시작 일시를 선택해 주세요.'), findsOneWidget);
 
-      await scrollTo(tester, find.byKey(const Key('employer-form-title')), delta: -300);
-      await tester.enterText(find.byKey(const Key('employer-form-title')), '테스트 공고 제목');
+      await scrollTo(
+        tester,
+        find.byKey(const Key('employer-form-title')),
+        delta: -300,
+      );
+      await tester.enterText(
+        find.byKey(const Key('employer-form-title')),
+        '테스트 공고 제목',
+      );
       await tester.enterText(
         find.byKey(const Key('employer-form-description')),
         '테스트 상세 설명입니다',
@@ -147,13 +166,25 @@ void main() {
       expect(find.text('종료 날짜와 시간을 선택해 주세요'), findsNothing);
 
       await scrollTo(tester, find.byKey(const Key('employer-form-location')));
-      await tester.enterText(find.byKey(const Key('employer-form-location')), '테스트 장소');
+      await tester.enterText(
+        find.byKey(const Key('employer-form-location')),
+        '하남산단',
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.text('광주광역시 광산구 하남산단6번로 100'));
+      await tester.pumpAndSettle();
 
       await scrollTo(tester, find.byKey(const Key('employer-form-pay-amount')));
-      await tester.enterText(find.byKey(const Key('employer-form-pay-amount')), '15000');
+      await tester.enterText(
+        find.byKey(const Key('employer-form-pay-amount')),
+        '15000',
+      );
 
       await scrollTo(tester, find.byKey(const Key('employer-form-capacity')));
-      await tester.enterText(find.byKey(const Key('employer-form-capacity')), '2');
+      await tester.enterText(
+        find.byKey(const Key('employer-form-capacity')),
+        '2',
+      );
 
       await scrollTo(tester, find.text('확인 화면으로'));
       await debugStep(tester, '확인 화면으로 이동', () async {
@@ -272,7 +303,8 @@ class _EmptyRepository implements JobPostingRepository {
   Future<List<JobPosting>> getMyJobPostings() async => const [];
 
   @override
-  Future<JobPosting> createJobPosting(JobPostingDraft draft) => throw UnimplementedError();
+  Future<JobPosting> createJobPosting(JobPostingDraft draft) =>
+      throw UnimplementedError();
 
   @override
   Future<JobPosting> closeJobPosting(String id) => throw UnimplementedError();
@@ -283,10 +315,12 @@ class _EmptyRepository implements JobPostingRepository {
 
 class _NeverCompletingRepository implements JobPostingRepository {
   @override
-  Future<List<JobPosting>> getMyJobPostings() => Completer<List<JobPosting>>().future;
+  Future<List<JobPosting>> getMyJobPostings() =>
+      Completer<List<JobPosting>>().future;
 
   @override
-  Future<JobPosting> createJobPosting(JobPostingDraft draft) => throw UnimplementedError();
+  Future<JobPosting> createJobPosting(JobPostingDraft draft) =>
+      throw UnimplementedError();
 
   @override
   Future<JobPosting> closeJobPosting(String id) => throw UnimplementedError();
@@ -308,7 +342,8 @@ class _FlakyOnceRepository implements JobPostingRepository {
   }
 
   @override
-  Future<JobPosting> createJobPosting(JobPostingDraft draft) => throw UnimplementedError();
+  Future<JobPosting> createJobPosting(JobPostingDraft draft) =>
+      throw UnimplementedError();
 
   @override
   Future<JobPosting> closeJobPosting(String id) => throw UnimplementedError();

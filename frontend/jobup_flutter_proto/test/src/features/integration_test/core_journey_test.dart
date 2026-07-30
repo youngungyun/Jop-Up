@@ -78,9 +78,8 @@ void main() {
         find.byKey(const Key('interest-district-search-field')),
         '광주',
       );
-      await tester.tap(find.byTooltip('주소 검색'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('광주광역시 광산구 관심 지역 추가').first);
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tap(find.text('광주광역시 광산구').first);
       await tester.pumpAndSettle();
 
       await tester.drag(find.byType(ListView), const Offset(0, -1000));
@@ -165,7 +164,9 @@ void main() {
       expect(find.text('어떤 일을 찾으세요?'), findsOneWidget);
 
       // 제안 문구 탭 -> filter 변경 및 닫힘
-      await tester.tap(find.text('제가 신청할 수 있는 일만 보여줘'));
+      final availableOnlySuggestion = find.text('제가 신청할 수 있는 일만 보여줘');
+      await tester.ensureVisible(availableOnlySuggestion);
+      await tester.tap(availableOnlySuggestion);
       await tester.pumpAndSettle();
 
       // 바텀시트가 닫혔는지 확인

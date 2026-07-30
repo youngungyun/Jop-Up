@@ -77,9 +77,9 @@ class JobPostingDraft {
   final String? requiredQualification;
   final int? minTrustScore;
 
-  /// 주소 검색에서 항목을 선택했을 때만 채워진다. 직접 타이핑만 하고 검색
-  /// 결과를 고르지 않았다면 전부 null — 이 경우 서버 요청 시 기본 행정구역
-  /// 코드로 대체된다([HttpJobPostingRepository._toCreateBody] 참고).
+  /// 주소 검색 결과에서 선택한 행정구역 정보. 공고 등록 API는 지역 기반
+  /// 탐색에 이 코드들이 필요하므로 HTTP Repository에서 누락 여부를 다시
+  /// 검증한다.
   final String? zipCode;
   final String? bcode;
   final String? sigunguCode;
@@ -146,9 +146,10 @@ class JobPosting {
   );
 }
 
-String _withComma(int value) => value
-    .toString()
-    .replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (match) => ',');
+String _withComma(int value) => value.toString().replaceAllMapped(
+  RegExp(r'\B(?=(\d{3})+(?!\d))'),
+  (match) => ',',
+);
 
 const _weekdayLabels = ['월', '화', '수', '목', '금', '토', '일'];
 
@@ -169,6 +170,8 @@ bool _isSameDate(DateTime a, DateTime b) =>
 
 String _formatWorkRange(DateTime start, DateTime end) {
   final startLabel = _formatWorkAt(start);
-  final endLabel = _isSameDate(start, end) ? _formatTimeOnly(end) : _formatWorkAt(end);
+  final endLabel = _isSameDate(start, end)
+      ? _formatTimeOnly(end)
+      : _formatWorkAt(end);
   return '$startLabel ~ $endLabel';
 }

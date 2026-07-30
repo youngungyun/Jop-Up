@@ -1,0 +1,224 @@
+// JobUp dev CD: backend -> ECR/ECS, Android -> signed APK/Firebase App Distribution.
+// This file must be used only by an SCM job pinned to the dev branch.
+
+pipeline {
+    agent none
+
+    options {
+        disableConcurrentBuilds(abortPrevious: true)
+        timestamps()
+        buildDiscarder(logRotator(numToKeepStr: '20'))
+    }
+
+    parameters {
+        booleanParam(
+            name: 'DISTRIBUTE_MOBILE',
+            defaultValue: true,
+            description: 'Upload the signed APK to Firebase App Distribution.'
+        )
+    }
+
+    environment {
+        AWS_REGION = 'ap-northeast-2'
+        AWS_ACCOUNT_ID = '033026137964'
+        ECR_REPOSITORY = 'jobup-backend'
+        ECS_CLUSTER = 'jobup-dev'
+        ECS_SERVICE = 'jobup-backend'
+        CF_STACK = 'jobup-dev-ecs'
+        AWS_CLI_IMAGE = 'amazon/aws-cli:2.27.49'
+    }
+
+    stages {
+        stage('Checkout dev') {
+            agent any
+            steps {
+                checkout scm
+                script {
+                    env.IMAGE_TAG = sh(
+                        script: 'git rev-parse --short=12 HEAD',
+                        returnStdout: true,
+                    ).trim()
+                    env.ECR_REGISTRY = "${env.AWS_ACCOUNT_ID}.dkr.ecr.${env.AWS_REGION}.amazonaws.com"
+                    env.ECR_IMAGE = "${env.ECR_REGISTRY}/${env.ECR_REPOSITORY}"
+                }
+            }
+        }
+
+        stage('Backend image') {
+            agent any
+            steps {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'jobup-aws-deployer',
+                        usernameVariable: 'AWS_ACCESS_KEY_ID',
+                        passwordVariable: 'AWS_SECRET_ACCESS_KEY',
+                    ),
+                ]) {
+                    sh '''
+                        set +x
+                        docker run --rm \
+                          -e AWS_ACCESS_KEY_ID \
+                          -e AWS_SECRET_ACCESS_KEY \
+                          -e AWS_DEFAULT_REGION="$AWS_REGION" \
+                          "$AWS_CLI_IMAGE" ecr get-login-password \
+                          | docker login --username AWS --password-stdin "$ECR_REGISTRY"
+
+                        docker build --pull \
+                          -f backend/JobUp/Dockerfile \
+                          -t "$ECR_IMAGE:$IMAGE_TAG" \
+                          -t "$ECR_IMAGE:dev" \
+                          backend/JobUp
+
+                        docker push "$ECR_IMAGE:$IMAGE_TAG"
+                        docker push "$ECR_IMAGE:dev"
+                    '''
+                }
+            }
+        }
+
+        stage('Deploy backend to ECS') {
+            agent any
+            steps {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'jobup-aws-deployer',
+                        usernameVariable: 'AWS_ACCESS_KEY_ID',
+                        passwordVariable: 'AWS_SECRET_ACCESS_KEY',
+                    ),
+                ]) {
+                    sh '''
+                        set +x
+                        aws_cli() {
+                          docker run --rm \
+                            -e AWS_ACCESS_KEY_ID \
+                            -e AWS_SECRET_ACCESS_KEY \
+                            -e AWS_DEFAULT_REGION="$AWS_REGION" \
+                            "$AWS_CLI_IMAGE" "$@"
+                        }
+
+                        aws_cli ecs update-service \
+                          --cluster "$ECS_CLUSTER" \
+                          --service "$ECS_SERVICE" \
+                          --desired-count 1 \
+                          --force-new-deployment >/dev/null
+
+                        aws_cli ecs wait services-stable \
+                          --cluster "$ECS_CLUSTER" \
+                          --services "$ECS_SERVICE"
+
+                        ALB_DNS="$(aws_cli cloudformation describe-stacks \
+                          --stack-name "$CF_STACK" \
+                          --query "Stacks[0].Outputs[?OutputKey=='LoadBalancerDnsName'].OutputValue" \
+                          --output text)"
+
+                        healthy=false
+                        for attempt in $(seq 1 18); do
+                          if docker run --rm curlimages/curl:8.12.1 \
+                            -fsS --max-time 10 "http://${ALB_DNS}/v3/api-docs" >/dev/null; then
+                            healthy=true
+                            break
+                          fi
+                          sleep 10
+                        done
+
+                        if [ "$healthy" != true ]; then
+                          aws_cli ecs describe-services \
+                            --cluster "$ECS_CLUSTER" \
+                            --services "$ECS_SERVICE" \
+                            --query 'services[0].events[0:10]'
+                          exit 1
+                        fi
+                    '''
+                    script {
+                        env.MOBILE_API_BASE_URL = sh(
+                            script: '''
+                                set +x
+                                docker run --rm \
+                                  -e AWS_ACCESS_KEY_ID \
+                                  -e AWS_SECRET_ACCESS_KEY \
+                                  -e AWS_DEFAULT_REGION="$AWS_REGION" \
+                                  "$AWS_CLI_IMAGE" cloudformation describe-stacks \
+                                  --stack-name "$CF_STACK" \
+                                  --query "Stacks[0].Outputs[?OutputKey=='BackendBaseUrl'].OutputValue" \
+                                  --output text
+                            ''',
+                            returnStdout: true,
+                        ).trim()
+                    }
+                }
+            }
+        }
+
+        stage('Build signed Android APK') {
+            agent {
+                docker {
+                    image 'ghcr.io/cirruslabs/flutter:3.44.0'
+                    args "-u root -e PUB_CACHE=${env.WORKSPACE}/.pub-cache"
+                }
+            }
+            environment { FLUTTER_VERSION = '3.44.6' }
+            steps {
+                withCredentials([
+                    file(credentialsId: 'jobup-android-keystore', variable: 'ANDROID_KEYSTORE_PATH'),
+                    string(credentialsId: 'jobup-android-keystore-password', variable: 'ANDROID_KEYSTORE_PASSWORD'),
+                    string(credentialsId: 'jobup-android-key-alias', variable: 'ANDROID_KEY_ALIAS'),
+                    string(credentialsId: 'jobup-android-key-password', variable: 'ANDROID_KEY_PASSWORD'),
+                    string(credentialsId: 'jobup-kakao-native-app-key', variable: 'KAKAO_NATIVE_APP_KEY'),
+                    string(credentialsId: 'jobup-naver-client-id', variable: 'NAVER_CLIENT_ID'),
+                    string(credentialsId: 'jobup-naver-client-secret', variable: 'NAVER_CLIENT_SECRET'),
+                ]) {
+                    sh '''
+                        set +x
+                        git config --global --add safe.directory "$FLUTTER_HOME"
+                        git -C "$FLUTTER_HOME" fetch --depth 1 origin "refs/tags/${FLUTTER_VERSION}:refs/tags/${FLUTTER_VERSION}" || true
+                        git -C "$FLUTTER_HOME" checkout --detach --force "$FLUTTER_VERSION"
+
+                        cd frontend/jobup_flutter_proto
+                        flutter pub get
+                        flutter build apk --release \
+                          --dart-define="API_BASE_URL=${MOBILE_API_BASE_URL}" \
+                          --dart-define="KAKAO_NATIVE_APP_KEY=${KAKAO_NATIVE_APP_KEY}"
+                    '''
+                }
+            }
+            post {
+                success {
+                    archiveArtifacts(
+                        artifacts: 'frontend/jobup_flutter_proto/build/app/outputs/flutter-apk/app-release.apk',
+                        fingerprint: true,
+                    )
+                }
+            }
+        }
+
+        stage('Firebase App Distribution') {
+            when {
+                beforeAgent true
+                expression { params.DISTRIBUTE_MOBILE }
+            }
+            agent {
+                docker {
+                    image 'node:22-bookworm-slim'
+                    args '-u root'
+                }
+            }
+            steps {
+                withCredentials([
+                    file(credentialsId: 'jobup-firebase-service-account', variable: 'GOOGLE_APPLICATION_CREDENTIALS'),
+                    string(credentialsId: 'jobup-firebase-app-id', variable: 'FIREBASE_APP_ID'),
+                    string(credentialsId: 'jobup-firebase-groups', variable: 'FIREBASE_GROUPS'),
+                ]) {
+                    sh '''
+                        set +x
+                        npm install --global firebase-tools
+                        firebase appdistribution:distribute \
+                          frontend/jobup_flutter_proto/build/app/outputs/flutter-apk/app-release.apk \
+                          --app "$FIREBASE_APP_ID" \
+                          --groups "$FIREBASE_GROUPS" \
+                          --release-notes "dev ${IMAGE_TAG} / Jenkins ${BUILD_NUMBER}"
+                    '''
+                }
+            }
+        }
+    }
+}
