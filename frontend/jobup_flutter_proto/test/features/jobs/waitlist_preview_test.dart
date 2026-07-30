@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jobup_flutter_proto/src/features/jobs/models/waitlist_preview.dart';
 
@@ -20,11 +21,19 @@ void main() {
     await pumpDebugApp(tester);
     await openBottomTab(tester, '내 일정');
 
-    await tester.tap(find.text('대기중인 일'));
-    await tester.pumpAndSettle();
+    // 대기중인 신청은 달력 아래에 늘 붙어 있다. 접힘선 아래라 굴려서 올린다.
+    await scrollTo(tester, find.text('현재 대기번호'));
+
+    // 대기번호는 달력의 날짜 숫자와 겹칠 수 있어 카드 안으로 범위를 좁힌다.
+    Finder inWaitlistCard(String text) => find.descendant(
+      of: find
+          .ancestor(of: find.text('현재 대기번호'), matching: find.byType(Card))
+          .first,
+      matching: find.text(text),
+    );
 
     expect(find.text('현재 대기번호'), findsOneWidget);
-    expect(find.text('3'), findsOneWidget);
+    expect(inWaitlistCard('3'), findsOneWidget);
     expect(find.text('내 앞에 2명이 기다리고 있어요.'), findsOneWidget);
 
     for (var i = 0; i < 2; i++) {
@@ -32,7 +41,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    expect(find.text('1'), findsOneWidget);
+    expect(inWaitlistCard('1'), findsOneWidget);
     expect(find.text('다음 자리가 나면 바로 알려드려요.'), findsOneWidget);
 
     await tester.tap(find.byTooltip('대기 상태 새로고침'));

@@ -11,7 +11,7 @@ void main() {
       expect(find.byType(MaterialApp), findsOneWidget);
       expect(find.byType(Scaffold), findsOneWidget);
       // 앱바에는 제목이 없다. 첫 탭인 "내 일정"이 그려졌는지로 부팅을 확인한다.
-      expect(find.text('확정된 일과 지난 근무를 한눈에 확인하세요.'), findsOneWidget);
+      expect(find.text('송정동 반찬가게 포장 보조'), findsOneWidget);
 
       // 화면 문구 탐색이 필요할 때 아래 주석을 해제하세요.
       // dumpVisibleText(tester);
@@ -21,7 +21,7 @@ void main() {
       await pumpDebugApp(tester);
 
       const destinations = <String, String>{
-        '내 일정': '확정된 일과 지난 근무를 한눈에 확인하세요.',
+        '내 일정': '출근 인증하기',
         '일자리 찾기': '3개의 일자리를 찾았어요',
         '알림': '새 알림 2개가 있어요.',
         '내 정보': '광주광역시 광산구 · 본인 확인 완료',
