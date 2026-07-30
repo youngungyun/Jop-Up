@@ -1,11 +1,11 @@
 package com.ssafy.jobup.global.security;
 
-import com.ssafy.jobup.domain.auth.jwt.JwtProvider;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
@@ -20,8 +20,8 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 @RequiredArgsConstructor
 public class SecurityConfig {
 
-    private final JwtProvider jwtProvider;
-    private final JwtAuthenticationEntryPoint entryPoint;
+    private final AccessTokenVerifier accessTokenVerifier;
+    private final AuthenticationEntryPoint entryPoint;
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
@@ -35,7 +35,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth ->
                         auth.requestMatchers("/api/profile/me/**").authenticated()
                         .anyRequest().permitAll())
-                .addFilterBefore(new JwtAuthenticationFilter(jwtProvider, entryPoint),
+                .addFilterBefore(new JwtAuthenticationFilter(accessTokenVerifier, entryPoint),
                         UsernamePasswordAuthenticationFilter.class)
                 // 인증 실패 시 401 ProblemDetail로 응답한다. (기본값은 403)
                 .exceptionHandling(handling -> handling

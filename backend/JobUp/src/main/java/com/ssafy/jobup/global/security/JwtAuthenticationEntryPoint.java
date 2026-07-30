@@ -1,7 +1,7 @@
 package com.ssafy.jobup.global.security;
 
-import com.ssafy.jobup.global.security.exception.ExpiredAccessTokenException;
-import com.ssafy.jobup.global.security.exception.InvalidAccessTokenException;
+import com.ssafy.jobup.global.security.exception.AuthenticationError;
+import com.ssafy.jobup.global.security.exception.AuthenticationErrorSource;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -28,21 +28,15 @@ public class JwtAuthenticationEntryPoint implements AuthenticationEntryPoint {
     @Override
     public void commence(HttpServletRequest request, HttpServletResponse response, AuthenticationException authException) throws IOException, ServletException {
 
-        var problemDetail = ProblemDetail.forStatus(HttpStatus.UNAUTHORIZED);
+        // 예외가 스스로 응답 표현을 알고 있다. 타입 분기가 아니라 기본값 처리용 instanceof 다.
+        AuthenticationError error = (authException instanceof AuthenticationErrorSource source)
+                ? source.authenticationError()
+                : AuthenticationError.UNKNOWN;
 
-        if (authException instanceof ExpiredAccessTokenException) {
-            problemDetail.setTitle("Expired Token");
-            problemDetail.setDetail("Token is expired.");
-            problemDetail.setProperty("errorCode", "TOKEN_EXPIRED");
-        } else if (authException instanceof InvalidAccessTokenException) {
-            problemDetail.setTitle("Invalid Token");
-            problemDetail.setDetail("Token is invalud.");
-            problemDetail.setProperty("errorCode", "INVALID_TOKEN");
-        } else {
-            problemDetail.setTitle("Unauthorized");
-            problemDetail.setDetail("Authorization is failed.");
-            problemDetail.setProperty("errorCode", "INVALID_TOKEN");
-        }
+        var problemDetail = ProblemDetail.forStatus(HttpStatus.UNAUTHORIZED);
+        problemDetail.setTitle(error.getTitle());
+        problemDetail.setDetail(error.getDetail());
+        problemDetail.setProperty("errorCode", error.getErrorCode());
 
         response.setStatus(problemDetail.getStatus());
         response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);

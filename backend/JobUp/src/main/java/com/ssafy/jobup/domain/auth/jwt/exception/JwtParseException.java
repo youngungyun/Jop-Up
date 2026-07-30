@@ -1,6 +1,6 @@
 package com.ssafy.jobup.domain.auth.jwt.exception;
 
-import com.ssafy.jobup.domain.auth.TokenPrefixer;
+import com.ssafy.jobup.global.util.TokenPrefixer;
 
 public class JwtParseException extends RuntimeException {
 

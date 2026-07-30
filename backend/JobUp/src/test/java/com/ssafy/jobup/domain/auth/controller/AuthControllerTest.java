@@ -15,12 +15,14 @@ import com.ssafy.jobup.domain.auth.exception.AlreadyExistsMemberException;
 import com.ssafy.jobup.domain.auth.exception.MemberNotFoundException;
 import com.ssafy.jobup.domain.auth.exception.RoleMismatchException;
 import com.ssafy.jobup.domain.auth.jwt.AuthTokens;
-import com.ssafy.jobup.domain.auth.jwt.JwtProvider;
+import com.ssafy.jobup.global.security.AccessTokenVerifier;
 import com.ssafy.jobup.domain.auth.jwt.exception.InvalidSignupTokenException;
 import com.ssafy.jobup.domain.auth.oauth.exception.InternalProviderException;
 import com.ssafy.jobup.domain.auth.oauth.exception.InvalidTokenException;
 import com.ssafy.jobup.domain.auth.oauth.exception.OAuthException;
-import com.ssafy.jobup.domain.auth.service.AuthService;
+import com.ssafy.jobup.domain.auth.service.AuthSessionService;
+import com.ssafy.jobup.domain.auth.service.OAuthLoginService;
+import com.ssafy.jobup.domain.auth.service.OAuthSignupService;
 import com.ssafy.jobup.domain.member.entity.MemberRole;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -46,10 +48,16 @@ class AuthControllerTest {
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @MockitoBean
-    private AuthService authService;
+    private OAuthLoginService loginService;
 
     @MockitoBean
-    private JwtProvider jwtProvider;
+    private OAuthSignupService signupService;
+
+    @MockitoBean
+    private AuthSessionService sessionService;
+
+    @MockitoBean
+    private AccessTokenVerifier accessTokenVerifier;
 
     // ----- /api/auth/login -----
 
@@ -58,7 +66,7 @@ class AuthControllerTest {
     void oAuthLogin_existingMember_returnsLoginResponse() throws Exception {
         var request = new LoginRequest(MemberRole.WORKER, OAuthProvider.KAKAO, "token");
         var response = new LoginResponse(new AuthTokens("access-token", "refresh-token"));
-        given(authService.login(request)).willReturn(response);
+        given(loginService.login(request)).willReturn(response);
 
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -72,7 +80,7 @@ class AuthControllerTest {
     @DisplayName("로그인 - 존재하지 않는 회원이면 404와 ProblemDetail 반환")
     void oAuthLogin_memberNotFound_returns404() throws Exception {
         var request = new LoginRequest(MemberRole.WORKER, OAuthProvider.NAVER, "token");
-        given(authService.login(request)).willThrow(new MemberNotFoundException());
+        given(loginService.login(request)).willThrow(new MemberNotFoundException());
 
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -86,7 +94,7 @@ class AuthControllerTest {
     @DisplayName("로그인 - 가입된 role과 요청한 role이 다르면 409와 ProblemDetail 반환")
     void oAuthLogin_roleMismatch_returns409() throws Exception {
         var request = new LoginRequest(MemberRole.EMPLOYER, OAuthProvider.KAKAO, "token");
-        given(authService.login(request)).willThrow(new RoleMismatchException());
+        given(loginService.login(request)).willThrow(new RoleMismatchException());
 
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -100,7 +108,7 @@ class AuthControllerTest {
     @DisplayName("로그인 - InvalidTokenException 발생 시 401과 ProblemDetail 반환")
     void oAuthLogin_invalidToken_returns401() throws Exception {
         var request = new LoginRequest(MemberRole.WORKER, OAuthProvider.KAKAO, "bad-token");
-        given(authService.login(request))
+        given(loginService.login(request))
                 .willThrow(new InvalidTokenException("bad-token"));
 
         mockMvc.perform(post("/api/auth/login")
@@ -115,7 +123,7 @@ class AuthControllerTest {
     @DisplayName("로그인 - InternalProviderException 발생 시 500과 ProblemDetail 반환")
     void oAuthLogin_internalProviderError_returns500() throws Exception {
         var request = new LoginRequest(MemberRole.WORKER, OAuthProvider.KAKAO, "token");
-        given(authService.login(request))
+        given(loginService.login(request))
                 .willThrow(new InternalProviderException("provider down"));
 
         mockMvc.perform(post("/api/auth/login")
@@ -130,7 +138,7 @@ class AuthControllerTest {
     @DisplayName("로그인 - 알 수 없는 OAuthException 발생 시 400과 ProblemDetail 반환")
     void oAuthLogin_genericOAuthException_returns400() throws Exception {
         var request = new LoginRequest(MemberRole.WORKER, OAuthProvider.KAKAO, "token");
-        given(authService.login(request))
+        given(loginService.login(request))
                 .willThrow(new OAuthException("unknown error"));
 
         mockMvc.perform(post("/api/auth/login")
@@ -148,7 +156,7 @@ class AuthControllerTest {
     void oAuthVerify_newAccount_returnsVerifyResponse() throws Exception {
         var request = new VerifyRequest(MemberRole.WORKER, OAuthProvider.KAKAO, "token");
         var response = new VerifyResponse("signup-token");
-        given(authService.verify(request)).willReturn(response);
+        given(signupService.verify(request)).willReturn(response);
 
         mockMvc.perform(post("/api/auth/signup/verify")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -161,7 +169,7 @@ class AuthControllerTest {
     @DisplayName("가입 검증 - 이미 같은 role로 가입된 계정이면 409와 ProblemDetail 반환")
     void oAuthVerify_alreadyExists_returns409() throws Exception {
         var request = new VerifyRequest(MemberRole.WORKER, OAuthProvider.KAKAO, "token");
-        given(authService.verify(request)).willThrow(new AlreadyExistsMemberException());
+        given(signupService.verify(request)).willThrow(new AlreadyExistsMemberException());
 
         mockMvc.perform(post("/api/auth/signup/verify")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -175,7 +183,7 @@ class AuthControllerTest {
     @DisplayName("가입 검증 - 이미 다른 role로 가입된 계정이면 409와 ProblemDetail 반환")
     void oAuthVerify_roleMismatch_returns409() throws Exception {
         var request = new VerifyRequest(MemberRole.EMPLOYER, OAuthProvider.KAKAO, "token");
-        given(authService.verify(request)).willThrow(new RoleMismatchException());
+        given(signupService.verify(request)).willThrow(new RoleMismatchException());
 
         mockMvc.perform(post("/api/auth/signup/verify")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -188,7 +196,7 @@ class AuthControllerTest {
     @DisplayName("가입 검증 - InvalidTokenException 발생 시 401과 ProblemDetail 반환")
     void oAuthVerify_invalidToken_returns401() throws Exception {
         var request = new VerifyRequest(MemberRole.WORKER, OAuthProvider.KAKAO, "bad-token");
-        given(authService.verify(request)).willThrow(new InvalidTokenException("bad-token"));
+        given(signupService.verify(request)).willThrow(new InvalidTokenException("bad-token"));
 
         mockMvc.perform(post("/api/auth/signup/verify")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -204,7 +212,7 @@ class AuthControllerTest {
     void oAuthSignUp_success_returnsSignupResponse() throws Exception {
         var request = new SignupRequest("signup-token", MemberRole.WORKER, "홍길동");
         var response = new SignupResponse(new AuthTokens("access-token", "refresh-token"));
-        given(authService.signup(request)).willReturn(response);
+        given(signupService.signup(request)).willReturn(response);
 
         mockMvc.perform(post("/api/auth/signup")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -218,7 +226,7 @@ class AuthControllerTest {
     @DisplayName("회원가입 - signup token과 요청 role이 다르거나 유효하지 않으면 401과 ProblemDetail 반환")
     void oAuthSignUp_invalidSignupToken_returns401() throws Exception {
         var request = new SignupRequest("invalid-token", MemberRole.WORKER, "홍길동");
-        given(authService.signup(request))
+        given(signupService.signup(request))
                 .willThrow(new InvalidSignupTokenException("invalid-token"));
 
         mockMvc.perform(post("/api/auth/signup")
@@ -235,7 +243,7 @@ class AuthControllerTest {
     void refresh_validToken_returnsRefreshResponse() throws Exception {
         var request = new RefreshRequest("refresh-token");
         var response = new RefreshResponse("new-access-token");
-        given(authService.refresh(request)).willReturn(response);
+        given(sessionService.refresh(request)).willReturn(response);
 
         mockMvc.perform(post("/api/auth/refresh")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -248,7 +256,7 @@ class AuthControllerTest {
     @DisplayName("액세스 토큰 재발급 - 유효하지 않은 refresh token이면 401과 ProblemDetail 반환")
     void refresh_invalidToken_returns401() throws Exception {
         var request = new RefreshRequest("invalid-refresh-token");
-        given(authService.refresh(request))
+        given(sessionService.refresh(request))
                 .willThrow(new InvalidTokenException("invalid-refresh-token"));
 
         mockMvc.perform(post("/api/auth/refresh")
@@ -277,7 +285,7 @@ class AuthControllerTest {
     void logout_invalidToken_returns401() throws Exception {
         var request = new LogoutRequest("invalid-refresh-token");
         willThrow(new InvalidTokenException("invalid-refresh-token"))
-                .given(authService).logout(request);
+                .given(sessionService).logout(request);
 
         mockMvc.perform(post("/api/auth/logout")
                         .contentType(MediaType.APPLICATION_JSON)
