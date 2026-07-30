@@ -1,6 +1,5 @@
 package com.ssafy.jobup.global.security;
 
-import com.ssafy.jobup.domain.auth.jwt.JwtProvider;
 import com.ssafy.jobup.global.security.exception.ExpiredAccessTokenException;
 import com.ssafy.jobup.global.security.exception.InvalidAccessTokenException;
 import jakarta.servlet.FilterChain;
@@ -14,6 +13,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
@@ -29,8 +29,10 @@ import java.util.List;
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
-    private final JwtProvider jwtProvider;
-    private final JwtAuthenticationEntryPoint authenticationEntryPoint;
+    private static final String BEARER_PREFIX = "Bearer ";
+
+    private final AccessTokenVerifier accessTokenVerifier;
+    private final AuthenticationEntryPoint authenticationEntryPoint;
 
     /**
      * 액세스 토큰 검증
@@ -63,16 +65,22 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private String resolveToken(HttpServletRequest request) {
         String authorization = request.getHeader(HttpHeaders.AUTHORIZATION);
 
-        if (authorization == null || !authorization.startsWith("Bearer ")) {
+        if (authorization == null || !authorization.startsWith(BEARER_PREFIX)) {
             return null;
         }
-        return authorization.substring("Bearer ".length());
+        return authorization.substring(BEARER_PREFIX.length());
     }
 
     private Authentication createAuthentication(String accessToken) throws
             ExpiredAccessTokenException,
             InvalidAccessTokenException {
-        var claims = jwtProvider.validateAccessToken(accessToken);
+        var claims = accessTokenVerifier.verify(accessToken);
+
+        // role 이 없으면 SimpleGrantedAuthority 가 IllegalArgumentException 을 던지는데
+        // 그것은 AuthenticationException 이 아니어서 401 대신 500 이 된다. 여기서 401 로 만든다.
+        if (claims.role() == null) {
+            throw new InvalidAccessTokenException(accessToken);
+        }
 
         UserPrincipal principal = new UserPrincipal(
                 claims.memberId(), claims.role()
