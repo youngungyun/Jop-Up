@@ -22,7 +22,33 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('1 / 4'), findsOneWidget);
-    expect(find.textContaining('일하고 싶은 동네'), findsOneWidget);
+
+    // 설명만 늘어놓지 않고 지금 채워 보자고 권해야 한다.
+    expect(find.textContaining('넣어 볼까요?'), findsOneWidget);
+    expect(find.text('그 동네 일자리부터 보여드려요.'), findsOneWidget);
+    expect(find.text('동네 넣으러 가기'), findsOneWidget);
+  });
+
+  testWidgets('권유를 받아들이면 등록 화면으로 가고, 돌아오면 다음 항목을 짚는다', (tester) async {
+    await pumpDebugApp(tester, isNewMember: true);
+
+    await debugStep(tester, '관심 지역 등록하러 가기', () async {
+      await tester.tap(find.byKey(profileTutorialActionKey));
+    });
+
+    // 안내가 가리키던 그 화면이 열려야 한다.
+    expect(find.text('일하고 싶은 지역'), findsOneWidget);
+
+    await debugStep(tester, '등록 화면에서 돌아오기', () async {
+      await tester.pageBack();
+    });
+
+    // 방금 채우고 온 항목을 다시 짚지 않고 다음으로 넘어간다.
+    expect(
+      find.byKey(profileTutorialBubbleKey(ProfileTutorialStep.certificate)),
+      findsOneWidget,
+    );
+    expect(find.text('2 / 4'), findsOneWidget);
   });
 
   testWidgets('네 항목을 차례로 짚고 나면 안내가 닫힌다', (tester) async {

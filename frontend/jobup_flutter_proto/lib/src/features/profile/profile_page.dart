@@ -9,6 +9,7 @@ import '../address/providers/interest_district_providers.dart';
 import 'models/profile_tutorial_step.dart';
 import 'providers/certificate_providers.dart';
 import 'providers/profile_providers.dart';
+import 'providers/profile_tutorial_providers.dart';
 import 'providers/work_experience_providers.dart';
 import 'widgets/profile_module.dart';
 import 'widgets/profile_tutorial_overlay.dart';
@@ -64,8 +65,18 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     // 두 화면이 서로 다른 숫자를 보여주는 일이 없도록 소스를 하나로 둔다.
     final settlementSummary = ref.watch(settlementSummaryProvider).value;
 
+    // 안내가 떠 있는 동안에는 목록 아래에 여백을 더한다. 짚어 주는 항목을
+    // 화면 위쪽까지 굴려 올려야 그 아래에 말풍선이 들어간다.
+    final tutorialVisible = ref.watch(
+      profileTutorialProvider.select((state) => state.isVisible),
+    );
+
     return ListView(
-      padding: AppSizing.pagePadding,
+      padding: AppSizing.pagePadding.add(
+        EdgeInsets.only(
+          bottom: tutorialVisible ? profileTutorialListBottomPadding : 0,
+        ),
+      ),
       children: [
         const Text(
           '내 정보',

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
@@ -14,6 +15,14 @@ ValueKey<String> profileTutorialBubbleKey(ProfileTutorialStep step) =>
 
 const profileTutorialNextKey = ValueKey('profile-tutorial-next');
 const profileTutorialSkipKey = ValueKey('profile-tutorial-skip');
+const profileTutorialActionKey = ValueKey('profile-tutorial-action');
+
+/// 안내가 떠 있는 동안 프로필 목록 아래에 더해 두는 여백.
+///
+/// 목록 끝에 가까운 항목은 더 굴릴 자리가 없어 화면 위쪽까지 올라오지 못한다.
+/// 그러면 말풍선이 들어갈 자리가 없어 화면 밖으로 밀린다. 안내 중에만 바닥을
+/// 늘려 어느 항목이든 같은 높이로 올라오게 한다.
+const profileTutorialListBottomPadding = 420.0;
 
 /// 프로필 등록 안내. 짚어 주는 항목만 밝게 두고 나머지를 덮는다.
 ///
@@ -35,21 +44,53 @@ class _ProfileTutorialOverlayState
   Rect? _hole;
   ProfileTutorialStep? _resolvedStep;
 
-  Future<void> _resolveHole(ProfileTutorialStep step) async {
+  /// 목록을 굴려 [targetContext]의 위젯을 뷰포트 위쪽 [_targetAlignment] 자리에
+  /// 놓는다. 이미 보이는 위젯도 옮긴다.
+  static const _targetAlignment = 0.1;
+
+
+  Future<void> _scrollTargetToTop(BuildContext targetContext) async {
+    final position = Scrollable.maybeOf(targetContext)?.position;
+    final box = targetContext.findRenderObject();
+    if (position == null || box is! RenderBox || !box.hasSize) return;
+
+    final viewport = RenderAbstractViewport.maybeOf(box);
+    if (viewport == null) return;
+
+    final target = viewport
+        .getOffsetToReveal(box, _targetAlignment)
+        .offset
+        .clamp(position.minScrollExtent, position.maxScrollExtent);
+    if ((target - position.pixels).abs() < 1) return;
+
+    await position.animateTo(
+      target,
+      duration: const Duration(milliseconds: 240),
+      curve: Curves.easeOut,
+    );
+  }
+
+  /// [scroll]이 참이면 카드를 화면 위쪽으로 옮긴 뒤 구멍 자리를 잰다.
+  ///
+  /// 항목이 바뀔 때만 굴린다. 이미 짚고 있는 항목을 다시 잴 때까지 굴리면
+  /// 사용자가 손으로 내린 화면을 앗아간다.
+  Future<void> _resolveHole(
+    ProfileTutorialStep step, {
+    required bool scroll,
+  }) async {
     final targetContext = widget.targetKeys[step]?.currentContext;
     if (targetContext == null) return;
 
-    // 아래쪽 항목은 접힘선 밖에 있을 수 있다. 구멍을 뚫기 전에 화면 안으로
-    // 올려 두어야 빈 자리를 밝히지 않는다.
+    // 짚어 줄 카드를 화면 위쪽 같은 자리에 올려 둔다. 아래에 말풍선이 들어갈
+    // 자리를 남겨야 해서다.
     //
-    // 화면 위쪽에 붙여 두는 이유는 설명 말풍선이 들어갈 자리를 아래에 남겨야
-    // 해서다. 가운데로 올리면 말풍선이 하단 탭 밑으로 밀린다.
-    await Scrollable.ensureVisible(
-      targetContext,
-      alignment: 0.12,
-      duration: const Duration(milliseconds: 240),
-    );
-    if (!mounted) return;
+    // Scrollable.ensureVisible은 카드가 이미 보이면 아무 일도 하지 않는다.
+    // 그러면 카드가 화면 한가운데 걸린 채로 남아 말풍선이 하단 탭 밑으로
+    // 밀린다. 그래서 목표 위치를 직접 계산해 옮긴다.
+    if (scroll) {
+      await _scrollTargetToTop(targetContext);
+      if (!mounted) return;
+    }
 
     // 스크롤이 끝나는 사이에 목록이 다시 그려졌을 수 있어 대상을 다시 찾는다.
     final settledContext = widget.targetKeys[step]?.currentContext;
@@ -61,10 +102,23 @@ class _ProfileTutorialOverlayState
     if (!targetBox.hasSize || !selfBox.hasSize) return;
 
     final topLeft = selfBox.globalToLocal(targetBox.localToGlobal(Offset.zero));
+    final hole = topLeft & targetBox.size;
+    if (_resolvedStep == step && _hole == hole) return;
+
     setState(() {
       _resolvedStep = step;
-      _hole = topLeft & targetBox.size;
+      _hole = hole;
     });
+  }
+
+  /// 등록 화면을 열고, 돌아오면 다음 항목으로 넘어간다.
+  ///
+  /// 사용자가 실제로 채우고 온 자리를 다시 짚어 주면 같은 말을 두 번 듣는
+  /// 셈이라, 돌아오는 순간 다음으로 넘긴다.
+  Future<void> _openStepScreen(ProfileTutorialStep step) async {
+    await Navigator.of(context).pushNamed(step.route);
+    if (!mounted) return;
+    ref.read(profileTutorialProvider.notifier).next();
   }
 
   @override
@@ -72,12 +126,15 @@ class _ProfileTutorialOverlayState
     final step = ref.watch(profileTutorialProvider).step;
     if (step == null) return const SizedBox.shrink();
 
-    if (step != _resolvedStep) {
-      // 자리 계산은 이번 프레임의 배치가 끝난 뒤에만 정확하다.
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _resolveHole(step);
-      });
-    }
+    // 자리 계산은 이번 프레임의 배치가 끝난 뒤에만 정확하다.
+    //
+    // 항목이 바뀔 때만이 아니라 다시 그릴 때마다 잰다. 등록을 마치고 돌아오면
+    // 카드에 적히는 내용이 달라져 높이가 바뀌는데, 한 번 잰 자리를 그대로 두면
+    // 구멍이 엉뚱한 카드를 덮는다.
+    final isNewStep = step != _resolvedStep;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _resolveHole(step, scroll: isNewStep);
+    });
 
     final hole = _resolvedStep == step ? _hole : null;
 
@@ -101,6 +158,7 @@ class _ProfileTutorialOverlayState
                   step: step,
                   hole: hole,
                   viewport: constraints.biggest,
+                  onOpen: () => _openStepScreen(step),
                   onNext: () =>
                       ref.read(profileTutorialProvider.notifier).next(),
                   onSkip: () =>
@@ -167,6 +225,7 @@ class _TutorialCallout extends StatelessWidget {
     required this.step,
     required this.hole,
     required this.viewport,
+    required this.onOpen,
     required this.onNext,
     required this.onSkip,
   });
@@ -177,6 +236,7 @@ class _TutorialCallout extends StatelessWidget {
   /// 막의 크기. 화면 전체가 아니라 이 막이 덮은 영역이다.
   final Size viewport;
 
+  final VoidCallback onOpen;
   final VoidCallback onNext;
   final VoidCallback onSkip;
 
@@ -219,7 +279,7 @@ class _TutorialCallout extends StatelessWidget {
                 child: Image.asset(
                   step.mascotState.assetPath,
                   key: ValueKey(step.mascotState.assetPath),
-                  width: 72,
+                  width: 64,
                   fit: BoxFit.contain,
                   gaplessPlayback: true,
                   excludeFromSemantics: true,
@@ -227,37 +287,55 @@ class _TutorialCallout extends StatelessWidget {
               ),
               const SizedBox(width: 14),
               Expanded(
-                child: Text(
-                  step.message,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    height: 1.45,
-                    color: ink,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      step.message,
+                      style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        height: 1.4,
+                        color: ink,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      step.benefit,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        height: 1.4,
+                        color: muted,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
-          // 버튼을 위아래로 쌓으면 말풍선이 길어져 짚어 주는 카드를 밀어낸다.
-          // 높이도 기본 버튼보다 낮춰 잡았다 — 말풍선은 화면을 덮는 물건이라
-          // 카드보다 자리를 덜 차지해야 한다.
+          const SizedBox(height: 12),
+          // 권유에 바로 응할 수 있는 자리. 안내를 읽고 나서 어디로 가야 할지
+          // 다시 찾게 두지 않는다.
+          FilledButton(
+            key: profileTutorialActionKey,
+            onPressed: onOpen,
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 52)),
+            child: Text(step.actionLabel),
+          ),
+          // 버튼을 더 쌓으면 말풍선이 길어져 짚어 주는 카드를 밀어낸다.
+          // 넘어가기와 그만두기는 한 줄에 나란히 둔다.
           Row(
             children: [
               TextButton(
                 key: profileTutorialSkipKey,
                 onPressed: onSkip,
-                child: const Text('건너뛰기'),
+                child: const Text('안내 그만보기'),
               ),
               const Spacer(),
-              FilledButton(
+              TextButton(
                 key: profileTutorialNextKey,
                 onPressed: onNext,
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(128, 52),
-                ),
-                child: Text(isLast ? '알겠어요' : '다음'),
+                child: Text(isLast ? '마치기' : '나중에 할게요'),
               ),
             ],
           ),
