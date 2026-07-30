@@ -20,6 +20,13 @@ void main() {
     expect(find.text('눌러서 말하기'), findsOneWidget);
     expect(find.byKey(VoiceAssistantState.idle.imageKey), findsOneWidget);
 
+    // 글꼴을 키운 뒤로 녹음 버튼이 시트 접힘선 아래에 놓인다. 시트가
+    // 스크롤되므로 실제 사용에는 문제가 없고, 누르기 전에 올려 두기만 하면
+    // 된다. 듣기 상태는 계속 움직이는 애니메이션이라 pumpAndSettle은 쓰지
+    // 않는다 — 멈추지 않아 시간 초과로 끝난다.
+    await tester.ensureVisible(find.widgetWithText(FilledButton, '눌러서 말하기'));
+    await tester.pump();
+
     await tester.tap(find.widgetWithText(FilledButton, '눌러서 말하기'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 220));
@@ -48,6 +55,7 @@ void main() {
 
   testWidgets('디버그 모션 미리보기에서 상황별 비서 상태를 확인할 수 있다', (tester) async {
     await pumpDebugApp(tester);
+    await openJobsTab(tester);
     await tester.tap(find.byKey(voiceSearchButtonKey));
     await tester.pumpAndSettle();
 
@@ -66,6 +74,7 @@ void main() {
 
   testWidgets('대기 상태 캐릭터는 진입 모션 뒤에도 작게 계속 움직인다', (tester) async {
     await pumpDebugApp(tester);
+    await openJobsTab(tester);
     await tester.tap(find.byKey(voiceSearchButtonKey));
     await tester.pumpAndSettle();
 
