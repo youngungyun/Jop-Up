@@ -541,13 +541,15 @@ class _WaitlistBanner extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final waitlist = ref.watch(waitlistPreviewProvider).value;
+    final previews = ref.watch(waitlistPreviewsProvider).value ?? const [];
     // 대기중인 신청이 없으면 띠째 사라진다.
+    final waitlist = mostUrgentWaitlist(previews);
     if (waitlist == null) return const SizedBox.shrink();
 
     final canAccept = waitlist.canAccept;
     final background = canAccept ? const Color(0xFF087A5B) : blueSoft;
     final foreground = canAccept ? Colors.white : const Color(0xFF042C53);
+    final others = previews.length - 1;
 
     // 배경을 따로 깔지 않는다. 띠가 스크롤 영역 밖에 있어 목록이 밑으로
     // 지나가지 않으므로, 판을 하나 더 두면 흰 박스만 눈에 남는다.
@@ -563,7 +565,7 @@ class _WaitlistBanner extends ConsumerWidget {
         borderRadius: BorderRadius.circular(14),
         child: InkWell(
           key: waitlistBannerKey,
-          onTap: () => _openWaitlistSheet(context),
+          onTap: () => _openWaitlistSheet(context, initialId: waitlist.id),
           borderRadius: BorderRadius.circular(14),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
@@ -580,12 +582,39 @@ class _WaitlistBanner extends ConsumerWidget {
                     canAccept
                         ? '자리 났어요 · 수락하기'
                         : '대기 ${waitlist.waitlistNumber}번 · ${waitlist.jobTitle}',
+                    // 띠는 어떤 경우에도 한 줄이어야 달력을 밀어내지 않는다.
+                    // 공고 이름이 길면 잘라 낸다 — 상세는 눌러서 본다.
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: foreground,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
+                // 나머지 건수는 배지로만 알린다. 띠는 어떤 경우에도 한 줄이어야
+                // 달력을 밀어내지 않는다.
+                if (others > 0) ...[
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: canAccept ? Colors.white24 : Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      '외 $others건',
+                      style: TextStyle(
+                        color: foreground,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
                 Icon(Icons.chevron_right, size: 20, color: foreground),
               ],
             ),
@@ -597,62 +626,137 @@ class _WaitlistBanner extends ConsumerWidget {
 }
 
 /// 대기중인 신청 상세. 띠를 누르면 올라온다.
-Future<void> _openWaitlistSheet(BuildContext context) => showModalBottomSheet(
+///
+/// [initialId]는 띠가 가리키던 신청. 여러 건일 때 띠에서 본 것과 다른 카드가
+/// 먼저 뜨면 무엇을 누른 건지 헷갈리므로, 그 건을 첫 장으로 연다.
+Future<void> _openWaitlistSheet(
+  BuildContext context, {
+  required String initialId,
+}) => showModalBottomSheet(
   context: context,
   isScrollControlled: true,
   showDragHandle: true,
-  builder: (sheetContext) => SafeArea(
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSizing.pageGutter,
-        0,
-        AppSizing.pageGutter,
-        AppSizing.pageBottom,
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const SectionTitle(kicker: '대기중인 신청', title: '자리가 나면 알려드릴게요'),
-            const SizedBox(height: 12),
-            const _WaitlistSheetBody(),
-          ],
-        ),
+  builder: (sheetContext) => SizedBox(
+    // 좌우로 넘기는 카드라 높이가 장마다 달라지면 화면이 출렁인다.
+    // 시트 높이를 먼저 정하고, 넘치는 카드는 그 안에서 스크롤하게 둔다.
+    height: MediaQuery.sizeOf(sheetContext).height * 0.82,
+    child: SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(0, 0, 0, AppSizing.pageBottom),
+        child: _WaitlistSheetBody(initialId: initialId),
       ),
     ),
   ),
 );
 
-class _WaitlistSheetBody extends ConsumerWidget {
-  const _WaitlistSheetBody();
+class _WaitlistSheetBody extends ConsumerStatefulWidget {
+  const _WaitlistSheetBody({required this.initialId});
+
+  final String initialId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final waitlistState = ref.watch(waitlistPreviewProvider);
-    final waitlist = waitlistState.value;
+  ConsumerState<_WaitlistSheetBody> createState() => _WaitlistSheetBodyState();
+}
 
-    if (waitlist == null) {
-      return const Card(
-        child: Padding(
-          padding: EdgeInsets.all(AppSizing.cardPadding),
-          child: Text('대기 중인 신청이 없어요.'),
+class _WaitlistSheetBodyState extends ConsumerState<_WaitlistSheetBody> {
+  PageController? _controller;
+  int _page = 0;
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final waitlistState = ref.watch(waitlistPreviewsProvider);
+    final previews = waitlistState.value ?? const <WaitlistPreview>[];
+
+    if (previews.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(horizontal: AppSizing.pageGutter),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SectionTitle(kicker: '대기중인 신청', title: '자리가 나면 알려드릴게요'),
+            SizedBox(height: 12),
+            Card(
+              child: Padding(
+                padding: EdgeInsets.all(AppSizing.cardPadding),
+                child: Text('대기 중인 신청이 없어요.'),
+              ),
+            ),
+          ],
         ),
       );
     }
 
-    return _WaitlistPreviewCard(
-      waitlist: waitlist,
-      isRefreshing: waitlistState.isLoading,
-      onRefresh: () => ref.read(waitlistPreviewProvider.notifier).refresh(),
-      onAccept: () => _confirmWaitlistOffer(context, ref),
+    // 첫 장은 띠가 가리키던 신청. 목록이 줄어들면 범위를 벗어날 수 있어
+    // 매번 가둔다.
+    final controller = _controller ??= PageController(
+      initialPage: _initialPageOf(previews),
+    );
+    _page = _page.clamp(0, previews.length - 1);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSizing.pageGutter,
+          ),
+          child: SectionTitle(
+            kicker: previews.length > 1
+                ? '대기중인 신청 ${previews.length}건'
+                : '대기중인 신청',
+            title: '자리가 나면 알려드릴게요',
+          ),
+        ),
+        const SizedBox(height: 12),
+        Expanded(
+          child: PageView.builder(
+            controller: controller,
+            itemCount: previews.length,
+            onPageChanged: (page) => setState(() => _page = page),
+            itemBuilder: (context, index) {
+              final preview = previews[index];
+              return Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSizing.pageGutter,
+                ),
+                child: SingleChildScrollView(
+                  child: _WaitlistPreviewCard(
+                    waitlist: preview,
+                    isRefreshing: waitlistState.isLoading,
+                    onRefresh: () =>
+                        ref.read(waitlistPreviewsProvider.notifier).refresh(),
+                    onAccept: () => _confirmWaitlistOffer(context, preview.id),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        if (previews.length > 1) ...[
+          const SizedBox(height: 14),
+          _PageDots(count: previews.length, current: _page),
+        ],
+      ],
     );
   }
 
-  Future<void> _confirmWaitlistOffer(
-    BuildContext context,
-    WidgetRef ref,
-  ) async {
+  int _initialPageOf(List<WaitlistPreview> previews) {
+    final index = previews.indexWhere(
+      (preview) => preview.id == widget.initialId,
+    );
+    final page = index < 0 ? 0 : index;
+    _page = page;
+    return page;
+  }
+
+  Future<void> _confirmWaitlistOffer(BuildContext context, String id) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -673,18 +777,51 @@ class _WaitlistSheetBody extends ConsumerWidget {
     if (confirmed != true || !context.mounted) return;
 
     final accepted = await ref
-        .read(waitlistPreviewProvider.notifier)
-        .acceptOffer();
+        .read(waitlistPreviewsProvider.notifier)
+        .acceptOffer(id);
     if (!context.mounted) return;
 
-    // 수락했으면 시트를 닫아 달력으로 돌려보낸다. 띠도 함께 사라져, 처리가
-    // 끝났다는 사실이 화면으로 드러난다.
-    if (accepted) Navigator.of(context).pop();
+    // 남은 대기가 없으면 시트를 닫아 달력으로 돌려보낸다. 띠도 함께 사라져,
+    // 처리가 끝났다는 사실이 화면으로 드러난다. 다른 대기가 남아 있으면
+    // 시트를 열어 둔 채 그 목록을 계속 보게 한다.
+    final remaining = ref.read(waitlistPreviewsProvider).value ?? const [];
+    if (accepted && remaining.isEmpty) Navigator.of(context).pop();
     showAppSnackBar(
       context,
       accepted ? '근무를 수락했어요.' : '근무를 수락하지 못했어요. 다시 시도해 주세요.',
     );
   }
+}
+
+/// 몇 번째 대기 신청을 보고 있는지 알려주는 점.
+class _PageDots extends StatelessWidget {
+  const _PageDots({required this.count, required this.current});
+
+  final int count;
+  final int current;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: '대기 신청 $count건 중 ${current + 1}번째',
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        for (var index = 0; index < count; index++)
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            margin: const EdgeInsets.symmetric(horizontal: 4),
+            height: 9,
+            // 지금 보는 점은 길게 늘여 둔다. 색만 다르게 하면 시야가 흐린
+            // 사용자에게는 구분이 잘 되지 않는다.
+            width: index == current ? 26 : 9,
+            decoration: BoxDecoration(
+              color: index == current ? blue : blue.withValues(alpha: 0.28),
+              borderRadius: BorderRadius.circular(5),
+            ),
+          ),
+      ],
+    ),
+  );
 }
 
 /// 대기 중인 근무의 날짜·시간·급여.
@@ -927,8 +1064,10 @@ class _WaitlistPreviewCard extends StatelessWidget {
             ] else
               // 대기번호만 크게 보여준다. "내 앞에 N명" 같은 설명을 덧붙이면
               // 같은 사실을 두 번 말하게 되고, 정작 번호가 묻힌다.
+              // 라벨과 번호를 양끝으로 벌리면 가운데가 텅 빈다. 한 덩어리로
+              // 묶어 가운데에 둔다.
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Flexible(
                     child: Text(
@@ -940,7 +1079,7 @@ class _WaitlistPreviewCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 14),
+                  const SizedBox(width: 12),
                   _WaitlistNumberBadge(number: waitlistNumber),
                 ],
               ),

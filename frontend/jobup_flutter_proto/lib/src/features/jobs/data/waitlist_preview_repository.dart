@@ -1,9 +1,11 @@
 import '../models/waitlist_preview.dart';
 
 abstract interface class WaitlistPreviewRepository {
-  /// 현재 대기 중인 신청이 없으면 null을 반환한다.
-  Future<WaitlistPreview?> getWaitlistPreview();
+  /// 대기 중인 신청 전부. 없으면 빈 목록을 반환한다.
+  ///
+  /// 한 사람이 여러 공고에 동시에 대기를 걸어둘 수 있어 목록으로 내려준다.
+  Future<List<WaitlistPreview>> getWaitlistPreviews();
 
-  /// 자리가 발생해 수락 가능한 대기 신청을 확정한다.
-  Future<void> acceptOffer();
+  /// 자리가 발생해 수락 가능한 대기 신청 한 건을 확정한다.
+  Future<void> acceptOffer(String id);
 }

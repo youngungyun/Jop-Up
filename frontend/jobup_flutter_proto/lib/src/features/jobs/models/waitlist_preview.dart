@@ -4,6 +4,7 @@ enum WaitlistPreviewStatus { waiting, offerAvailable }
 
 class WaitlistPreview {
   const WaitlistPreview({
+    required this.id,
     required this.jobTitle,
     required this.position,
     required this.recruitCount,
@@ -12,6 +13,10 @@ class WaitlistPreview {
     this.pay,
     this.status = WaitlistPreviewStatus.waiting,
   });
+
+  /// 대기 신청 식별자. 여러 건을 동시에 걸어둘 수 있어, 수락·취소가 어느
+  /// 신청을 가리키는지 이 값으로 정한다.
+  final String id;
 
   final String jobTitle;
 

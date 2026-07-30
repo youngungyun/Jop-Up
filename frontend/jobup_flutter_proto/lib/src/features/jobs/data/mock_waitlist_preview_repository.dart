@@ -2,48 +2,113 @@ import '../models/waitlist_preview.dart';
 import 'waitlist_preview_repository.dart';
 
 /// 대기열 조회 API 연동 전까지 사용하는 메모리 Mock 구현체.
-/// 3명 뽑는 공고에 7번째로 지원한 상태에서 시작해, 새로고침 버튼 동작을
-/// 눈에 보이게 시연하기 위해 조회할 때마다 순번을 1명씩 앞당긴다. 내 앞의
-/// 대기자가 0명이 된 다음 조회에서는 자리가 발생해 수락 가능한 상태가 된다.
+///
+/// 새로고침 버튼이 동작하는 걸 눈에 보이게 시연하려고, 조회할 때마다 각
+/// 신청의 순번을 1명씩 앞당긴다. 내 앞의 대기자가 0명이 된 다음 조회에서는
+/// 자리가 발생해 수락 가능한 상태가 된다.
+///
+/// 시작 순번을 서로 다르게 둔 이유는, 자리가 난 신청과 아직 한참 기다려야
+/// 하는 신청이 섞였을 때 화면이 어떻게 보이는지 확인하기 위해서다.
 class MockWaitlistPreviewRepository implements WaitlistPreviewRepository {
   static const _recruitCount = 3;
-  int _position = 7;
-  bool _offerAvailable = false;
-  bool _hasWaitlist = true;
+
+  final _entries = [
+    _MockEntry(
+      id: 'waitlist-1',
+      jobTitle: '수완동 마트 진열 보조',
+      daysFromToday: 4,
+      startHour: 9,
+      endHour: 13,
+      pay: 48000,
+      position: 7,
+    ),
+    _MockEntry(
+      id: 'waitlist-2',
+      jobTitle: '하남동 물류센터 소포 분류',
+      daysFromToday: 6,
+      startHour: 18,
+      endHour: 22,
+      pay: 54000,
+      position: 12,
+    ),
+    _MockEntry(
+      id: 'waitlist-3',
+      jobTitle: '운남동 어린이집 주방 정리',
+      daysFromToday: 9,
+      startHour: 10,
+      endHour: 13,
+      pay: 39000,
+      position: 15,
+    ),
+  ];
 
   @override
-  Future<WaitlistPreview?> getWaitlistPreview() async {
-    if (!_hasWaitlist) return null;
-
-    if (_position > _recruitCount + 1) {
-      _position -= 1;
-    } else {
-      _offerAvailable = true;
-    }
-
-    // 근무일은 오늘에서 세어 둔다. 고정 날짜를 박으면 며칠만 지나도 "지난
-    // 날짜의 자리를 수락하라"는 화면이 된다.
+  Future<List<WaitlistPreview>> getWaitlistPreviews() async {
     final now = DateTime.now();
-    final workDay = DateTime(now.year, now.month, now.day + 4);
+    final today = DateTime(now.year, now.month, now.day);
 
-    return WaitlistPreview(
-      jobTitle: '수완동 마트 진열 보조',
-      position: _position,
-      recruitCount: _recruitCount,
-      startAt: workDay.add(const Duration(hours: 9)),
-      endAt: workDay.add(const Duration(hours: 13)),
-      pay: 48000,
-      status: _offerAvailable
-          ? WaitlistPreviewStatus.offerAvailable
-          : WaitlistPreviewStatus.waiting,
-    );
+    return [
+      for (final entry in _entries)
+        if (!entry.accepted) entry.advance().toPreview(today, _recruitCount),
+    ];
   }
 
   @override
-  Future<void> acceptOffer() async {
-    if (!_offerAvailable) {
+  Future<void> acceptOffer(String id) async {
+    final entry = _entries.where((candidate) => candidate.id == id).firstOrNull;
+    if (entry == null || !entry.offered) {
       throw StateError('아직 수락할 수 있는 자리가 없습니다.');
     }
-    _hasWaitlist = false;
+    entry.accepted = true;
+  }
+}
+
+class _MockEntry {
+  _MockEntry({
+    required this.id,
+    required this.jobTitle,
+    required this.daysFromToday,
+    required this.startHour,
+    required this.endHour,
+    required this.pay,
+    required this.position,
+  });
+
+  final String id;
+  final String jobTitle;
+  final int daysFromToday;
+  final int startHour;
+  final int endHour;
+  final int pay;
+
+  int position;
+  bool offered = false;
+  bool accepted = false;
+
+  _MockEntry advance() {
+    if (position > MockWaitlistPreviewRepository._recruitCount + 1) {
+      position -= 1;
+    } else {
+      offered = true;
+    }
+    return this;
+  }
+
+  WaitlistPreview toPreview(DateTime today, int recruitCount) {
+    // 근무일은 오늘에서 센다. 고정 날짜를 박으면 며칠만 지나도 "지난 날짜의
+    // 자리를 수락하라"는 화면이 된다.
+    final day = today.add(Duration(days: daysFromToday));
+    return WaitlistPreview(
+      id: id,
+      jobTitle: jobTitle,
+      position: position,
+      recruitCount: recruitCount,
+      startAt: day.add(Duration(hours: startHour)),
+      endAt: day.add(Duration(hours: endHour)),
+      pay: pay,
+      status: offered
+          ? WaitlistPreviewStatus.offerAvailable
+          : WaitlistPreviewStatus.waiting,
+    );
   }
 }
