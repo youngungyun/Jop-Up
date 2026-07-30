@@ -8,7 +8,7 @@ void main() {
     try {
       await pumpDebugApp(tester);
 
-      for (final label in ['홈', '내 일정', '알림', '내 정보']) {
+      for (final label in ['내 일정', '일자리 찾기', '알림', '내 정보']) {
         expect(
           find.bySemanticsLabel(RegExp('.*$label.*')),
           findsWidgets,
@@ -16,6 +16,8 @@ void main() {
         );
       }
 
+      // 음성 검색 버튼은 공고 목록 탭에만 떠 있다.
+      await openJobsTab(tester);
       expect(find.bySemanticsLabel(RegExp('.*말로 일자리 찾아보기.*')), findsWidgets);
     } finally {
       semantics.dispose();

@@ -131,6 +131,10 @@ Future<void> _openApplication(
   await tester.tap(find.text('카카오로 로그인'));
   await tester.pumpAndSettle();
 
+  // 로그인 직후 첫 탭은 "내 일정"이라 공고 목록으로 먼저 옮겨야 한다.
+  await tester.tap(find.text('일자리 찾기').last);
+  await tester.pumpAndSettle();
+
   const jobTitle = '하남동 물류센터 소포 분류';
   await tester.scrollUntilVisible(
     find.text(jobTitle),

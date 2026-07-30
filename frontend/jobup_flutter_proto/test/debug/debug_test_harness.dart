@@ -121,6 +121,11 @@ Future<void> openBottomTab(WidgetTester tester, String label) {
   });
 }
 
+/// 앱을 열면 "내 일정"이 먼저 보이므로, 공고 목록을 다루는 테스트는
+/// 부팅 직후 이 함수로 "일자리 찾기" 탭에 들어가야 합니다.
+Future<void> openJobsTab(WidgetTester tester) =>
+    openBottomTab(tester, '일자리 찾기');
+
 /// 스크롤 가능한 화면에서 대상 위젯을 찾을 때까지 이동합니다.
 Future<void> scrollTo(
   WidgetTester tester,

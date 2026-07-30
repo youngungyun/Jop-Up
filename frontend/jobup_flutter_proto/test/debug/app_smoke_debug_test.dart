@@ -10,8 +10,8 @@ void main() {
 
       expect(find.byType(MaterialApp), findsOneWidget);
       expect(find.byType(Scaffold), findsOneWidget);
-      // 앱바에는 제목이 없다. 홈 탭이 그려졌는지로 부팅을 확인한다.
-      expect(find.text('3개의 일자리를 찾았어요'), findsOneWidget);
+      // 앱바에는 제목이 없다. 첫 탭인 "내 일정"이 그려졌는지로 부팅을 확인한다.
+      expect(find.text('확정된 일과 지난 근무를 한눈에 확인하세요.'), findsOneWidget);
 
       // 화면 문구 탐색이 필요할 때 아래 주석을 해제하세요.
       // dumpVisibleText(tester);
@@ -21,8 +21,8 @@ void main() {
       await pumpDebugApp(tester);
 
       const destinations = <String, String>{
-        '홈': '3개의 일자리를 찾았어요',
         '내 일정': '확정된 일과 지난 근무를 한눈에 확인하세요.',
+        '일자리 찾기': '3개의 일자리를 찾았어요',
         '알림': '새 알림 2개가 있어요.',
         '내 정보': '광주광역시 광산구 · 본인 확인 완료',
       };
@@ -37,6 +37,7 @@ void main() {
 
     testWidgets('일자리 필터 선택 결과를 확인한다', (tester) async {
       await pumpDebugApp(tester);
+      await openJobsTab(tester);
 
       // 필터칩이 목록 맨 위에 있어 스크롤 없이 바로 누를 수 있다.
       await debugStep(tester, '오늘 필터 선택', () async {

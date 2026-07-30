@@ -8,6 +8,7 @@ import 'debug_test_harness.dart';
 void main() {
   testWidgets('음성 검색의 듣기 상태를 켜고 끌 수 있다', (tester) async {
     await pumpDebugApp(tester);
+    await openJobsTab(tester);
 
     await debugStep(tester, '음성 검색 열기', () async {
       await tester.tap(find.byKey(voiceSearchButtonKey));
@@ -29,6 +30,7 @@ void main() {
 
   testWidgets('추천 문장을 선택하면 신청 가능 필터가 적용된다', (tester) async {
     await pumpDebugApp(tester);
+    await openJobsTab(tester);
     await tester.tap(find.byKey(voiceSearchButtonKey));
     await tester.pumpAndSettle();
 

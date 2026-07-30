@@ -17,7 +17,7 @@ void main() {
       (tester) async {
         await pumpDebugApp(tester, logicalSize: entry.value);
 
-        for (final tab in ['홈', '내 일정', '알림', '내 정보']) {
+        for (final tab in ['내 일정', '일자리 찾기', '알림', '내 정보']) {
           await debugStep(tester, '${entry.key} - $tab 렌더링', () async {
             await tester.tap(find.text(tab).last);
           });
