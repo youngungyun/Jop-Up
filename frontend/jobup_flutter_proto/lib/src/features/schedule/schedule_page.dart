@@ -744,6 +744,53 @@ class _WaitlistWorkDetail extends StatelessWidget {
   }
 }
 
+/// 대기번호를 담은 흰 배지.
+///
+/// 번호가 바뀌면 아래에서 위로 밀려 올라오며 교체된다. 새로고침을 눌렀을 때
+/// 순번이 실제로 줄었는지를 눈으로 좇을 수 있어야 해서다. 숫자만 조용히
+/// 갈아끼우면 바뀐 줄 모르고 다시 누르게 된다.
+class _WaitlistNumberBadge extends StatelessWidget {
+  const _WaitlistNumberBadge({required this.number});
+
+  final int number;
+
+  @override
+  Widget build(BuildContext context) => AnimatedSwitcher(
+    duration: const Duration(milliseconds: 320),
+    switchInCurve: Curves.easeOutCubic,
+    switchOutCurve: Curves.easeInCubic,
+    transitionBuilder: (child, animation) => FadeTransition(
+      opacity: animation,
+      child: SlideTransition(
+        position: Tween(
+          begin: const Offset(0, 0.5),
+          end: Offset.zero,
+        ).animate(animation),
+        child: child,
+      ),
+    ),
+    child: Container(
+      // 자릿수가 늘어도 숫자가 잘리지 않도록 고정 폭 대신 최소 폭을 준다.
+      key: ValueKey(number),
+      constraints: const BoxConstraints(minWidth: 62, minHeight: 62),
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(31),
+      ),
+      child: Text(
+        '$number',
+        style: TextStyle(
+          color: blue,
+          fontSize: 26,
+          fontWeight: FontWeight.w900,
+        ),
+      ),
+    ),
+  );
+}
+
 /// 내 앞의 대기자 수와 자리 발생 여부를 보여주는 카드.
 class _WaitlistPreviewCard extends StatelessWidget {
   const _WaitlistPreviewCard({
@@ -881,36 +928,20 @@ class _WaitlistPreviewCard extends StatelessWidget {
               // 대기번호만 크게 보여준다. "내 앞에 N명" 같은 설명을 덧붙이면
               // 같은 사실을 두 번 말하게 되고, 정작 번호가 묻힌다.
               Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    '현재 대기번호',
-                    style: TextStyle(
-                      color: blueSoft,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Container(
-                    constraints: const BoxConstraints(
-                      minWidth: 60,
-                      minHeight: 60,
-                    ),
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(30),
-                    ),
+                  Flexible(
                     child: Text(
-                      '$waitlistNumber',
+                      '현재 대기번호',
                       style: TextStyle(
-                        color: blue,
-                        fontSize: 26,
-                        fontWeight: FontWeight.w900,
+                        color: blueSoft,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
+                  const SizedBox(width: 14),
+                  _WaitlistNumberBadge(number: waitlistNumber),
                 ],
               ),
           ],
