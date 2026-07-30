@@ -7,6 +7,7 @@ import com.ssafy.jobup.domain.profile.service.WorkTimeService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.time.Duration;
 import java.util.List;
 
+@Tag(name = "WorkCatalog", description = "근무 시간/근무 조건 목록 조회 API")
 @RestController
 @RequestMapping("/api")
 @RequiredArgsConstructor
