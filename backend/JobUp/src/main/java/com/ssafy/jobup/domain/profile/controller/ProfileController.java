@@ -1,5 +1,6 @@
 package com.ssafy.jobup.domain.profile.controller;
 
+import com.ssafy.jobup.domain.profile.dto.request.AddMemberExperienceRequest;
 import com.ssafy.jobup.domain.profile.dto.request.ModifyIntroductionRequest;
 import com.ssafy.jobup.domain.profile.dto.request.RegisterMemberCertificationRequest;
 import com.ssafy.jobup.domain.profile.dto.response.CertificationResponse;
@@ -54,10 +55,11 @@ public class ProfileController {
     @Operation(summary = "사용자가 소유한 자격증 추가(액세스 토큰 필요)",
     description = "이미 등록된 자격증이면 409 CONFLICT 리턴")
     @ApiResponses({
-            @ApiResponse(responseCode = "200", description = "등록 성공"),
+            @ApiResponse(responseCode = "201", description = "등록 성공"),
             @ApiResponse(responseCode = "409", description = "이미 등록된 자격증")
     })
-    @PostMapping
+    @PostMapping("/certification")
+    @ResponseStatus(HttpStatus.CREATED)
     public void registerMemberCertification(
             @RequestBody RegisterMemberCertificationRequest request,
             @AuthenticationPrincipal UserPrincipal principal
@@ -88,5 +90,20 @@ public class ProfileController {
     })    @GetMapping("/{memberId}/experience")
     public List<ExperienceResponse> getExperienceList(@PathVariable Long memberId) {
         return experienceService.getExperienceList(memberId);
+    }
+
+    @Operation(summary = "사용자의 경력 추가(액세스 토큰 필요)")
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "등록 성공")
+    })
+    @PostMapping("/experience")
+    @ResponseStatus(HttpStatus.CREATED)
+    public void addMemberExperience(
+            @RequestBody AddMemberExperienceRequest request,
+            @AuthenticationPrincipal UserPrincipal principal
+    ) {
+        experienceService.addMemberExperience(
+                principal.memberId(), request.details(), request.workMonth()
+        );
     }
 }

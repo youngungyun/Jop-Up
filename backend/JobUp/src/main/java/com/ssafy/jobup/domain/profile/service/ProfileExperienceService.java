@@ -1,5 +1,7 @@
 package com.ssafy.jobup.domain.profile.service;
 
+import com.ssafy.jobup.domain.member.entity.Member;
+import com.ssafy.jobup.domain.member.repository.MemberRepository;
 import com.ssafy.jobup.domain.profile.dto.response.ExperienceResponse;
 import com.ssafy.jobup.domain.profile.entity.ProfileExperience;
 import com.ssafy.jobup.domain.profile.repository.ProfileExperienceRepository;
@@ -14,6 +16,7 @@ import java.util.List;
 public class ProfileExperienceService {
 
     private final ProfileExperienceRepository profileExperienceRepository;
+    private final MemberRepository memberRepository;
 
     @Transactional(readOnly = true)
     public List<ExperienceResponse> getExperienceList(Long memberId) {
@@ -30,5 +33,17 @@ public class ProfileExperienceService {
                     );
                 }
         ).toList();
+    }
+
+    @Transactional
+    public void addMemberExperience(Long memberId, String details, Integer workMonth) {
+        Member member = memberRepository.getReferenceById(memberId);
+        ProfileExperience experience = ProfileExperience.builder()
+                .member(member)
+                .details(details)
+                .workMonth(workMonth)
+                .build();
+
+        profileExperienceRepository.save(experience);
     }
 }
