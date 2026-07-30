@@ -89,6 +89,9 @@ void main() {
 
       // 관심 지역 등록 완료 후 구직자 홈(AppFrame) 진입 확인
       expect(find.byType(AppFrame), findsOneWidget);
+
+      await tester.tap(find.text('일자리 찾기').last);
+      await tester.pumpAndSettle();
       expect(find.text('3개의 일자리를 찾았어요'), findsOneWidget);
     });
 
@@ -98,6 +101,9 @@ void main() {
 
       // 카카오 로그인(바로 구직자로 로그인됨)
       await tester.tap(find.text('카카오로 로그인'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('일자리 찾기').last);
       await tester.pumpAndSettle();
 
       // 스크롤하여 공고 리스트가 나타나도록 함
@@ -145,6 +151,9 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('카카오로 로그인'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('일자리 찾기').last);
       await tester.pumpAndSettle();
 
       // 목록 위에 떠 있는 음성 검색 버튼 탭

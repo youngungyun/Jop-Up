@@ -49,8 +49,10 @@ void main() {
       await tester.pumpWidget(createTestApp(EmptyJobRepository()));
       await tester.pumpAndSettle();
 
-      // 로그인
+      // 로그인 후 공고 목록 탭으로 이동(첫 탭은 "내 일정")
       await tester.tap(find.text('카카오로 로그인'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('일자리 찾기').last);
       await tester.pumpAndSettle();
 
       final emptyText = find.text('아직 등록된 공고가 없어요');
@@ -67,8 +69,10 @@ void main() {
       await tester.pumpWidget(createTestApp(ErrorJobRepository()));
       await tester.pumpAndSettle();
 
-      // 로그인
+      // 로그인 후 공고 목록 탭으로 이동(첫 탭은 "내 일정")
       await tester.tap(find.text('카카오로 로그인'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('일자리 찾기').last);
       await tester.pumpAndSettle();
 
       await tester.drag(find.byType(ListView).first, const Offset(0, -700));
@@ -93,8 +97,11 @@ void main() {
       await tester.pumpWidget(createTestApp(delayedRepo));
       await tester.pumpAndSettle();
 
-      // 로그인
+      // 로그인 후 공고 목록 탭으로 이동(첫 탭은 "내 일정").
+      // 목록 응답이 아직 오지 않은 상태라 pumpAndSettle은 쓸 수 없다.
       await tester.tap(find.text('카카오로 로그인'));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.text('일자리 찾기').last);
       await tester.pump(const Duration(milliseconds: 300));
 
       final loadingWidget = find.byType(CircularProgressIndicator);

@@ -33,7 +33,7 @@ void main() {
       });
 
       await debugStep(tester, '출근 인증하기 열기', () async {
-        await tester.tap(find.text('출근 인증하기'));
+        await tapVisible(tester, find.text('출근 인증하기'));
       });
       expect(find.text('출근 인증'), findsOneWidget);
 
@@ -77,30 +77,31 @@ void main() {
 
       await tester.tap(find.text('내 일정').last);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('출근 인증하기'));
+      await tapVisible(tester, find.text('출근 인증하기'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('QR 스캔하기'));
       await tester.pumpAndSettle();
 
+      // 스캔 시뮬레이션 버튼들은 정사각 미리보기 아래에 줄지어 있어
+      // 글꼴을 키운 뒤로는 화면 밖에 있을 수 있다.
       await debugStep(tester, '만료된 QR 스캔', () async {
-        await tester.tap(find.text('만료된 QR'));
+        await tapVisible(tester, find.text('만료된 QR'));
       });
       expect(find.text('QR이 만료됐어요'), findsOneWidget);
 
       await debugStep(tester, '다시 스캔하기로 복귀', () async {
-        await tester.tap(find.text('다시 스캔하기'));
+        await tapVisible(tester, find.text('다시 스캔하기'));
       });
       expect(find.text('스캔 시뮬레이션'), findsOneWidget);
 
       await debugStep(tester, '다른 공고 QR 스캔', () async {
-        await tester.tap(find.text('다른 공고의 QR'));
+        await tapVisible(tester, find.text('다른 공고의 QR'));
       });
       expect(find.text('다른 공고의 QR이에요'), findsOneWidget);
-      await tester.tap(find.text('다시 스캔하기'));
-      await tester.pumpAndSettle();
+      await tapVisible(tester, find.text('다시 스캔하기'));
 
       await debugStep(tester, '잘못된 형식 QR 스캔', () async {
-        await tester.tap(find.text('잘못된 QR 형식'));
+        await tapVisible(tester, find.text('잘못된 QR 형식'));
       });
       expect(find.text('인식할 수 없는 QR이에요'), findsOneWidget);
     });
@@ -124,7 +125,7 @@ void main() {
       Future<void> scanOnce() async {
         await tester.tap(find.text('내 일정').last);
         await tester.pumpAndSettle();
-        await tester.tap(find.text('출근 인증하기'));
+        await tapVisible(tester, find.text('출근 인증하기'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('QR 스캔하기'));
         await tester.pumpAndSettle();
@@ -161,7 +162,7 @@ void main() {
 
       await tester.tap(find.text('내 일정').last);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('출근 인증하기'));
+      await tapVisible(tester, find.text('출근 인증하기'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('QR 스캔하기'));
       await tester.pumpAndSettle();
@@ -195,7 +196,7 @@ void main() {
       await tester.pumpAndSettle();
 
       await debugStep(tester, '퇴근 인증하기 열기', () async {
-        await tester.tap(find.text('퇴근 인증하기'));
+        await tapVisible(tester, find.text('퇴근 인증하기'));
       });
 
       expect(find.text('설정으로 이동'), findsOneWidget);
@@ -212,6 +213,8 @@ void main() {
       });
 
       await debugStep(tester, '출퇴근 QR 표시 열기', () async {
+        // 상세가 길어져 버튼이 아직 만들어지지 않았을 수 있다. 보일 때까지 굴린다.
+        await scrollTo(tester, find.text('출퇴근 QR 표시'));
         await tester.tap(find.text('출퇴근 QR 표시'));
       });
 

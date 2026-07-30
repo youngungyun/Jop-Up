@@ -71,7 +71,7 @@ class _SettlementList extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListView(
     physics: const AlwaysScrollableScrollPhysics(),
-    padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+    padding: AppSizing.pagePadding,
     children: [
       _SettlementSummaryCard(summary: summary),
       const SizedBox(height: 24),

@@ -229,6 +229,8 @@ void main() {
 
       expect(find.text('확정자 명단 (2명)'), findsOneWidget);
       expect(find.text('김영희'), findsOneWidget);
+      // 명단 두 번째 사람은 접힘선 아래라 굴려야 만들어진다.
+      await scrollTo(tester, find.text('이철수'));
       expect(find.text('이철수'), findsOneWidget);
     });
 
@@ -240,6 +242,7 @@ void main() {
       });
 
       await debugStep(tester, '공고 취소 시도', () async {
+        await scrollTo(tester, find.text('공고 취소'));
         await tester.tap(find.text('공고 취소'));
       });
       expect(find.text('공고를 취소할까요?'), findsOneWidget);
@@ -257,6 +260,7 @@ void main() {
       await debugStep(tester, '공고 상세 열기', () async {
         await tester.tap(find.text('수완동 마트 진열 보조'));
       });
+      await scrollTo(tester, find.text('공고 취소'));
       await tester.tap(find.text('공고 취소'));
       await tester.pumpAndSettle();
 

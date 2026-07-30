@@ -22,7 +22,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byTooltip('로그아웃'), findsOneWidget);
-    expect(find.text('홈'), findsOneWidget);
+    expect(find.text('일자리 찾기'), findsOneWidget);
   });
 
   testWidgets('회원가입 화면은 전화번호와 SMS 인증을 요구하지 않는다', (tester) async {

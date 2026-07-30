@@ -43,7 +43,7 @@ class ProfilePage extends ConsumerWidget {
     final settlementSummary = ref.watch(settlementSummaryProvider).value;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+      padding: AppSizing.pagePadding,
       children: [
         const Text(
           '내 정보',
