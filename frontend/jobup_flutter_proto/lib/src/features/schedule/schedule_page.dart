@@ -21,6 +21,9 @@ const weekdays = ['월', '화', '수', '목', '금', '토', '일'];
 ValueKey<String> scheduleDayKey(DateTime date) =>
     ValueKey('schedule-day-${date.year}-${date.month}-${date.day}');
 
+/// 대기중인 신청 띠를 집기 위한 키. 문구가 대기 상태에 따라 바뀌어서 필요하다.
+const waitlistBannerKey = ValueKey('schedule-waitlist-banner');
+
 /// 달력 중심의 "내 일정" 화면.
 ///
 /// 주 단위 달력에서 날짜를 고르면 그 날의 근무가 아래에 펼쳐진다. 예전에는
@@ -47,6 +50,7 @@ class SchedulePage extends ConsumerWidget {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.symmetric(vertical: AppSizing.pageTop),
         children: [
+          _gutter(const _WaitlistBanner()),
           _gutter(_MonthHeader(schedules: schedules)),
           const SizedBox(height: AppSizing.itemGap),
           Padding(
@@ -72,8 +76,6 @@ class SchedulePage extends ConsumerWidget {
               schedules,
             ).map(_gutter).toList(growable: false),
           },
-          const SizedBox(height: 24),
-          _gutter(const _WaitlistSection()),
           const SizedBox(height: AppSizing.pageBottom),
         ],
       ),
@@ -335,23 +337,20 @@ class _RestDay extends StatelessWidget {
   Widget build(BuildContext context) {
     final isToday = isSameDay(date, today());
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          vertical: 40,
-          horizontal: AppSizing.cardPadding,
-        ),
-        child: Column(
-          children: [
-            const Icon(Icons.wb_sunny_outlined, size: 44, color: blue),
-            const SizedBox(height: 14),
-            Text(
-              isToday ? '오늘은\n휴식일!' : '이 날은\n휴식일!',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.headlineMedium,
-            ),
-          ],
-        ),
+    // 카드로 감싸지 않는다. 빈 날에 흰 박스를 두면 아무것도 없다는 사실보다
+    // 박스가 먼저 눈에 들어온다.
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 40),
+      child: Column(
+        children: [
+          const Icon(Icons.wb_sunny_outlined, size: 44, color: blue),
+          const SizedBox(height: 14),
+          Text(
+            isToday ? '오늘은\n휴식일!' : '이 날은\n휴식일!',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.headlineMedium,
+          ),
+        ],
       ),
     );
   }
@@ -506,35 +505,115 @@ class _CalendarError extends StatelessWidget {
   );
 }
 
-class _WaitlistSection extends ConsumerWidget {
-  const _WaitlistSection();
+/// 대기중인 신청을 알리는 한 줄 띠. 누르면 상세 시트가 열린다.
+///
+/// 대기중 카드를 화면 아래에 늘 펼쳐 두지 않는 이유는 달력이 주인공이어야
+/// 해서다. 그렇다고 서랍에 접어 두지도 않았다 — 수락 창이 짧은 알림이라
+/// 사용자가 열어보지 않으면 자리를 놓친다. 자리가 나면 띠 색과 문구가
+/// 바뀌어 화면을 열자마자 눈에 들어온다.
+class _WaitlistBanner extends ConsumerWidget {
+  const _WaitlistBanner();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final waitlist = ref.watch(waitlistPreviewProvider).value;
+    // 대기중인 신청이 없으면 띠째 사라진다.
+    if (waitlist == null) return const SizedBox.shrink();
+
+    final canAccept = waitlist.canAccept;
+    final background = canAccept ? const Color(0xFF087A5B) : blueSoft;
+    final foreground = canAccept ? Colors.white : const Color(0xFF042C53);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSizing.itemGap),
+      child: Material(
+        color: background,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          key: waitlistBannerKey,
+          onTap: () => _openWaitlistSheet(context),
+          borderRadius: BorderRadius.circular(14),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            child: Row(
+              children: [
+                Icon(
+                  canAccept ? Icons.notifications_active : Icons.hourglass_top,
+                  size: 20,
+                  color: foreground,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    canAccept
+                        ? '자리 났어요 · 수락하기'
+                        : '대기 ${waitlist.waitlistNumber}번 · ${waitlist.jobTitle}',
+                    style: TextStyle(
+                      color: foreground,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                Icon(Icons.chevron_right, size: 20, color: foreground),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 대기중인 신청 상세. 띠를 누르면 올라온다.
+Future<void> _openWaitlistSheet(BuildContext context) => showModalBottomSheet(
+  context: context,
+  isScrollControlled: true,
+  showDragHandle: true,
+  builder: (sheetContext) => SafeArea(
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSizing.pageGutter,
+        0,
+        AppSizing.pageGutter,
+        AppSizing.pageBottom,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SectionTitle(kicker: '대기중인 신청', title: '자리가 나면 알려드릴게요'),
+            const SizedBox(height: 12),
+            const _WaitlistSheetBody(),
+          ],
+        ),
+      ),
+    ),
+  ),
+);
+
+class _WaitlistSheetBody extends ConsumerWidget {
+  const _WaitlistSheetBody();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final waitlistState = ref.watch(waitlistPreviewProvider);
     final waitlist = waitlistState.value;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const SectionTitle(kicker: '대기중인 신청', title: '자리가 나면 알려드릴게요'),
-        const SizedBox(height: 10),
-        if (waitlist != null)
-          _WaitlistPreviewCard(
-            waitlist: waitlist,
-            isRefreshing: waitlistState.isLoading,
-            onRefresh: () =>
-                ref.read(waitlistPreviewProvider.notifier).refresh(),
-            onAccept: () => _confirmWaitlistOffer(context, ref),
-          )
-        else
-          const Card(
-            child: Padding(
-              padding: EdgeInsets.all(AppSizing.cardPadding),
-              child: Text('대기 중인 신청이 없어요.'),
-            ),
-          ),
-      ],
+    if (waitlist == null) {
+      return const Card(
+        child: Padding(
+          padding: EdgeInsets.all(AppSizing.cardPadding),
+          child: Text('대기 중인 신청이 없어요.'),
+        ),
+      );
+    }
+
+    return _WaitlistPreviewCard(
+      waitlist: waitlist,
+      isRefreshing: waitlistState.isLoading,
+      onRefresh: () => ref.read(waitlistPreviewProvider.notifier).refresh(),
+      onAccept: () => _confirmWaitlistOffer(context, ref),
     );
   }
 
@@ -565,6 +644,10 @@ class _WaitlistSection extends ConsumerWidget {
         .read(waitlistPreviewProvider.notifier)
         .acceptOffer();
     if (!context.mounted) return;
+
+    // 수락했으면 시트를 닫아 달력으로 돌려보낸다. 띠도 함께 사라져, 처리가
+    // 끝났다는 사실이 화면으로 드러난다.
+    if (accepted) Navigator.of(context).pop();
     showAppSnackBar(
       context,
       accepted ? '근무를 수락했어요.' : '근무를 수락하지 못했어요. 다시 시도해 주세요.',
