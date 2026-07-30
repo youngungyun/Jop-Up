@@ -1,3 +1,5 @@
+import '../../../shared/format.dart';
+
 /// 달력에 찍히는 근무 1건.
 ///
 /// "대기중인 신청"은 여기에 담지 않는다. 아직 날짜가 확정되지 않아 달력의
@@ -58,13 +60,9 @@ class Schedule {
   ///
   /// 시각을 모르는 항목(정산 내역에서 온 지난 근무)은 근무 시간 문구만 준다.
   String get timeRangeLabel {
-    final minutes = endAt.difference(startAt).inMinutes;
-    if (minutes <= 0) return workHoursLabel ?? '';
-    final hours = minutes / 60;
-    final durationLabel = hours == hours.roundToDouble()
-        ? '${hours.round()}시간'
-        : '${hours.toStringAsFixed(1)}시간';
-    return '${_clockLabel(startAt)}~${_clockLabel(endAt)} · $durationLabel';
+    if (!endAt.isAfter(startAt)) return workHoursLabel ?? '';
+    return '${clockLabel(startAt)}~${clockLabel(endAt)} · '
+        '${durationLabel(startAt, endAt)}';
   }
 
   factory Schedule.fromJson(Map<String, Object?> json) => Schedule(
@@ -81,18 +79,3 @@ class Schedule {
     workHoursLabel: json['workHoursLabel'] as String?,
   );
 }
-
-/// 예: "오후 2:00". 12시간제로 읽어 주는 편이 중장년 사용자에게 익숙하다.
-String _clockLabel(DateTime time) {
-  final isMorning = time.hour < 12;
-  final hour12 = switch (time.hour % 12) {
-    0 => 12,
-    final hour => hour,
-  };
-  final minute = time.minute.toString().padLeft(2, '0');
-  return '${isMorning ? '오전' : '오후'} $hour12:$minute';
-}
-
-/// 원 단위 금액에 천 단위 쉼표를 넣는다. 예: 39000 → "39,000원".
-String wonLabel(int amount) =>
-    '${amount.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (match) => ',')}원';

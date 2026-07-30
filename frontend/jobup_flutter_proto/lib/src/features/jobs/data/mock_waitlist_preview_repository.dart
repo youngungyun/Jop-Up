@@ -21,10 +21,18 @@ class MockWaitlistPreviewRepository implements WaitlistPreviewRepository {
       _offerAvailable = true;
     }
 
+    // 근무일은 오늘에서 세어 둔다. 고정 날짜를 박으면 며칠만 지나도 "지난
+    // 날짜의 자리를 수락하라"는 화면이 된다.
+    final now = DateTime.now();
+    final workDay = DateTime(now.year, now.month, now.day + 4);
+
     return WaitlistPreview(
       jobTitle: '수완동 마트 진열 보조',
       position: _position,
       recruitCount: _recruitCount,
+      startAt: workDay.add(const Duration(hours: 9)),
+      endAt: workDay.add(const Duration(hours: 13)),
+      pay: 48000,
       status: _offerAvailable
           ? WaitlistPreviewStatus.offerAvailable
           : WaitlistPreviewStatus.waiting,

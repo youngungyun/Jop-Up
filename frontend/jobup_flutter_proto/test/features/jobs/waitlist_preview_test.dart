@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jobup_flutter_proto/src/features/jobs/models/waitlist_preview.dart';
 import 'package:jobup_flutter_proto/src/features/schedule/schedule_page.dart';
+import 'package:jobup_flutter_proto/src/shared/format.dart';
 
 import '../../debug/debug_test_harness.dart';
 
@@ -38,6 +39,13 @@ void main() {
     expect(find.text('현재 대기번호'), findsOneWidget);
     expect(inWaitlistCard('3'), findsOneWidget);
     expect(find.text('내 앞에 2명이 기다리고 있어요.'), findsOneWidget);
+
+    // 언제 일하는 자리인지 모르면 수락 여부를 판단할 수 없다.
+    final workDay = DateTime.now().add(const Duration(days: 4));
+    expect(find.text('날짜'), findsOneWidget);
+    expect(find.text(dateLabel(workDay)), findsOneWidget);
+    expect(find.text('오전 9:00~오후 1:00'), findsOneWidget);
+    expect(find.text('48,000원 · 4시간'), findsOneWidget);
 
     for (var i = 0; i < 2; i++) {
       await tester.tap(find.byTooltip('대기 상태 새로고침'));

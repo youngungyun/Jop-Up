@@ -1,3 +1,5 @@
+import '../../../shared/format.dart';
+
 enum WaitlistPreviewStatus { waiting, offerAvailable }
 
 class WaitlistPreview {
@@ -5,10 +7,24 @@ class WaitlistPreview {
     required this.jobTitle,
     required this.position,
     required this.recruitCount,
+    this.startAt,
+    this.endAt,
+    this.pay,
     this.status = WaitlistPreviewStatus.waiting,
   });
 
   final String jobTitle;
+
+  /// 대기 중인 근무의 시작·종료 시각과 급여.
+  ///
+  /// 자리가 났을 때 "언제 일하는 자리인지" 모르면 수락 여부를 판단할 수 없어
+  /// 화면에 반드시 보여 준다. 서버가 아직 안 내려주는 경우를 대비해 nullable로
+  /// 두고, 없으면 해당 줄을 그리지 않는다.
+  final DateTime? startAt;
+  final DateTime? endAt;
+
+  /// 원 단위 금액.
+  final int? pay;
 
   /// 전체 지원자 중 내 순번(예: 3명 뽑는 공고에 4번째로 지원하면 4).
   final int position;
@@ -32,4 +48,29 @@ class WaitlistPreview {
   }
 
   bool get canAccept => status == WaitlistPreviewStatus.offerAvailable;
+
+  /// 예: "8월 3일 월요일". 근무일을 모르면 null.
+  String? get workDateLabel => startAt == null ? null : dateLabel(startAt!);
+
+  /// 예: "오전 9:00~오후 1:00". 시각을 모르면 null.
+  ///
+  /// 근무 시간("4시간")은 일부러 뺐다. 붙여 두면 글자를 키운 화면에서 시각
+  /// 범위 한가운데가 잘려 두 줄로 접힌다. 급여와 함께 [payLabel]에 붙인다.
+  String? get workTimeLabel {
+    final start = startAt;
+    final end = endAt;
+    if (start == null || end == null) return null;
+    return '${clockLabel(start)}~${clockLabel(end)}';
+  }
+
+  /// 예: "48,000원 · 4시간". 급여를 모르면 null.
+  String? get payLabel {
+    final amount = pay;
+    if (amount == null) return null;
+
+    final start = startAt;
+    final end = endAt;
+    if (start == null || end == null) return wonLabel(amount);
+    return '${wonLabel(amount)} · ${durationLabel(start, end)}';
+  }
 }

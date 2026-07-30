@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../shared/format.dart';
 import '../../shared/widgets/common_widgets.dart';
 import '../attendance/attendance_info_page.dart';
 import '../attendance/models/attendance.dart';
@@ -548,9 +549,9 @@ class _WaitlistBanner extends ConsumerWidget {
     final background = canAccept ? const Color(0xFF087A5B) : blueSoft;
     final foreground = canAccept ? Colors.white : const Color(0xFF042C53);
 
-    return Container(
-      // 목록이 띠 밑으로 지나가므로, 배경을 깔아 글자가 겹쳐 보이지 않게 한다.
-      color: paper,
+    // 배경을 따로 깔지 않는다. 띠가 스크롤 영역 밖에 있어 목록이 밑으로
+    // 지나가지 않으므로, 판을 하나 더 두면 흰 박스만 눈에 남는다.
+    return Padding(
       padding: const EdgeInsets.fromLTRB(
         AppSizing.pageGutter,
         8,
@@ -686,6 +687,62 @@ class _WaitlistSheetBody extends ConsumerWidget {
   }
 }
 
+/// 대기 중인 근무의 날짜·시간·급여.
+///
+/// 라벨을 값 위에 작게 얹고 값에 폭을 다 내줬다. 좌우로 나란히 두면 라벨이
+/// 가져간 폭 때문에 글자를 키운 화면에서 시각 범위가 두 줄로 접힌다.
+/// 시니어 사용자가 훑을 때 "날짜"보다 "8월 3일 월요일"이 먼저 읽혀야 한다.
+class _WaitlistWorkDetail extends StatelessWidget {
+  const _WaitlistWorkDetail({required this.waitlist});
+
+  final WaitlistPreview waitlist;
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = <(String, String)>[
+      if (waitlist.workDateLabel case final date?) ('날짜', date),
+      if (waitlist.workTimeLabel case final time?) ('시간', time),
+      if (waitlist.payLabel case final pay?) ('받는 돈', pay),
+    ];
+    if (rows.isEmpty) return const SizedBox.shrink();
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        color: Colors.white24,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final (index, (label, value)) in rows.indexed) ...[
+            if (index > 0) const SizedBox(height: 14),
+            Text(
+              label,
+              style: TextStyle(
+                color: blueSoft,
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              value,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 19,
+                fontWeight: FontWeight.w800,
+                height: 1.3,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 /// 내 앞의 대기자 수와 자리 발생 여부를 보여주는 카드.
 class _WaitlistPreviewCard extends StatelessWidget {
   const _WaitlistPreviewCard({
@@ -758,16 +815,21 @@ class _WaitlistPreviewCard extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Text(
               waitlist.jobTitle,
               style: const TextStyle(
                 color: Colors.white,
-                fontSize: 20,
+                fontSize: 22,
                 fontWeight: FontWeight.w900,
+                height: 1.3,
               ),
             ),
             const SizedBox(height: 16),
+            // 언제 일하는 자리인지 모르면 수락할지 판단할 수 없다. 날짜·시간·
+            // 급여를 한 덩어리로 묶어 카드 안에서 가장 읽기 쉬운 자리에 둔다.
+            _WaitlistWorkDetail(waitlist: waitlist),
+            const SizedBox(height: 18),
             if (canAccept) ...[
               const Row(
                 children: [
@@ -789,14 +851,18 @@ class _WaitlistPreviewCard extends StatelessWidget {
                           '자리 났어요',
                           style: TextStyle(
                             color: Colors.white,
-                            fontSize: 18,
+                            fontSize: 20,
                             fontWeight: FontWeight.w900,
                           ),
                         ),
-                        SizedBox(height: 2),
+                        SizedBox(height: 4),
                         Text(
                           '지금 수락하면 근무가 확정돼요.',
-                          style: TextStyle(color: Colors.white),
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 16,
+                            height: 1.4,
+                          ),
                         ),
                       ],
                     ),
@@ -838,16 +904,22 @@ class _WaitlistPreviewCard extends StatelessWidget {
                       children: [
                         Text(
                           '현재 대기번호',
-                          style: TextStyle(color: blueSoft, fontSize: 12),
+                          style: TextStyle(
+                            color: blueSoft,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
-                        const SizedBox(height: 2),
+                        const SizedBox(height: 4),
                         Text(
                           aheadCount > 0
                               ? '내 앞에 $aheadCount명이 기다리고 있어요.'
                               : '다음 자리가 나면 바로 알려드려요.',
                           style: const TextStyle(
                             color: Colors.white,
-                            fontWeight: FontWeight.w700,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                            height: 1.4,
                           ),
                         ),
                       ],
