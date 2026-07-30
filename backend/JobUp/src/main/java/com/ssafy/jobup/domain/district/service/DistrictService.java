@@ -21,7 +21,7 @@ public class DistrictService {
         String trimmed = (keyword == null) ? "" : keyword.strip();
         List<District> districts = trimmed.isEmpty()
                 ? districtRepository.findAllByOrderBySigunguCodeAsc()
-                : districtRepository.findBySidoContainingOrSigunguContainingOrderBySigunguCodeAsc(
+                : districtRepository.findTop5BySidoContainingOrSigunguContainingOrderBySigunguCodeAsc(
                         trimmed, trimmed);
         return districts.stream()
                 .map(DistrictResponse::from)
