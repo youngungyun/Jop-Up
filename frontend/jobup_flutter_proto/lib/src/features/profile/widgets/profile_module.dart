@@ -10,6 +10,7 @@ class ProfileModule extends StatelessWidget {
     required this.detail,
     required this.action,
     this.incomplete = false,
+    this.spotlightKey,
   });
 
   final IconData icon;
@@ -18,10 +19,17 @@ class ProfileModule extends StatelessWidget {
   final VoidCallback action;
   final bool incomplete;
 
+  /// 프로필 등록 안내가 이 카드에 스포트라이트를 씌울 때 쓰는 키.
+  ///
+  /// 위젯 바깥이 아니라 카드 자체에 붙인다. 아래쪽 여백까지 포함해서 재면
+  /// 밝은 영역이 카드보다 아래로 처져 보인다.
+  final GlobalKey? spotlightKey;
+
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: 9),
     child: ClipRRect(
+      key: spotlightKey,
       borderRadius: BorderRadius.circular(16),
       child: Material(
         color: Colors.white,

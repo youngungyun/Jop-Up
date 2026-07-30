@@ -6,16 +6,38 @@ import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/common_widgets.dart';
 import '../settlement/providers/settlement_providers.dart';
 import '../address/providers/interest_district_providers.dart';
+import 'models/profile_tutorial_step.dart';
 import 'providers/certificate_providers.dart';
 import 'providers/profile_providers.dart';
 import 'providers/work_experience_providers.dart';
 import 'widgets/profile_module.dart';
+import 'widgets/profile_tutorial_overlay.dart';
 
-class ProfilePage extends ConsumerWidget {
+class ProfilePage extends ConsumerStatefulWidget {
   const ProfilePage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ProfilePage> createState() => _ProfilePageState();
+}
+
+class _ProfilePageState extends ConsumerState<ProfilePage> {
+  // 안내가 짚어 줄 카드마다 키를 하나씩. 화면이 다시 그려져도 같은 카드를
+  // 가리켜야 하므로 State가 들고 있는다.
+  final _tutorialKeys = {
+    for (final step in ProfileTutorialStep.values) step: GlobalKey(),
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        _buildProfileList(context),
+        ProfileTutorialOverlay(targetKeys: _tutorialKeys),
+      ],
+    );
+  }
+
+  Widget _buildProfileList(BuildContext context) {
     final name = ref.watch(profileProvider).value?.name ?? '내 정보';
 
     final certificates = ref.watch(certificateProvider).value ?? [];
@@ -178,6 +200,7 @@ class ProfilePage extends ConsumerWidget {
         const SectionTitle(kicker: '일자리 맞춤 정보', title: '내 경험과 선호'),
         const SizedBox(height: 10),
         ProfileModule(
+          spotlightKey: _tutorialKeys[ProfileTutorialStep.interestDistrict],
           icon: Icons.location_on_outlined,
           title: '관심 지역',
           detail: interestDistrictDetail,
@@ -186,6 +209,7 @@ class ProfilePage extends ConsumerWidget {
           incomplete: interestDistricts.value?.isEmpty ?? true,
         ),
         ProfileModule(
+          spotlightKey: _tutorialKeys[ProfileTutorialStep.certificate],
           icon: Icons.badge_outlined,
           title: '자격증·면허',
           detail: certificateDetail,
@@ -193,6 +217,7 @@ class ProfilePage extends ConsumerWidget {
               Navigator.pushNamed(context, AppRoutes.profileCertificate),
         ),
         ProfileModule(
+          spotlightKey: _tutorialKeys[ProfileTutorialStep.workExperience],
           icon: Icons.work_outline,
           title: '일해 본 경험',
           detail: workExperienceDetail,
@@ -200,6 +225,7 @@ class ProfilePage extends ConsumerWidget {
               Navigator.pushNamed(context, AppRoutes.profileWorkExperience),
         ),
         ProfileModule(
+          spotlightKey: _tutorialKeys[ProfileTutorialStep.availability],
           icon: Icons.schedule,
           title: '가능한 시간',
           detail: '평일 오전 · 포장·정리 선호',
