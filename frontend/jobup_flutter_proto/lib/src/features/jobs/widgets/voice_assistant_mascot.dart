@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -38,6 +39,17 @@ extension VoiceAssistantStatePresentation on VoiceAssistantState {
 
   ValueKey<String> get previewKey =>
       ValueKey<String>('voice-assistant-preview-$name');
+
+  ValueKey<String> get motionKey =>
+      ValueKey<String>('voice-assistant-motion-$name');
+
+  Duration get loopPeriod => switch (this) {
+    VoiceAssistantState.idle => const Duration(milliseconds: 1800),
+    VoiceAssistantState.listening => const Duration(milliseconds: 1200),
+    VoiceAssistantState.searching => const Duration(milliseconds: 1400),
+    VoiceAssistantState.answering => const Duration(milliseconds: 1500),
+    VoiceAssistantState.apology => const Duration(milliseconds: 1900),
+  };
 }
 
 class VoiceAssistantMascot extends StatefulWidget {
@@ -57,6 +69,9 @@ class VoiceAssistantMascot extends StatefulWidget {
 class _VoiceAssistantMascotState extends State<VoiceAssistantMascot>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
+  Timer? _loopTimer;
+  bool? _reducedMotion;
+  bool _looping = false;
 
   @override
   void initState() {
@@ -64,29 +79,55 @@ class _VoiceAssistantMascotState extends State<VoiceAssistantMascot>
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 720),
-    )..forward();
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reducedMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    if (_reducedMotion != reducedMotion) {
+      _reducedMotion = reducedMotion;
+      _restartAnimation();
+    }
   }
 
   @override
   void didUpdateWidget(covariant VoiceAssistantMascot oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.state != widget.state) {
-      _controller
-        ..reset()
-        ..forward();
+      _restartAnimation();
     }
   }
 
   @override
   void dispose() {
+    _loopTimer?.cancel();
     _controller.dispose();
     super.dispose();
   }
 
+  void _restartAnimation() {
+    _loopTimer?.cancel();
+    _controller
+      ..stop()
+      ..reset();
+    _looping = false;
+
+    if (_reducedMotion != false) return;
+
+    _controller.forward();
+    _loopTimer = Timer(const Duration(milliseconds: 1250), () {
+      if (!mounted || _reducedMotion != false) return;
+      setState(() => _looping = true);
+      _controller.repeat(reverse: true, period: widget.state.loopPeriod);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    final reducedMotion =
-        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    final reducedMotion = _reducedMotion ?? false;
 
     return Semantics(
       image: true,
@@ -116,6 +157,7 @@ class _VoiceAssistantMascotState extends State<VoiceAssistantMascot>
                   return _MotionTransform(
                     state: widget.state,
                     progress: _controller.value,
+                    looping: _looping,
                     child: child!,
                   );
                 },
@@ -154,45 +196,87 @@ class _MotionTransform extends StatelessWidget {
   const _MotionTransform({
     required this.state,
     required this.progress,
+    required this.looping,
     required this.child,
   });
 
   final VoiceAssistantState state;
   final double progress;
+  final bool looping;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
     final wave = math.sin(math.pi * Curves.easeInOut.transform(progress));
-    final (offsetY, angle, scaleX, scaleY) = switch (state) {
-      VoiceAssistantState.idle => (
-        -4 * wave,
-        0.012 * wave,
-        1.0,
-        1 + 0.02 * wave,
-      ),
-      VoiceAssistantState.listening => (
-        -3 * wave,
-        -0.025 * wave,
-        1 + 0.018 * wave,
-        1 + 0.018 * wave,
-      ),
-      VoiceAssistantState.searching => (-2 * wave, 0.018 * wave, 1.0, 1.0),
-      VoiceAssistantState.answering => (
-        10 * (1 - Curves.easeOutBack.transform(progress)),
-        0.0,
-        0.92 + 0.08 * Curves.easeOutBack.transform(progress),
-        0.92 + 0.08 * Curves.easeOutBack.transform(progress),
-      ),
-      VoiceAssistantState.apology => (
-        4 * wave,
-        0.0,
-        1 + 0.015 * wave,
-        1 - 0.045 * wave,
-      ),
-    };
+    final sway = math.sin(2 * math.pi * progress);
+    final (offsetY, angle, scaleX, scaleY) = looping
+        ? switch (state) {
+            VoiceAssistantState.idle => (
+              -2.5 * wave,
+              0.006 * sway,
+              1.0,
+              1 + 0.01 * wave,
+            ),
+            VoiceAssistantState.listening => (
+              -2 * wave,
+              -0.012 * sway,
+              1 + 0.008 * wave,
+              1 + 0.008 * wave,
+            ),
+            VoiceAssistantState.searching => (
+              -1.5 * wave,
+              0.009 * sway,
+              1.0,
+              1.0,
+            ),
+            VoiceAssistantState.answering => (
+              -2 * wave,
+              0.007 * sway,
+              1 + 0.008 * wave,
+              1 + 0.008 * wave,
+            ),
+            VoiceAssistantState.apology => (
+              2 * wave,
+              0.004 * sway,
+              1 + 0.006 * wave,
+              1 - 0.018 * wave,
+            ),
+          }
+        : switch (state) {
+            VoiceAssistantState.idle => (
+              -4 * wave,
+              0.012 * wave,
+              1.0,
+              1 + 0.02 * wave,
+            ),
+            VoiceAssistantState.listening => (
+              -3 * wave,
+              -0.025 * wave,
+              1 + 0.018 * wave,
+              1 + 0.018 * wave,
+            ),
+            VoiceAssistantState.searching => (
+              -2 * wave,
+              0.018 * wave,
+              1.0,
+              1.0,
+            ),
+            VoiceAssistantState.answering => (
+              10 * (1 - Curves.easeOutBack.transform(progress)),
+              0.0,
+              0.92 + 0.08 * Curves.easeOutBack.transform(progress),
+              0.92 + 0.08 * Curves.easeOutBack.transform(progress),
+            ),
+            VoiceAssistantState.apology => (
+              4 * wave,
+              0.0,
+              1 + 0.015 * wave,
+              1 - 0.045 * wave,
+            ),
+          };
 
     return Transform.translate(
+      key: state.motionKey,
       offset: Offset(0, offsetY),
       child: Transform.rotate(
         angle: angle,

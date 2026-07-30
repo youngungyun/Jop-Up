@@ -10,6 +10,7 @@ import 'models/job_application.dart';
 import 'providers/job_application_providers.dart';
 import 'widgets/slot_number_badge.dart';
 import 'widgets/voice_assistant_mascot.dart';
+import 'widgets/voice_record_button.dart';
 
 Future<void> showVoiceSheet(
   BuildContext context,
@@ -70,23 +71,14 @@ Future<void> showVoiceSheet(
                 ),
               ),
               const SizedBox(height: 8),
-              FilledButton.icon(
+              VoiceRecordButton(
+                isListening: assistantState == VoiceAssistantState.listening,
                 onPressed: () => setSheetState(() {
                   assistantState =
                       assistantState == VoiceAssistantState.listening
                       ? VoiceAssistantState.idle
                       : VoiceAssistantState.listening;
                 }),
-                icon: Icon(
-                  assistantState == VoiceAssistantState.listening
-                      ? Icons.graphic_eq
-                      : Icons.mic,
-                ),
-                label: Text(
-                  assistantState == VoiceAssistantState.listening
-                      ? '듣고 있어요…'
-                      : '눌러서 말하기',
-                ),
               ),
               const SizedBox(height: 8),
               const Center(
