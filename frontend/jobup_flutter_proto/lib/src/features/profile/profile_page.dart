@@ -203,7 +203,8 @@ class ProfilePage extends ConsumerWidget {
           icon: Icons.schedule,
           title: '가능한 시간',
           detail: '평일 오전 · 포장·정리 선호',
-          action: () => Navigator.pushNamed(context, AppRoutes.profileResume),
+          action: () =>
+              Navigator.pushNamed(context, AppRoutes.profileAvailability),
         ),
         ProfileModule(
           icon: Icons.edit_note,
