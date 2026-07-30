@@ -1,21 +1,27 @@
 package com.ssafy.jobup.global.security;
 
+import com.ssafy.jobup.domain.auth.jwt.JwtProvider;
+import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 /**
- * ⚠️ 임시 파일 — 커밋하지 말 것. 테스트 끝나면 삭제한다.
+ * ⚠️ 아직 과도기 상태다.
  * <p>
- * spring-boot-starter-security가 의존성에 들어오면서 기본 설정으로 모든 요청이 401이 되어,
- * 공고 API·Swagger 테스트가 불가능해졌다. 인증(F01)이 구현되기 전까지만 전부 열어둔다.
- * <p>
- * 정식 SecurityConfig는 인증 담당(윤영웅)이 작성하며, 그때 이 파일은 제거한다.
+ * 프로필({@code /api/profile/me/**})만 인증을 요구하고 나머지는 열어둔다.
+ * 공고 등 다른 도메인은 담당자가 인증을 붙일 때 {@code anyRequest().authenticated()}로
+ * 전환하고 공개 경로를 명시하는 방식으로 정리해야 한다.
  */
 @Configuration
+@RequiredArgsConstructor
 public class SecurityConfig {
+
+    private final JwtProvider jwtProvider;
+    private final JwtAuthenticationEntryPoint entryPoint;
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
@@ -26,7 +32,14 @@ public class SecurityConfig {
                 .httpBasic(basic -> basic.disable())
                 .formLogin(form -> form.disable())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
+                .authorizeHttpRequests(auth ->
+                        auth.requestMatchers("/api/profile/me/**").authenticated()
+                        .anyRequest().permitAll())
+                .addFilterBefore(new JwtAuthenticationFilter(jwtProvider, entryPoint),
+                        UsernamePasswordAuthenticationFilter.class)
+                // 인증 실패 시 401 ProblemDetail로 응답한다. (기본값은 403)
+                .exceptionHandling(handling -> handling
+                        .authenticationEntryPoint(entryPoint))
                 .build();
     }
 }
