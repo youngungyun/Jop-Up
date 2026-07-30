@@ -2,6 +2,7 @@ package com.ssafy.jobup.domain.profile.service;
 
 import com.ssafy.jobup.domain.member.entity.Member;
 import com.ssafy.jobup.domain.member.repository.MemberRepository;
+import com.ssafy.jobup.domain.profile.dto.response.IntroductionResponse;
 import com.ssafy.jobup.domain.profile.entity.ProfileIntroduction;
 import com.ssafy.jobup.domain.profile.repository.ProfileIntroductionRepository;
 import lombok.RequiredArgsConstructor;
@@ -12,8 +13,25 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class ProfileIntroductionService {
 
+    private static final String EMPTY_INTRODUCTION = "";
+
     private final MemberRepository memberRepository;
     private final ProfileIntroductionRepository introductionRepository;
+
+    /**
+     * 자기소개 조회 메서드
+     * 최초 입력 전에는 DB에 엔티티가 없으므로 빈 문자열을 리턴한다.
+     * @param memberId
+     * @return
+     */
+    @Transactional(readOnly = true)
+    public IntroductionResponse getIntroduction(Long memberId) {
+        String introduction = introductionRepository.findByMemberId(memberId)
+                .map(ProfileIntroduction::getIntroduction)
+                .orElse(EMPTY_INTRODUCTION);
+
+        return new IntroductionResponse(introduction);
+    }
 
     /**
      * 자기소개 변경 메서드
