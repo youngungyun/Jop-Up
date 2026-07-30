@@ -14,17 +14,23 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.List;
 
-@Component
+/**
+ * Security 필터 체인 내부에 {@code addFilterBefore}로 등록된다.
+ * <p>
+ * {@code @Component}를 붙이면 Spring Boot가 서블릿 필터로도 자동 등록하는데,
+ * 그러면 springSecurityFilterChain(order -100)보다 뒤에서 실행되어
+ * 인가 검사 시점에 SecurityContext가 비어 있게 된다. 그래서 컴포넌트 스캔 대상이 아니다.
+ */
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtProvider jwtProvider;
+    private final JwtAuthenticationEntryPoint authenticationEntryPoint;
 
     /**
      * 액세스 토큰 검증
@@ -41,7 +47,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             }
         } catch (AuthenticationException exception) {
             SecurityContextHolder.clearContext();
-            throw exception;
+            // ExceptionTranslationFilter 는 이 필터보다 뒤에 있어 여기서 던진 예외를 잡지 못한다.
+            // 만료/위조 토큰을 일관된 401 ProblemDetail 로 내려주기 위해 직접 호출한다.
+            authenticationEntryPoint.commence(request, response, exception);
+            return;
         }
         filterChain.doFilter(request, response);
     }
