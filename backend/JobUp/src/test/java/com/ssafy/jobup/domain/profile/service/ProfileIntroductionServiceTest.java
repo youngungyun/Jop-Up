@@ -4,6 +4,7 @@ import com.ssafy.jobup.domain.member.entity.Member;
 import com.ssafy.jobup.domain.member.entity.MemberRole;
 import com.ssafy.jobup.domain.member.entity.MemberStatus;
 import com.ssafy.jobup.domain.member.repository.MemberRepository;
+import com.ssafy.jobup.domain.profile.dto.response.IntroductionResponse;
 import com.ssafy.jobup.domain.profile.entity.ProfileIntroduction;
 import com.ssafy.jobup.domain.profile.repository.ProfileIntroductionRepository;
 import org.junit.jupiter.api.DisplayName;
@@ -36,6 +37,41 @@ class ProfileIntroductionServiceTest {
 
     @InjectMocks
     private ProfileIntroductionService introductionService;
+
+    @Test
+    @DisplayName("getIntroduction - 등록된 자기소개가 있으면 그 내용을 리턴한다")
+    void getIntroduction_existingIntroduction_returnsContent() {
+        ProfileIntroduction existing = createProfileIntroduction("안녕하세요", createMember(MEMBER_ID));
+        given(introductionRepository.findByMemberId(MEMBER_ID))
+                .willReturn(Optional.of(existing));
+
+        IntroductionResponse result = introductionService.getIntroduction(MEMBER_ID);
+
+        assertThat(result.introduction()).isEqualTo("안녕하세요");
+    }
+
+    @Test
+    @DisplayName("getIntroduction - 최초 입력 전이라 엔티티가 없으면 빈 문자열을 리턴한다")
+    void getIntroduction_noEntity_returnsEmptyString() {
+        given(introductionRepository.findByMemberId(MEMBER_ID))
+                .willReturn(Optional.empty());
+
+        IntroductionResponse result = introductionService.getIntroduction(MEMBER_ID);
+
+        assertThat(result.introduction()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("getIntroduction - 엔티티는 있으나 자기소개가 null이면 빈 문자열을 리턴한다")
+    void getIntroduction_nullIntroduction_returnsEmptyString() {
+        ProfileIntroduction existing = createProfileIntroduction(null, createMember(MEMBER_ID));
+        given(introductionRepository.findByMemberId(MEMBER_ID))
+                .willReturn(Optional.of(existing));
+
+        IntroductionResponse result = introductionService.getIntroduction(MEMBER_ID);
+
+        assertThat(result.introduction()).isEmpty();
+    }
 
     @Test
     @DisplayName("modify - 기존 자기소개가 있으면 엔티티를 수정만 하고 save/getReferenceById는 호출하지 않는다")

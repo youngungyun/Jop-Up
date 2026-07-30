@@ -8,4 +8,6 @@ import java.util.List;
 public interface WorkConditionRepository extends JpaRepository<WorkCondition, Long> {
 
     List<WorkCondition> findAll();
+
+    List<WorkCondition> findByIdIn(List<Long> workConditionIdList);
 }

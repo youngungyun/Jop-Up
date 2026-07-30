@@ -8,4 +8,6 @@ import java.util.List;
 public interface WorkTImeRepository extends JpaRepository<WorkTime, Long> {
 
     List<WorkTime> findAllByOrderBySortOrderAsc();
+
+    List<WorkTime> findByIdIn(List<Long> workTimeIdList);
 }
