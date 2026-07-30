@@ -3,7 +3,9 @@ package com.ssafy.jobup.domain.profile.controller;
 import com.ssafy.jobup.domain.profile.dto.request.ModifyIntroductionRequest;
 import com.ssafy.jobup.domain.profile.dto.request.RegisterMemberCertificationRequest;
 import com.ssafy.jobup.domain.profile.dto.response.CertificationResponse;
+import com.ssafy.jobup.domain.profile.dto.response.ExperienceResponse;
 import com.ssafy.jobup.domain.profile.service.ProfileCertificationService;
+import com.ssafy.jobup.domain.profile.service.ProfileExperienceService;
 import com.ssafy.jobup.domain.profile.service.ProfileIntroductionService;
 import com.ssafy.jobup.domain.profile.service.ProfileService;
 import com.ssafy.jobup.global.security.UserPrincipal;
@@ -23,6 +25,7 @@ import java.util.List;
 public class ProfileController {
 
     private final ProfileIntroductionService introductionService;
+    private final ProfileExperienceService experienceService;
     private final ProfileCertificationService certificationService;
     private final ProfileService profileService;
 
@@ -66,7 +69,8 @@ public class ProfileController {
 
     @Operation(summary = "사용자가 소유 등록한 자격증 삭제(액세스 토큰 필요)")
     @ApiResponses({
-        @ApiResponse(responseCode = "204", description = "삭제 성공")
+        @ApiResponse(responseCode = "204", description = "삭제 성공"),
+        @ApiResponse(responseCode = "404", description = "삭제하려는 자격증 없음")
     })
     @DeleteMapping("/certification/{certificationId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -76,5 +80,13 @@ public class ProfileController {
     ) {
         certificationService.deleteMemberCertification(
                 principal.memberId(), certificationId);
+    }
+
+    @Operation(summary = "특정 사용자의 경력 목록 조회")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "조회 성공")
+    })    @GetMapping("/{memberId}/experience")
+    public List<ExperienceResponse> getExperienceList(@PathVariable Long memberId) {
+        return experienceService.getExperienceList(memberId);
     }
 }
