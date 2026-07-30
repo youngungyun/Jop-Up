@@ -16,7 +16,7 @@ final currentMemberIdProvider = Provider<int?>(
 final interestDistrictRepositoryProvider = Provider<InterestDistrictRepository>(
   (ref) {
     final config = ref.watch(appConfigProvider);
-    if (config.useMockInterestFeed) {
+    if (config.useMockInterestDistricts || config.useMockInterestFeed) {
       return MockInterestDistrictRepository();
     }
     return HttpInterestDistrictRepository(

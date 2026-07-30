@@ -14,6 +14,7 @@ import 'package:jobup_flutter_proto/src/features/auth/data/http_auth_repository.
 import 'package:jobup_flutter_proto/src/features/auth/data/mock_auth_repository.dart';
 import 'package:jobup_flutter_proto/src/features/auth/data/social_auth_repository.dart';
 import 'package:jobup_flutter_proto/src/features/auth/models/access_token_claims.dart';
+import 'package:jobup_flutter_proto/src/features/auth/models/auth_tokens.dart';
 import 'package:jobup_flutter_proto/src/features/auth/providers/auth_providers.dart';
 
 void main() {
@@ -48,6 +49,40 @@ void main() {
     });
     expect(tokens.accessToken, 'access-token');
     expect(tokens.refreshToken, 'refresh-token');
+  });
+
+  test('미가입 사용자의 로그인 404를 회원가입 정보 입력 단계로 연결한다', () async {
+    final repository = _MissingMemberAuthRepository();
+    final container = ProviderContainer(
+      overrides: [
+        authTokenStorageProvider.overrideWithValue(MemoryAuthTokenStorage()),
+        authRepositoryProvider.overrideWithValue(repository),
+        socialAuthRepositoryProvider.overrideWithValue(
+          _FixedSocialAuthRepository(),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    container.read(authSessionProvider);
+    for (var attempt = 0; attempt < 10; attempt++) {
+      await Future<void>.delayed(Duration.zero);
+      if (container.read(authSessionProvider).stage == AuthStage.signedOut) {
+        break;
+      }
+    }
+
+    await container
+        .read(authSessionProvider.notifier)
+        .beginLogin(AuthProvider.kakao, UserRole.worker);
+
+    final session = container.read(authSessionProvider);
+    expect(session.stage, AuthStage.profileEntry);
+    expect(session.provider, AuthProvider.kakao);
+    expect(session.role, UserRole.worker);
+    expect(session.signupToken, 'signup-token');
+    expect(repository.loginCalls, 1);
+    expect(repository.verifySignupCalls, 1);
   });
 
   test('회원가입 검증 후 signup token을 반환한다', () async {
@@ -308,6 +343,45 @@ class _FailingLogoutAuthRepository extends MockAuthRepository
     lastRefreshToken = refreshToken;
     throw const ApiException(message: 'logout failed');
   }
+}
+
+class _MissingMemberAuthRepository extends MockAuthRepository
+    implements AuthRepository {
+  int loginCalls = 0;
+  int verifySignupCalls = 0;
+
+  @override
+  Future<AuthTokens> login({
+    required UserRole role,
+    required AuthProvider provider,
+    required String providerToken,
+  }) async {
+    loginCalls++;
+    throw const ApiException(message: '존재하지 않는 회원입니다.', statusCode: 404);
+  }
+
+  @override
+  Future<String> verifySignup({
+    required UserRole role,
+    required AuthProvider provider,
+    required String providerToken,
+  }) async {
+    verifySignupCalls++;
+    return 'signup-token';
+  }
+}
+
+class _FixedSocialAuthRepository implements SocialAuthRepository {
+  @override
+  Future<String> login(
+    AuthProvider provider, {
+    bool signupIntent = false,
+  }) async {
+    return 'provider-token';
+  }
+
+  @override
+  Future<void> logout(AuthProvider provider) async {}
 }
 
 class _RecordingSocialAuthRepository implements SocialAuthRepository {
