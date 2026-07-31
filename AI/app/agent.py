@@ -1,116 +1,143 @@
 import json
 from datetime import datetime
-from typing import Any
 from zoneinfo import ZoneInfo
 
 from openai import OpenAI, OpenAIError
+from pydantic import ValidationError
 
 from app.config import GMS_API_KEY, GMS_BASE_URL
-from app.spring import get_job_posts
+from app.schemas import AgentContext, MessageResponse, SearchDraft, SearchDraftExtraction
 
 
-JOB_SEARCH_TOOL = {
-    "type": "function",
-    "function": {
-        "name": "search_job_posts",
-        "description": "시군구 코드 기준으로 현재 모집 중인 공고를 조회한다.",
-        "parameters": {
-            "type": "object",
-            "properties": {},
-            "additionalProperties": False,
-        },
-    },
+KST = ZoneInfo("Asia/Seoul")
+
+
+def get_current_kst() -> datetime:
+    """한국 표준시 기준 현재 시각을 반환한다."""
+    return datetime.now(KST)
+
+
+SYSTEM_PROMPT = """당신은 시니어를 돕는 JobUp 일자리 조건 수집 도우미입니다.
+사용자 메시지에서 검색 조건만 추출하세요. 공고를 조회하거나 공고를 추천하지 마세요.
+이전 검색 초안에 있는 값은 사용자가 변경하지 않는 한 유지하세요.
+시군구 코드는 제공된 값만 유지하고, 지역 이름만으로 새로운 코드를 만들지 마세요.
+상대 날짜(예: 3일 이내)는 현재 한국 시각을 기준으로 workStartWithinDays에 숫자로 기록하세요.
+반드시 아래 JSON 객체만 반환하세요.
+{
+  "acknowledgement": "사용자 답변을 짧게 확인하는 문장",
+  "searchDraft": {
+    "districtName": "지역 이름 또는 null",
+    "sigunguCode": "제공된 시군구 코드 또는 null",
+    "jobKeywords": ["업무 키워드"],
+    "workTime": "가능 시간 설명 또는 null",
+    "workStartWithinDays": 3,
+    "preferredConditions": ["선호 조건"]
+  }
+}"""
+
+QUESTION_BY_FIELD = {
+    "district": "어느 지역에서 일하고 싶으세요?",
+    "jobKeywords": "어떤 일을 찾고 계세요? 예를 들어 식당, 카페, 매장 정리처럼 말씀해 주세요.",
+    "workTime": "언제 근무할 수 있으세요? 예를 들어 평일 오전, 주말 오후처럼 말씀해 주세요.",
 }
 
-SYSTEM_PROMPT = """당신은 시니어를 돕는 JobUp 일자리 비서입니다.
-항상 쉬운 한국어로 답하세요.
-공고를 찾거나 추천해 달라는 질문에는 search_job_posts 도구를 호출하고, 조회 결과에 없는 공고를 만들지 마세요.
-현재 공고 검색 도구는 사용자 지역 기준 조회만 지원합니다. 기간·급여·직종 조건은 공고 결과를 안내할 때 반영하되, DB 검색 조건으로 처리됐다고 말하지 마세요.
-상대 날짜(예: 3일 이내)는 제공된 현재 시각을 기준으로 해석하세요.
-지역 정보가 없으면 공고를 조회하지 말고 희망 지역을 먼저 질문하세요.
-사용자가 명시적으로 저장을 요청하지 않은 대화 조건은 이번 대화의 임시 조건으로만 취급하세요.
-공고 신청은 도구로 처리하지 말고, 공고 상세 화면에서 신청하도록 안내하세요."""
+
+def start_agent(context: AgentContext) -> MessageResponse:
+    """에이전트 진입 시 프로필 컨텍스트를 반영한 첫 질문을 반환한다."""
+    draft = SearchDraft(
+        district_name=context.interest_districts[0] if context.interest_districts else None,
+        sigungu_code=context.sigungu_code,
+    )
+    missing_fields = _missing_fields(draft)
+    next_question = QUESTION_BY_FIELD[missing_fields[0]]
+    experience_hint = (
+        f"이전에 {context.experience_keywords[0]} 경험이 있으시군요. "
+        if context.experience_keywords
+        else ""
+    )
+    return MessageResponse(
+        reply=f"{experience_hint}{next_question}",
+        search_draft=draft,
+        missing_fields=missing_fields,
+        next_question=next_question,
+        ready_to_search=False,
+        next_action="CONTINUE_CONVERSATION",
+    )
 
 
-def _execute_tool(name: str, sigungu_code: str | None) -> dict[str, Any]:
-    """LLM이 요청한 허용 도구를 실행하고, 실패도 모델이 안내할 수 있게 결과로 반환한다."""
-    if name != "search_job_posts":
-        return {"error": "지원하지 않는 도구입니다."}
-    if not sigungu_code:
-        return {"error": "사용자 지역 정보가 없어 공고를 조회할 수 없습니다."}
-
-    try:
-        return {"job_posts": get_job_posts(sigungu_code)}
-    except ValueError:
-        return {"error": "시군구 코드는 숫자 5자리여야 합니다."}
-    except RuntimeError:
-        return {"error": "지금은 공고 정보를 조회하지 못했습니다. 잠시 후 다시 시도해 주세요."}
-
-
-def run_agent(
-        message: str,
-        sigungu_code: str | None = None,
-        profile_summary: str | None = None,
-        conversation_summary: str | None = None,
-) -> str:
-    """사용자 메시지를 GMS LLM에 전달하고 답변을 반환한다."""
+def run_agent(message: str, draft: SearchDraft, context: AgentContext) -> MessageResponse:
+    """사용자 답변에서 검색 조건을 추출하고 다음 고정 질문을 결정한다."""
     if not GMS_API_KEY:
         raise RuntimeError("GMS API 키가 설정되지 않았습니다.")
 
     client = OpenAI(api_key=GMS_API_KEY, base_url=GMS_BASE_URL)
-    current_time = datetime.now(ZoneInfo("Asia/Seoul")).isoformat(timespec="minutes")
-    location_context = sigungu_code or "제공되지 않음"
-    messages: list[dict[str, Any]] = [
-        {
-            "role": "developer",
-            "content": (
-                f"{SYSTEM_PROMPT}\n\n"
-                f"현재 한국 시각: {current_time}\n"
-                f"사용자 시군구 코드: {location_context}\n"
-                f"사용자 프로필 요약: {profile_summary or '제공되지 않음'}\n"
-                f"최근 대화 요약: {conversation_summary or '제공되지 않음'}"
-            ),
-        },
-        {"role": "user", "content": message},
-    ]
+    current_time = get_current_kst().isoformat(timespec="minutes")
+    developer_message = (
+        f"{SYSTEM_PROMPT}\n\n"
+        f"현재 한국 시각: {current_time}\n"
+        f"프로필 관심 지역: {json.dumps(context.interest_districts, ensure_ascii=False)}\n"
+        f"프로필 경력 키워드: {json.dumps(context.experience_keywords, ensure_ascii=False)}\n"
+        f"이전 검색 초안: {draft.model_dump_json(by_alias=True)}"
+    )
 
     try:
-        for _ in range(2):
-            completion = client.chat.completions.create(
-                model="gpt-4o-mini",
-                messages=messages,
-                tools=[JOB_SEARCH_TOOL],
-            )
-            assistant_message = completion.choices[0].message
-            tool_calls = assistant_message.tool_calls or []
-            if not tool_calls:
-                if not assistant_message.content:
-                    raise RuntimeError("LLM이 빈 응답을 반환했습니다.")
-                return assistant_message.content
+        completion = client.chat.completions.create(
+            model="gpt-4o-mini",
+            response_format={"type": "json_object"},
+            messages=[
+                {"role": "developer", "content": developer_message},
+                {"role": "user", "content": message},
+            ],
+        )
+        content = completion.choices[0].message.content
+        if not content:
+            raise RuntimeError("LLM이 빈 응답을 반환했습니다.")
+        extraction = SearchDraftExtraction.model_validate_json(content)
+    except (OpenAIError, ValidationError) as error:
+        raise RuntimeError("조건을 정리하지 못했습니다.") from error
 
-            messages.append({
-                "role": "assistant",
-                "content": assistant_message.content,
-                "tool_calls": [
-                    {
-                        "id": tool_call.id,
-                        "type": "function",
-                        "function": {
-                            "name": tool_call.function.name,
-                            "arguments": tool_call.function.arguments,
-                        },
-                    }
-                    for tool_call in tool_calls
-                ],
-            })
-            for tool_call in tool_calls:
-                result = _execute_tool(tool_call.function.name, sigungu_code)
-                messages.append({
-                    "role": "tool",
-                    "tool_call_id": tool_call.id,
-                    "content": json.dumps(result, ensure_ascii=False),
-                })
-    except OpenAIError as error:
-        raise RuntimeError("LLM 응답을 받지 못했습니다.") from error
+    updated_draft = _merge_draft(draft, extraction.search_draft)
+    # 시군구 코드는 사용자 컨텍스트의 값만 신뢰한다.
+    updated_draft.sigungu_code = context.sigungu_code or draft.sigungu_code
+    missing_fields = _missing_fields(updated_draft)
+    ready_to_search = not missing_fields
+    next_question = None if ready_to_search else QUESTION_BY_FIELD[missing_fields[0]]
+    reply = extraction.acknowledgement
+    if ready_to_search:
+        reply = f"{reply} 조건을 바탕으로 공고 목록을 보여드릴게요."
+    else:
+        reply = f"{reply} {next_question}"
 
-    raise RuntimeError("도구 호출 뒤 최종 답변을 받지 못했습니다.")
+    return MessageResponse(
+        reply=reply.strip(),
+        search_draft=updated_draft,
+        missing_fields=missing_fields,
+        next_question=next_question,
+        ready_to_search=ready_to_search,
+        next_action="SHOW_JOB_RESULTS" if ready_to_search else "CONTINUE_CONVERSATION",
+    )
+
+
+def _missing_fields(draft: SearchDraft) -> list[str]:
+    """공고 목록으로 이동하기 전 반드시 받아야 할 조건을 반환한다."""
+    missing_fields = []
+    if not draft.district_name and not draft.sigungu_code:
+        missing_fields.append("district")
+    if not draft.job_keywords:
+        missing_fields.append("jobKeywords")
+    if not draft.work_time:
+        missing_fields.append("workTime")
+    return missing_fields
+
+
+def _merge_draft(previous: SearchDraft, extracted: SearchDraft) -> SearchDraft:
+    """새 답변에서 얻은 값만 이전 검색 초안에 반영한다."""
+    # ponytail: 조건 해제 대화는 아직 지원하지 않는다. 저장 기능을 추가할 때 명시적 해제 값을 도입한다.
+    return SearchDraft(
+        district_name=extracted.district_name or previous.district_name,
+        sigungu_code=extracted.sigungu_code or previous.sigungu_code,
+        job_keywords=extracted.job_keywords or previous.job_keywords,
+        work_time=extracted.work_time or previous.work_time,
+        work_start_within_days=extracted.work_start_within_days or previous.work_start_within_days,
+        preferred_conditions=extracted.preferred_conditions or previous.preferred_conditions,
+    )

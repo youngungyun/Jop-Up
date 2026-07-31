@@ -2,49 +2,59 @@ import json
 from types import SimpleNamespace
 
 from app import agent
+from app.schemas import AgentContext, SearchDraft
 
 
 class FakeCompletions:
     def __init__(self):
         self.calls = []
-        self.responses = [
-            SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(
-                content=None,
-                tool_calls=[SimpleNamespace(
-                    id="tool-1",
-                    function=SimpleNamespace(
-                        name="search_job_posts",
-                        arguments="{}",
-                    ),
-                )],
-            ))]),
-            SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(
-                content="광주 북구 공고 1건을 찾았습니다.",
-                tool_calls=None,
-            ))]),
-        ]
 
     def create(self, **kwargs):
         self.calls.append(kwargs)
-        return self.responses.pop(0)
+        return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(
+            content=json.dumps({
+                "acknowledgement": "평일 오전에 식당 일을 찾으시는군요.",
+                "searchDraft": {
+                    "districtName": "광주 북구",
+                    "sigunguCode": "29200",
+                    "jobKeywords": ["식당"],
+                    "workTime": "평일 오전",
+                    "workStartWithinDays": 3,
+                    "preferredConditions": [],
+                },
+            }, ensure_ascii=False),
+        ))])
 
 
-def test_agent_returns_reply_after_job_search_tool_call(monkeypatch):
+def test_get_current_kst_uses_korea_timezone():
+    assert agent.get_current_kst().utcoffset().total_seconds() == 9 * 60 * 60
+
+
+def test_start_agent_uses_interest_district_and_experience():
+    response = agent.start_agent(AgentContext(
+        sigungu_code="29200",
+        interest_districts=["광주 북구"],
+        experience_keywords=["주방 보조"],
+    ))
+
+    assert response.search_draft.sigungu_code == "29200"
+    assert response.missing_fields == ["jobKeywords", "workTime"]
+    assert "주방 보조" in response.reply
+
+
+def test_agent_returns_search_ready_when_required_conditions_are_collected(monkeypatch):
     completions = FakeCompletions()
     fake_client = SimpleNamespace(chat=SimpleNamespace(completions=completions))
     monkeypatch.setattr(agent, "GMS_API_KEY", "test-key")
     monkeypatch.setattr(agent, "OpenAI", lambda **_kwargs: fake_client)
-    monkeypatch.setattr(agent, "get_job_posts", lambda _code: [{"id": 1, "title": "주방 보조"}])
 
-    reply = agent.run_agent(
-        "광주 북구 일자리를 찾아줘",
-        "29200",
-        "검증 자격증: 정보처리기사",
-        "사용자는 단기 식당 일을 찾고 있습니다.",
+    response = agent.run_agent(
+        "평일 오전에 식당 일을 하고 싶어요. 3일 안에 시작할 수 있으면 좋겠어요.",
+        SearchDraft(district_name="광주 북구", sigungu_code="29200"),
+        AgentContext(sigungu_code="29200"),
     )
 
-    assert reply == "광주 북구 공고 1건을 찾았습니다."
-    tool_message = completions.calls[1]["messages"][-1]
-    assert tool_message["role"] == "tool"
-    assert json.loads(tool_message["content"]) == {"job_posts": [{"id": 1, "title": "주방 보조"}]}
-    assert "사용자 시군구 코드: 29200" in completions.calls[0]["messages"][0]["content"]
+    assert response.ready_to_search is True
+    assert response.next_action == "SHOW_JOB_RESULTS"
+    assert response.search_draft.work_start_within_days == 3
+    assert "현재 한국 시각" in completions.calls[0]["messages"][0]["content"]

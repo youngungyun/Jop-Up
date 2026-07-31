@@ -6,9 +6,9 @@ from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 
 from app.OCR import extract_certificate_names, extract_text
 from app.STT import transcribe
-from app.agent import run_agent
+from app.agent import run_agent, start_agent
 from app.config import GPU_CONCURRENCY
-from app.schemas import MessageRequest, MessageResponse, OCRResponse, STTResponse
+from app.schemas import AgentStartRequest, MessageRequest, MessageResponse, OCRResponse, STTResponse
 
 router = APIRouter()
 
@@ -33,23 +33,34 @@ ALLOWED_AUDIO_TYPES = {
 ALLOWED_AUDIO_SUFFIXES = {".aac", ".flac", ".m4a", ".mp3", ".ogg", ".opus", ".wav", ".webm"}
 
 @router.post(
+    "/agent/start",
+    response_model=MessageResponse,
+    tags=["AI 에이전트"],
+    summary="AI 에이전트 시작",
+    description="Spring이 관심 지역과 경력 키워드를 전달하면 첫 고정 질문과 검색 조건 초안을 반환합니다.",
+)
+async def start_agent_session(request: AgentStartRequest):
+    """에이전트 진입 시 첫 질문을 반환한다."""
+    return start_agent(request)
+
+
+@router.post(
     "/agent/messages",
     response_model=MessageResponse,
     tags=["AI 에이전트"],
     summary="AI 에이전트에게 질문하기",
-    description="사용자 질문과 Spring이 준비한 최소 컨텍스트를 LLM에 전달합니다. sigunguCode가 있으면 공고 조회 도구가 해당 지역의 Spring 공고 API를 호출할 수 있습니다.",
+    description="사용자 답변과 직전 검색 조건 초안을 바탕으로 누락 조건과 다음 고정 질문을 반환합니다. 공고 조회는 수행하지 않습니다.",
     responses={503: {"description": "LLM API 키 미설정, 외부 LLM 호출 실패 또는 빈 응답"}},
 )
 async def create_message(request: MessageRequest):
     """사용자 메시지에 대한 LLM 답변을 반환한다."""
     try:
-        return {"reply": await asyncio.to_thread(
+        return await asyncio.to_thread(
             run_agent,
             request.message,
-            request.sigungu_code,
-            request.profile_summary,
-            request.conversation_summary,
-        )}
+            request.search_draft,
+            request,
+        )
     except RuntimeError as error:
         raise HTTPException(status_code=503, detail="AI 응답을 준비하지 못했습니다.") from error
 

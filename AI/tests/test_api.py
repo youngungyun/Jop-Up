@@ -2,23 +2,45 @@ from fastapi.testclient import TestClient
 
 from app import api
 from app.main import app
+from app.schemas import MessageResponse, SearchDraft
 
 
 def test_message_returns_llm_reply(monkeypatch):
-    monkeypatch.setattr(api, "run_agent", lambda message, *_args: f"답변: {message}")
+    monkeypatch.setattr(
+        api,
+        "run_agent",
+        lambda *_args: MessageResponse(
+            reply="근무 가능한 시간대를 알려주세요.",
+            search_draft=SearchDraft(sigungu_code="29200"),
+            missing_fields=["jobKeywords", "workTime"],
+            next_question="어떤 일을 찾고 계세요?",
+            ready_to_search=False,
+            next_action="CONTINUE_CONVERSATION",
+        ),
+    )
 
     response = TestClient(app).post(
         "/api/agent/messages",
         json={
-            "message": "일자리를 찾아줘",
+            "message": "광주 북구에서 일자리를 찾아줘",
             "sigunguCode": "29200",
-            "profileSummary": "기본 지역: 광주 북구",
-            "conversationSummary": "단기 일자리를 찾는 중",
+            "interestDistricts": ["광주 북구"],
+            "searchDraft": {"sigunguCode": "29200"},
         },
     )
 
     assert response.status_code == 200
-    assert response.json() == {"reply": "답변: 일자리를 찾아줘"}
+    assert response.json()["nextAction"] == "CONTINUE_CONVERSATION"
+
+
+def test_agent_start_returns_first_question():
+    response = TestClient(app).post(
+        "/api/agent/start",
+        json={"sigunguCode": "29200", "experienceKeywords": ["주방 보조"]},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["nextQuestion"] == "어떤 일을 찾고 계세요? 예를 들어 식당, 카페, 매장 정리처럼 말씀해 주세요."
 
 
 def test_image_upload_returns_ocr_text(monkeypatch):

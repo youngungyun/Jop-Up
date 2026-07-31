@@ -1,35 +1,67 @@
-from pydantic import BaseModel, Field
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
 
 
-class MessageRequest(BaseModel):
+class AgentContext(BaseModel):
+    """Spring이 인증된 사용자 정보를 바탕으로 전달하는 최소 컨텍스트다."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    sigungu_code: str | None = Field(default=None, alias="sigunguCode", pattern=r"^\d{5}$")
+    interest_districts: list[str] = Field(default_factory=list, alias="interestDistricts", max_length=10)
+    experience_keywords: list[str] = Field(default_factory=list, alias="experienceKeywords", max_length=20)
+
+
+class SearchDraft(BaseModel):
+    """대화 중 누적되는 공고 검색 조건 초안이다."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    district_name: str | None = Field(default=None, alias="districtName", max_length=100)
+    sigungu_code: str | None = Field(default=None, alias="sigunguCode", pattern=r"^\d{5}$")
+    job_keywords: list[str] = Field(default_factory=list, alias="jobKeywords", max_length=10)
+    work_time: str | None = Field(default=None, alias="workTime", max_length=100)
+    work_start_within_days: int | None = Field(default=None, alias="workStartWithinDays", ge=1, le=365)
+    preferred_conditions: list[str] = Field(default_factory=list, alias="preferredConditions", max_length=10)
+
+
+class SearchDraftExtraction(BaseModel):
+    """LLM이 사용자 답변에서 추출하는 조건 정리 결과다."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    acknowledgement: str = Field(min_length=1, max_length=200)
+    search_draft: SearchDraft = Field(alias="searchDraft")
+
+
+class AgentStartRequest(AgentContext):
+    """에이전트 진입 시 Spring이 전달하는 컨텍스트 요청이다."""
+
+
+class MessageRequest(AgentContext):
     message: str = Field(
         min_length=1,
         max_length=4000,
-        description="AI 에이전트에게 전달할 사용자 질문입니다.",
-        examples=["내일 점심 정도에 짧게 할 수 있는 식당일을 찾고 있어."],
+        description="사용자가 현재 질문에 답한 내용입니다.",
+        examples=["평일 오전에 식당에서 일하고 싶어요."],
     )
-    sigungu_code: str | None = Field(
-        default=None,
-        alias="sigunguCode",
-        pattern=r"^\d{5}$",
-        description="사용자 기준 시군구 코드 5자리입니다. 공고 조회 도구에서 사용합니다.",
-        examples=["29200"],
-    )
-    profile_summary: str | None = Field(
-        default=None,
-        alias="profileSummary",
-        max_length=2000,
-        description="Spring이 인증된 사용자 프로필에서 만든 최소 요약입니다.",
-    )
-    conversation_summary: str | None = Field(
-        default=None,
-        alias="conversationSummary",
-        max_length=2000,
-        description="Spring이 conversationId 기준으로 만든 최근 대화 요약입니다.",
+    search_draft: SearchDraft = Field(
+        default_factory=SearchDraft,
+        alias="searchDraft",
+        description="직전 응답에서 받은 검색 조건 초안입니다.",
     )
 
+
 class MessageResponse(BaseModel):
-    reply: str = Field(description="AI 에이전트가 생성한 한국어 답변입니다.")
+    model_config = ConfigDict(populate_by_name=True)
+
+    reply: str = Field(description="사용자에게 보여줄 안내 문장입니다.")
+    search_draft: SearchDraft = Field(alias="searchDraft", description="누적된 공고 검색 조건입니다.")
+    missing_fields: list[str] = Field(alias="missingFields", description="아직 필요한 조건 목록입니다.")
+    next_question: str | None = Field(alias="nextQuestion", description="다음에 물어볼 고정 질문입니다.")
+    ready_to_search: bool = Field(alias="readyToSearch", description="공고 목록으로 이동 가능한지 여부입니다.")
+    next_action: Literal["CONTINUE_CONVERSATION", "SHOW_JOB_RESULTS"] = Field(alias="nextAction")
 
 
 class OCRResponse(BaseModel):
