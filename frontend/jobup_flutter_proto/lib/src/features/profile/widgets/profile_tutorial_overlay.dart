@@ -221,11 +221,12 @@ class _SpotlightPainter extends CustomPainter {
 final _quietButtonStyle = TextButton.styleFrom(
   foregroundColor: Colors.white,
   backgroundColor: Colors.white.withValues(alpha: 0.14),
-  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+  textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
 );
 
-/// 비서가 하는 말을 담는 말풍선. 왼쪽 아래에 비서를 향한 꼬리가 붙는다.
+/// 비서가 하는 말을 담는 말풍선. 위쪽 비서를 향한 꼬리가 붙는다.
 class _SpeechBubble extends StatelessWidget {
   const _SpeechBubble({
     required this.stepLabel,
@@ -242,10 +243,10 @@ class _SpeechBubble extends StatelessWidget {
     clipBehavior: Clip.none,
     children: [
       Container(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+        padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
         decoration: BoxDecoration(
           color: paper,
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(20),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -254,7 +255,7 @@ class _SpeechBubble extends StatelessWidget {
               stepLabel,
               style: const TextStyle(
                 color: blue,
-                fontSize: 13,
+                fontSize: 15,
                 fontWeight: FontWeight.w800,
               ),
             ),
@@ -262,25 +263,26 @@ class _SpeechBubble extends StatelessWidget {
             Text(
               message,
               style: const TextStyle(
-                fontSize: 17,
+                fontSize: 21,
                 fontWeight: FontWeight.w800,
                 height: 1.4,
                 color: ink,
               ),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 6),
             Text(
               benefit,
-              style: const TextStyle(fontSize: 14, height: 1.4, color: muted),
+              style: const TextStyle(fontSize: 17, height: 1.4, color: muted),
             ),
           ],
         ),
       ),
       // 꼬리는 말풍선 바깥으로 나가야 해서 Stack에서 음수 위치로 붙인다.
+      // 위쪽 비서를 향해 올려 붙인다.
       Positioned(
-        left: -9,
-        bottom: 22,
-        child: CustomPaint(size: const Size(10, 18), painter: _BubbleTail()),
+        left: 44,
+        top: -11,
+        child: CustomPaint(size: const Size(22, 12), painter: _BubbleTail()),
       ),
     ],
   );
@@ -292,8 +294,8 @@ class _BubbleTail extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final tail = Path()
-      ..moveTo(size.width, 0)
-      ..lineTo(0, size.height / 2)
+      ..moveTo(0, size.height)
+      ..lineTo(size.width / 2, 0)
       ..lineTo(size.width, size.height)
       ..close();
     canvas.drawPath(tail, Paint()..color = paper);
@@ -343,33 +345,31 @@ class _TutorialCallout extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              // 비서 그림은 음성 검색과 같은 자산을 쓴다. 같은 인물이 앱 곳곳에서
-              // 같은 표정으로 말해야 사용자가 누구인지 헷갈리지 않는다.
-              AnimatedSwitcher(
-                duration: reducedMotion
-                    ? Duration.zero
-                    : const Duration(milliseconds: 260),
-                child: Image.asset(
-                  step.mascotState.assetPath,
-                  key: ValueKey(step.mascotState.assetPath),
-                  width: 92,
-                  fit: BoxFit.contain,
-                  gaplessPlayback: true,
-                  excludeFromSemantics: true,
-                ),
+          // 비서를 말풍선 옆이 아니라 위에 세운다. 옆에 두면 그림을 키운 만큼
+          // 말풍선이 좁아져 글이 더 접히는데, 시니어에게는 글줄이 짧게 여러 번
+          // 끊기는 쪽이 더 읽기 나쁘다.
+          Align(
+            alignment: Alignment.centerLeft,
+            child: AnimatedSwitcher(
+              duration: reducedMotion
+                  ? Duration.zero
+                  : const Duration(milliseconds: 260),
+              child: Image.asset(
+                // 비서 그림은 음성 검색과 같은 자산을 쓴다. 같은 인물이 앱
+                // 곳곳에서 같은 표정으로 말해야 누구인지 헷갈리지 않는다.
+                step.mascotState.assetPath,
+                key: ValueKey(step.mascotState.assetPath),
+                width: 124,
+                fit: BoxFit.contain,
+                gaplessPlayback: true,
+                excludeFromSemantics: true,
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _SpeechBubble(
-                  stepLabel: '$current / $total',
-                  message: step.message,
-                  benefit: step.benefit,
-                ),
-              ),
-            ],
+            ),
+          ),
+          _SpeechBubble(
+            stepLabel: '$current / $total',
+            message: step.message,
+            benefit: step.benefit,
           ),
           const SizedBox(height: 14),
           // 권유에 바로 응할 수 있는 자리. 안내를 읽고 나서 어디로 가야 할지
@@ -380,7 +380,13 @@ class _TutorialCallout extends StatelessWidget {
           FilledButton(
             key: profileTutorialActionKey,
             onPressed: onOpen,
-            style: FilledButton.styleFrom(minimumSize: const Size(0, 52)),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, 60),
+              textStyle: const TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
             child: Text(step.actionLabel),
           ),
           const SizedBox(height: 8),
@@ -388,18 +394,25 @@ class _TutorialCallout extends StatelessWidget {
             children: [
               // 막 위에 글자만 놓으면 뒤쪽 카드와 겹쳐 읽히므로, 옅은 판을
               // 깔아 글자가 앉을 자리를 만든다.
-              TextButton(
-                key: profileTutorialSkipKey,
-                onPressed: onSkip,
-                style: _quietButtonStyle,
-                child: const Text('안내 그만보기'),
-              ),
+              //
+              // 문구는 짧게 잡았다. 글자를 키우면서 긴 문구를 함께 두면 두
+              // 버튼이 한 줄에 들어가지 않는다.
+              //
+              // 마지막 단계에서는 끝내기 버튼을 하나만 둔다. "마치기"와 "안내
+              // 끝내기"가 나란히 있으면 무엇이 다른지 알 수 없다.
+              if (!isLast)
+                TextButton(
+                  key: profileTutorialSkipKey,
+                  onPressed: onSkip,
+                  style: _quietButtonStyle,
+                  child: const Text('안내 끝내기'),
+                ),
               const Spacer(),
               TextButton(
                 key: profileTutorialNextKey,
                 onPressed: onNext,
                 style: _quietButtonStyle,
-                child: Text(isLast ? '마치기' : '나중에 할게요'),
+                child: Text(isLast ? '마치기' : '나중에'),
               ),
             ],
           ),
@@ -407,25 +420,21 @@ class _TutorialCallout extends StatelessWidget {
       ),
     );
 
-    // 자리를 아직 재지 못했으면 가운데에 띄운다. 설명이 사라져 보이는 것보다
-    // 낫고, 다음 프레임에 제자리를 찾는다.
-    if (hole == null) return Center(child: callout);
-
-    // 위아래 중 넓은 쪽에 붙인다. 남는 자리가 말풍선보다 좁으면 그 안에서
-    // 스크롤되게 두어, 어떤 경우에도 버튼이 화면 밖으로 나가지 않게 한다.
-    final spaceBelow = viewport.height - hole!.bottom;
-    final showBelow = spaceBelow >= hole!.top;
-
-    return Positioned.fill(
-      child: Padding(
-        padding: EdgeInsets.only(
-          top: showBelow ? hole!.bottom + 16 : 0,
-          bottom: showBelow ? 0 : math.max(0, viewport.height - hole!.top + 16),
+    // 화면 아래에 붙인다. 짚어 주는 카드 바로 옆에 붙이려 하면, 카드가 어디에
+    // 놓였느냐에 따라 말풍선이 화면 밖으로 밀려 버튼을 누를 수 없게 된다.
+    // 카드는 위쪽 10% 자리로 올려 두므로 아래는 늘 비어 있다.
+    //
+    // 넘칠 때는 뒤에서부터 보여 준다. 잘려야 한다면 인사말이 잘리는 편이
+    // 버튼이 잘리는 것보다 낫다.
+    return Positioned(
+      left: 0,
+      right: 0,
+      bottom: 12,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: math.max(160, viewport.height - 24),
         ),
-        child: Align(
-          alignment: showBelow ? Alignment.topCenter : Alignment.bottomCenter,
-          child: SingleChildScrollView(child: callout),
-        ),
+        child: SingleChildScrollView(reverse: true, child: callout),
       ),
     );
   }
