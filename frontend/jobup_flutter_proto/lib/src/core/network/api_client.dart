@@ -41,6 +41,32 @@ class ApiException implements Exception {
   String toString() => 'ApiException($statusCode): $message';
 }
 
+class MultipartRequestBody {
+  const MultipartRequestBody({
+    this.fields = const {},
+    required this.files,
+    this.timeout,
+  });
+
+  final Map<String, String> fields;
+  final List<MultipartFilePart> files;
+  final Duration? timeout;
+}
+
+class MultipartFilePart {
+  const MultipartFilePart({
+    required this.fieldName,
+    required this.filename,
+    required this.contentType,
+    required this.bytes,
+  });
+
+  final String fieldName;
+  final String filename;
+  final String contentType;
+  final List<int> bytes;
+}
+
 class HttpApiClient implements ApiClient {
   HttpApiClient({
     required this.baseUri,
@@ -101,9 +127,14 @@ class HttpApiClient implements ApiClient {
     bool canRetryAfterRefresh = true,
   }) async {
     final uri = _resolve(path, query);
+    final requestTimeout = body is MultipartRequestBody
+        ? body.timeout ?? timeout
+        : timeout;
 
     try {
-      final request = await _httpClient.openUrl(method, uri).timeout(timeout);
+      final request = await _httpClient
+          .openUrl(method, uri)
+          .timeout(requestTimeout);
       request.headers.set(HttpHeaders.acceptHeader, ContentType.json.mimeType);
       final accessToken = await accessTokenProvider();
       if (accessToken != null && accessToken.isNotEmpty) {
@@ -112,12 +143,14 @@ class HttpApiClient implements ApiClient {
           'Bearer $accessToken',
         );
       }
-      if (body != null) {
+      if (body case final MultipartRequestBody multipartBody) {
+        _writeMultipartBody(request, multipartBody);
+      } else if (body != null) {
         request.headers.contentType = ContentType.json;
         request.write(jsonEncode(body));
       }
 
-      final response = await request.close().timeout(timeout);
+      final response = await request.close().timeout(requestTimeout);
       final responseText = await utf8.decoder.bind(response).join();
       final parsedBody = _decodeBody(responseText);
       final responseHeaders = <String, String>{};
@@ -223,6 +256,47 @@ class HttpApiClient implements ApiClient {
       },
     );
   }
+
+  void _writeMultipartBody(
+    HttpClientRequest request,
+    MultipartRequestBody body,
+  ) {
+    final boundary =
+        '----jobup-${DateTime.now().microsecondsSinceEpoch.toRadixString(16)}';
+    request.headers.contentType = ContentType(
+      'multipart',
+      'form-data',
+      parameters: {'boundary': boundary},
+    );
+
+    for (final entry in body.fields.entries) {
+      request.add(
+        utf8.encode(
+          '--$boundary\r\n'
+          'Content-Disposition: form-data; '
+          'name="${_safeMultipartHeaderValue(entry.key)}"\r\n\r\n'
+          '${entry.value}\r\n',
+        ),
+      );
+    }
+    for (final file in body.files) {
+      request.add(
+        utf8.encode(
+          '--$boundary\r\n'
+          'Content-Disposition: form-data; '
+          'name="${_safeMultipartHeaderValue(file.fieldName)}"; '
+          'filename="${_safeMultipartHeaderValue(file.filename)}"\r\n'
+          'Content-Type: ${file.contentType}\r\n\r\n',
+        ),
+      );
+      request.add(file.bytes);
+      request.add(utf8.encode('\r\n'));
+    }
+    request.add(utf8.encode('--$boundary--\r\n'));
+  }
+
+  String _safeMultipartHeaderValue(String value) =>
+      value.replaceAll(RegExp(r'[\r\n"]'), '_');
 
   Object? _decodeBody(String body) {
     if (body.isEmpty) return null;

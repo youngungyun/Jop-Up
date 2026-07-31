@@ -1,5 +1,5 @@
 import '../../../core/network/api_client.dart';
-import '../models/address.dart';
+import '../models/district_option.dart';
 import '../models/interest_district.dart';
 import 'interest_district_repository.dart';
 
@@ -30,15 +30,15 @@ class HttpInterestDistrictRepository implements InterestDistrictRepository {
   @override
   Future<InterestDistrict> addInterestDistrict({
     required int memberId,
-    required AddressSuggestion address,
+    required DistrictOption district,
   }) async {
     final response = await apiClient.post(
       _basePath,
       body: {
         'memberId': memberId,
-        'sigunguCode': address.sigunguCode,
-        'sido': address.sido,
-        'sigungu': address.sigungu,
+        'sigunguCode': district.sigunguCode,
+        'sido': district.sido,
+        'sigungu': district.sigungu,
       },
     );
     final data = response.data;

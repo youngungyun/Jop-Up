@@ -31,6 +31,7 @@ class AuthSession {
     this.role,
     this.memberId,
     this.signupToken,
+    this.isNewMember = false,
   });
 
   final AuthStage stage;
@@ -38,6 +39,12 @@ class AuthSession {
   final AuthProvider? provider;
   final UserRole? role;
   final int? memberId;
+
+  /// 이번 세션이 방금 마친 회원가입에서 온 것인지.
+  ///
+  /// 기존 회원의 로그인이나 복원된 세션과 구분해야 프로필 등록 안내를 신규
+  /// 회원에게만 보여줄 수 있다.
+  final bool isNewMember;
 
   /// 로그인 시도 결과 "가입 필요"로 응답받은 signupToken. 역할 선택 →
   /// 정보 입력을 거쳐 completeSignUp에 그대로 실어 보낸다.
@@ -300,6 +307,7 @@ class AuthSessionController extends Notifier<AuthSession> {
         provider: provider,
         role: claims.role,
         memberId: claims.memberId,
+        isNewMember: true,
       );
     } catch (_) {
       state = AuthSession(stage: AuthStage.loginFailure, provider: provider);
@@ -321,6 +329,7 @@ class AuthSessionController extends Notifier<AuthSession> {
       provider: state.provider,
       role: state.role,
       memberId: state.memberId,
+      isNewMember: state.isNewMember,
     );
   }
 

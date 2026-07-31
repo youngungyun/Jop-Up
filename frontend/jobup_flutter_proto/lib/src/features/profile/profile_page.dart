@@ -6,16 +6,39 @@ import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/common_widgets.dart';
 import '../settlement/providers/settlement_providers.dart';
 import '../address/providers/interest_district_providers.dart';
+import 'models/profile_tutorial_step.dart';
 import 'providers/certificate_providers.dart';
 import 'providers/profile_providers.dart';
+import 'providers/profile_tutorial_providers.dart';
 import 'providers/work_experience_providers.dart';
 import 'widgets/profile_module.dart';
+import 'widgets/profile_tutorial_overlay.dart';
 
-class ProfilePage extends ConsumerWidget {
+class ProfilePage extends ConsumerStatefulWidget {
   const ProfilePage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ProfilePage> createState() => _ProfilePageState();
+}
+
+class _ProfilePageState extends ConsumerState<ProfilePage> {
+  // 안내가 짚어 줄 카드마다 키를 하나씩. 화면이 다시 그려져도 같은 카드를
+  // 가리켜야 하므로 State가 들고 있는다.
+  final _tutorialKeys = {
+    for (final step in ProfileTutorialStep.values) step: GlobalKey(),
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        _buildProfileList(context),
+        ProfileTutorialOverlay(targetKeys: _tutorialKeys),
+      ],
+    );
+  }
+
+  Widget _buildProfileList(BuildContext context) {
     final name = ref.watch(profileProvider).value?.name ?? '내 정보';
 
     final certificates = ref.watch(certificateProvider).value ?? [];
@@ -42,8 +65,18 @@ class ProfilePage extends ConsumerWidget {
     // 두 화면이 서로 다른 숫자를 보여주는 일이 없도록 소스를 하나로 둔다.
     final settlementSummary = ref.watch(settlementSummaryProvider).value;
 
+    // 안내가 떠 있는 동안에는 목록 아래에 여백을 더한다. 짚어 주는 항목을
+    // 화면 위쪽까지 굴려 올려야 그 아래에 말풍선이 들어간다.
+    final tutorialVisible = ref.watch(
+      profileTutorialProvider.select((state) => state.isVisible),
+    );
+
     return ListView(
-      padding: AppSizing.pagePadding,
+      padding: AppSizing.pagePadding.add(
+        EdgeInsets.only(
+          bottom: tutorialVisible ? profileTutorialListBottomPadding : 0,
+        ),
+      ),
       children: [
         const Text(
           '내 정보',
@@ -77,10 +110,11 @@ class ProfilePage extends ConsumerWidget {
                 ],
               ),
             ),
-            TextButton(
+            IconButton(
+              tooltip: '프로필 수정',
               onPressed: () =>
                   Navigator.pushNamed(context, AppRoutes.profileEdit),
-              child: const Text('수정'),
+              icon: const Icon(Icons.edit_outlined),
             ),
           ],
         ),
@@ -178,40 +212,34 @@ class ProfilePage extends ConsumerWidget {
         const SectionTitle(kicker: '일자리 맞춤 정보', title: '내 경험과 선호'),
         const SizedBox(height: 10),
         ProfileModule(
+          spotlightKey: _tutorialKeys[ProfileTutorialStep.interestDistrict],
           icon: Icons.location_on_outlined,
           title: '관심 지역',
           detail: interestDistrictDetail,
-          action: () =>
-              Navigator.pushNamed(context, AppRoutes.profileInterestDistricts),
           incomplete: interestDistricts.value?.isEmpty ?? true,
         ),
         ProfileModule(
+          spotlightKey: _tutorialKeys[ProfileTutorialStep.certificate],
           icon: Icons.badge_outlined,
           title: '자격증·면허',
           detail: certificateDetail,
-          action: () =>
-              Navigator.pushNamed(context, AppRoutes.profileCertificate),
         ),
         ProfileModule(
+          spotlightKey: _tutorialKeys[ProfileTutorialStep.workExperience],
           icon: Icons.work_outline,
           title: '일해 본 경험',
           detail: workExperienceDetail,
-          action: () =>
-              Navigator.pushNamed(context, AppRoutes.profileWorkExperience),
         ),
         ProfileModule(
+          spotlightKey: _tutorialKeys[ProfileTutorialStep.availability],
           icon: Icons.schedule,
           title: '가능한 시간',
           detail: '평일 오전 · 포장·정리 선호',
-          action: () =>
-              Navigator.pushNamed(context, AppRoutes.profileAvailability),
         ),
         ProfileModule(
           icon: Icons.edit_note,
           title: '한 줄 소개',
           detail: introduction.isEmpty ? '간단한 소개를 추가해 주세요' : introduction,
-          action: () =>
-              Navigator.pushNamed(context, AppRoutes.profileIntroduction),
           incomplete: introduction.isEmpty,
         ),
       ],

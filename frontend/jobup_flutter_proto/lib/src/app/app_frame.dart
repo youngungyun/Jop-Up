@@ -4,16 +4,37 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/theme/app_theme.dart';
 import '../features/auth/auth_session.dart';
 import '../features/jobs/home_page.dart';
+import '../features/jobs/providers/job_providers.dart';
 import '../features/notifications/notifications_page.dart';
 import '../features/profile/profile_page.dart';
+import '../features/profile/providers/profile_tutorial_providers.dart';
 import '../features/schedule/schedule_page.dart';
 import 'app_tab_controller.dart';
 
-class AppFrame extends ConsumerWidget {
+class AppFrame extends ConsumerStatefulWidget {
   const AppFrame({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AppFrame> createState() => _AppFrameState();
+}
+
+class _AppFrameState extends ConsumerState<AppFrame> {
+  @override
+  void initState() {
+    super.initState();
+    // 가입을 막 마친 회원은 프로필이 비어 있다. 앱에 들어온 첫 순간에
+    // "내 정보"로 데려가 무엇을 채워야 하는지 짚어 준다. 첫 프레임이 그려진
+    // 뒤에 옮겨야 안내가 카드 위치를 잴 수 있다.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (!ref.read(authSessionProvider).isNewMember) return;
+      if (!ref.read(profileTutorialProvider.notifier).start()) return;
+      ref.read(appTabProvider.notifier).select(AppTab.profile);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final selectedTab = ref.watch(appTabProvider);
     // 순서는 AppTab 열거형과 반드시 같아야 한다.
     const pages = [
@@ -31,8 +52,13 @@ class AppFrame extends ConsumerWidget {
           bottomNavigationBar: NavigationBar(
             selectedIndex: selectedTab.index,
             labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-            onDestinationSelected: (value) =>
-                ref.read(appTabProvider.notifier).select(AppTab.values[value]),
+            onDestinationSelected: (value) {
+              final tab = AppTab.values[value];
+              ref.read(appTabProvider.notifier).select(tab);
+              if (tab == AppTab.jobs) {
+                ref.invalidate(jobListProvider);
+              }
+            },
             destinations: const [
               NavigationDestination(
                 icon: Icon(Icons.event_note_outlined),

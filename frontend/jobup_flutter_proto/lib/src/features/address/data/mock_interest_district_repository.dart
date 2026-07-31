@@ -1,4 +1,4 @@
-import '../models/address.dart';
+import '../models/district_option.dart';
 import '../models/interest_district.dart';
 import 'interest_district_repository.dart';
 
@@ -20,21 +20,23 @@ class MockInterestDistrictRepository implements InterestDistrictRepository {
   @override
   Future<InterestDistrict> addInterestDistrict({
     required int memberId,
-    required AddressSuggestion address,
+    required DistrictOption district,
   }) async {
     final districts = _districtsByMember.putIfAbsent(memberId, () => []);
-    for (final district in districts) {
-      if (district.sigunguCode == address.sigunguCode) return district;
+    for (final savedDistrict in districts) {
+      if (savedDistrict.sigunguCode == district.sigunguCode) {
+        return savedDistrict;
+      }
     }
 
-    final district = InterestDistrict(
+    final savedDistrict = InterestDistrict(
       id: _nextId++,
-      sigunguCode: address.sigunguCode,
-      sido: address.sido,
-      sigungu: address.sigungu,
+      sigunguCode: district.sigunguCode,
+      sido: district.sido,
+      sigungu: district.sigungu,
     );
-    districts.add(district);
-    return district;
+    districts.add(savedDistrict);
+    return savedDistrict;
   }
 
   @override

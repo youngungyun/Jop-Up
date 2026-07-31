@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/app_router.dart';
 import '../../shared/widgets/common_widgets.dart';
 import 'providers/profile_providers.dart';
 
@@ -48,7 +49,7 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
     });
 
     return Scaffold(
-      appBar: AppBar(title: const Text('기본 정보 수정')),
+      appBar: AppBar(title: const Text('프로필 수정')),
       body: SafeArea(
         child: profileState.when(
           data: (profile) {
@@ -132,6 +133,56 @@ class _EditForm extends ConsumerWidget {
                     autovalidateMode: AutovalidateMode.onUserInteraction,
                     validator: _validatePhone,
                   ),
+                  const SizedBox(height: 28),
+                  Text(
+                    '내 경험과 선호',
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  const Text('수정할 항목을 선택해 주세요.'),
+                  const SizedBox(height: 12),
+                  _ProfileEditLink(
+                    icon: Icons.location_on_outlined,
+                    title: '관심 지역',
+                    onTap: () => Navigator.pushNamed(
+                      context,
+                      AppRoutes.profileInterestDistricts,
+                    ),
+                  ),
+                  _ProfileEditLink(
+                    icon: Icons.badge_outlined,
+                    title: '자격증·면허',
+                    onTap: () => Navigator.pushNamed(
+                      context,
+                      AppRoutes.profileCertificate,
+                    ),
+                  ),
+                  _ProfileEditLink(
+                    icon: Icons.work_outline,
+                    title: '일해 본 경험',
+                    onTap: () => Navigator.pushNamed(
+                      context,
+                      AppRoutes.profileWorkExperience,
+                    ),
+                  ),
+                  _ProfileEditLink(
+                    icon: Icons.schedule,
+                    title: '가능한 시간과 선호하는 일',
+                    onTap: () => Navigator.pushNamed(
+                      context,
+                      AppRoutes.profileAvailability,
+                    ),
+                  ),
+                  _ProfileEditLink(
+                    icon: Icons.notes_outlined,
+                    title: '한 줄 소개',
+                    onTap: () => Navigator.pushNamed(
+                      context,
+                      AppRoutes.profileIntroduction,
+                    ),
+                  ),
                   if (editState.hasError) ...[
                     const SizedBox(height: 12),
                     Text(
@@ -164,6 +215,29 @@ class _EditForm extends ConsumerWidget {
       ),
     );
   }
+}
+
+class _ProfileEditLink extends StatelessWidget {
+  const _ProfileEditLink({
+    required this.icon,
+    required this.title,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    margin: const EdgeInsets.only(bottom: 8),
+    child: ListTile(
+      leading: Icon(icon),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+      trailing: const Icon(Icons.edit_outlined),
+      onTap: onTap,
+    ),
+  );
 }
 
 String? _validateName(String? value) {

@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jobup_flutter_proto/src/core/network/api_client.dart';
 import 'package:jobup_flutter_proto/src/features/address/data/http_interest_district_repository.dart';
-import 'package:jobup_flutter_proto/src/features/address/models/address.dart';
+import 'package:jobup_flutter_proto/src/features/address/models/district_option.dart';
 
 void main() {
   test('회원 관심 지역 목록을 조회하고 응답을 파싱한다', () async {
@@ -20,14 +20,10 @@ void main() {
     expect(districts.single.label, '광주광역시 광산구');
   });
 
-  test('주소 검색 응답의 행정구역 필드를 그대로 등록 요청에 사용한다', () async {
+  test('시군구 검색 결과를 관심 지역 등록 요청에 사용한다', () async {
     final apiClient = _InterestDistrictApiClient();
     final repository = HttpInterestDistrictRepository(apiClient: apiClient);
-    const address = AddressSuggestion(
-      roadAddress: '광주광역시 광산구 하남산단6번로 100',
-      jibunAddress: '광주광역시 광산구 하남동 1234',
-      zipCode: '62224',
-      bcode: '2920011000',
+    const selectedDistrict = DistrictOption(
       sigunguCode: '29200',
       sido: '광주광역시',
       sigungu: '광산구',
@@ -35,7 +31,7 @@ void main() {
 
     final district = await repository.addInterestDistrict(
       memberId: 1,
-      address: address,
+      district: selectedDistrict,
     );
 
     expect(apiClient.lastMethod, 'POST');

@@ -17,10 +17,13 @@ import 'package:jobup_flutter_proto/src/features/schedule/schedule_page.dart';
 /// 전달합니다. 호출부는 `baseScope.overrides`를 펼쳐 테스트별 override를
 /// 추가해야 합니다. Scope를 중첩하지 않아 모든 Provider가 같은 Container의
 /// override를 사용하도록 보장합니다.
+/// [isNewMember]를 켜면 가입을 막 마친 회원으로 부팅합니다. 프로필 등록 안내
+/// 처럼 신규 회원에게만 뜨는 화면을 확인할 때 씁니다.
 Future<void> pumpDebugApp(
   WidgetTester tester, {
   Size logicalSize = const Size(390, 844),
   ProviderScope Function(ProviderScope baseScope)? buildScope,
+  bool isNewMember = false,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = logicalSize;
@@ -34,7 +37,10 @@ Future<void> pumpDebugApp(
   final baseScope = ProviderScope(
     overrides: [
       authSessionProvider.overrideWith(
-        () => _DebugSignedInAuthSessionController(UserRole.worker),
+        () => _DebugSignedInAuthSessionController(
+          UserRole.worker,
+          isNewMember: isNewMember,
+        ),
       ),
       jobRepositoryProvider.overrideWithValue(const MockJobRepository()),
     ],
@@ -89,9 +95,10 @@ Future<void> pumpDebugAppAsEmployer(
 }
 
 class _DebugSignedInAuthSessionController extends AuthSessionController {
-  _DebugSignedInAuthSessionController(this.role);
+  _DebugSignedInAuthSessionController(this.role, {this.isNewMember = false});
 
   final UserRole role;
+  final bool isNewMember;
 
   @override
   AuthSession build() => AuthSession(
@@ -99,6 +106,7 @@ class _DebugSignedInAuthSessionController extends AuthSessionController {
     name: role == UserRole.worker ? '테스트 구직자' : '테스트 사장님',
     provider: AuthProvider.kakao,
     role: role,
+    isNewMember: isNewMember,
   );
 }
 
