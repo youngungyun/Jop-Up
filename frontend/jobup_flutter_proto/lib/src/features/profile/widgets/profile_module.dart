@@ -50,65 +50,78 @@ class ProfileModule extends StatelessWidget {
   ///
   /// 앱의 다른 화면(정산 상세·신청 흐름·설문)도 내용을 보여 줄 때 바텀시트를
   /// 쓴다. `AlertDialog`는 확인·취소를 묻는 자리에만 쓰므로 여기서는 쓰지 않는다.
-  Future<void> _showAllDetails(
-    BuildContext context,
-  ) => showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    builder: (sheetContext) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 4, 24, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+  Future<void> _showAllDetails(BuildContext context) =>
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        showDragHandle: true,
+        builder: (sheetContext) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                CircleAvatar(
-                  backgroundColor: blueSoft,
-                  child: Icon(icon, color: blue),
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 26,
+                      backgroundColor: blueSoft,
+                      child: Icon(icon, color: blue, size: 26),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title,
+                            style: Theme.of(
+                              sheetContext,
+                            ).textTheme.headlineMedium,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '모두 ${details.length}개',
+                            style: const TextStyle(
+                              color: muted,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Text(
-                    title,
-                    style: Theme.of(sheetContext).textTheme.headlineMedium,
+                const SizedBox(height: 20),
+                // 항목이 많아 화면을 넘겨도 닫기 버튼은 늘 보이게 둔다.
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final line in details)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: _DetailTile(text: line),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: () => Navigator.of(sheetContext).pop(),
+                    child: const Text('닫기'),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 6),
-            Text('모두 ${details.length}개', style: const TextStyle(color: muted)),
-            const SizedBox(height: 18),
-            // 항목이 많아 화면을 넘겨도 닫기 버튼은 늘 보이게 둔다.
-            Flexible(
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (final line in details)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: _DetailLine(text: line),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: () => Navigator.of(sheetContext).pop(),
-                child: const Text('닫기'),
-              ),
-            ),
-          ],
+          ),
         ),
-      ),
-    ),
-  );
+      );
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -119,6 +132,7 @@ class ProfileModule extends StatelessWidget {
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
+        // 카드는 상세 조회 전용이다. 고치기는 상단 편집 버튼으로만 들어간다.
         // 숨긴 항목이 없으면 팝업에 더 보여 줄 내용도 없으므로 누를 수 없게 둔다.
         onTap: _hasHiddenDetails ? () => _showAllDetails(context) : null,
         child: Padding(
@@ -148,9 +162,9 @@ class ProfileModule extends StatelessWidget {
                     _Details(details: _visibleDetails),
                     if (_hasHiddenDetails) ...[
                       const SizedBox(height: 6),
-                      Text(
-                        '눌러서 ${details.length}개 모두 보기',
-                        style: const TextStyle(
+                      const Text(
+                        '모두 보기',
+                        style: TextStyle(
                           color: blue,
                           fontWeight: FontWeight.w800,
                         ),
@@ -197,6 +211,43 @@ class _Details extends StatelessWidget {
       ],
     );
   }
+}
+
+/// "모두 보기" 팝업에서 항목 하나를 담는 칸.
+///
+/// 카드 안에서는 공간이 좁아 점(·)으로만 끊지만, 팝업은 항목을 훑어보는
+/// 자리이므로 칸마다 배경을 깔아 경계를 뚜렷하게 만든다. 글자가 커지는
+/// 기기에서도 칸이 서로 붙어 보이지 않는다.
+class _DetailTile extends StatelessWidget {
+  const _DetailTile({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+    decoration: BoxDecoration(
+      color: paper,
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Icon(Icons.check_circle, size: 20, color: blue),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            text,
+            style: DefaultTextStyle.of(context).style.copyWith(
+              height: 1.35,
+              fontWeight: FontWeight.w700,
+              color: ink,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 class _DetailLine extends StatelessWidget {

@@ -4,9 +4,9 @@ abstract interface class WorkExperienceRepository {
   Future<List<WorkExperience>> getWorkExperiences();
 
   Future<void> addWorkExperience({
-    required String title,
-    required String period,
+    required String details,
+    required int workMonth,
   });
 
-  Future<void> removeWorkExperience(String id);
+  Future<void> removeWorkExperience(int id);
 }

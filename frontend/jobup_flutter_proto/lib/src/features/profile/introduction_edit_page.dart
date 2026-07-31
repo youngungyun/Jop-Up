@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/widgets/common_widgets.dart';
-import 'providers/profile_providers.dart';
+import 'providers/introduction_providers.dart';
 
 class IntroductionEditPage extends ConsumerStatefulWidget {
   const IntroductionEditPage({super.key});
@@ -30,7 +30,7 @@ class _IntroductionEditPageState extends ConsumerState<IntroductionEditPage> {
 
   @override
   Widget build(BuildContext context) {
-    final profileState = ref.watch(profileProvider);
+    final introductionState = ref.watch(introductionProvider);
 
     ref.listen<AsyncValue<void>>(introductionEditProvider, (previous, next) {
       final wasSubmitting = previous?.isLoading ?? false;
@@ -43,10 +43,10 @@ class _IntroductionEditPageState extends ConsumerState<IntroductionEditPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('나를 한 줄로')),
       body: SafeArea(
-        child: profileState.when(
-          data: (profile) {
+        child: introductionState.when(
+          data: (introduction) {
             if (!_prefilled) {
-              _introductionController.text = profile.introduction;
+              _introductionController.text = introduction;
               _prefilled = true;
             }
             return _buildBody(context);
@@ -59,7 +59,7 @@ class _IntroductionEditPageState extends ConsumerState<IntroductionEditPage> {
                 const Text('정보를 불러오지 못했어요.'),
                 const SizedBox(height: 8),
                 OutlinedButton(
-                  onPressed: () => ref.invalidate(profileProvider),
+                  onPressed: () => ref.invalidate(introductionProvider),
                   child: const Text('다시 시도'),
                 ),
               ],

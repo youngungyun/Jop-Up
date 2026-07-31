@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/app_router.dart';
@@ -16,13 +15,11 @@ class ProfileEditPage extends ConsumerStatefulWidget {
 class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
-  final _phoneController = TextEditingController();
   bool _prefilled = false;
 
   @override
   void dispose() {
     _nameController.dispose();
-    _phoneController.dispose();
     super.dispose();
   }
 
@@ -30,10 +27,7 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     ref
         .read(profileEditProvider.notifier)
-        .submitBasicInfo(
-          name: _nameController.text.trim(),
-          phoneNumber: _phoneController.text.trim(),
-        );
+        .submitBasicInfo(name: _nameController.text.trim());
   }
 
   @override
@@ -55,13 +49,12 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
           data: (profile) {
             if (!_prefilled) {
               _nameController.text = profile.name;
-              _phoneController.text = profile.phoneNumber;
               _prefilled = true;
             }
             return _EditForm(
               formKey: _formKey,
               nameController: _nameController,
-              phoneController: _phoneController,
+              phoneNumber: profile.phoneNumber,
               onSubmit: _submit,
             );
           },
@@ -89,13 +82,13 @@ class _EditForm extends ConsumerWidget {
   const _EditForm({
     required this.formKey,
     required this.nameController,
-    required this.phoneController,
+    required this.phoneNumber,
     required this.onSubmit,
   });
 
   final GlobalKey<FormState> formKey;
   final TextEditingController nameController;
-  final TextEditingController phoneController;
+  final String phoneNumber;
   final VoidCallback onSubmit;
 
   @override
@@ -122,16 +115,18 @@ class _EditForm extends ConsumerWidget {
                     validator: _validateName,
                   ),
                   const SizedBox(height: 16),
+                  // 연락처는 계정을 식별하는 값이라 앱에서 바꿀 수 없다.
+                  // 값은 확인할 수 있게 읽기 전용으로 보여 준다.
                   TextFormField(
-                    controller: phoneController,
+                    key: const Key('profile-phone-readonly'),
+                    initialValue: phoneNumber,
+                    readOnly: true,
+                    enabled: false,
                     decoration: const InputDecoration(
                       labelText: '연락처',
-                      helperText: '숫자만 10~11자리로 입력해요',
+                      helperText: '연락처는 바꿀 수 없어요',
+                      suffixIcon: Icon(Icons.lock_outline),
                     ),
-                    keyboardType: TextInputType.phone,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    autovalidateMode: AutovalidateMode.onUserInteraction,
-                    validator: _validatePhone,
                   ),
                   const SizedBox(height: 28),
                   Text(
@@ -247,9 +242,4 @@ String? _validateName(String? value) {
     return '이름 형식에 맞지 않습니다.';
   }
   return null;
-}
-
-String? _validatePhone(String? value) {
-  if (value == null || value.isEmpty) return '연락처를 입력해 주세요.';
-  return value.length >= 10 && value.length <= 11 ? null : '연락처 형식에 맞지 않습니다.';
 }

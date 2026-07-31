@@ -8,9 +8,11 @@ import '../settlement/providers/settlement_providers.dart';
 import '../address/providers/interest_district_providers.dart';
 import 'models/profile_tutorial_step.dart';
 import 'providers/certificate_providers.dart';
+import 'providers/introduction_providers.dart';
 import 'providers/profile_providers.dart';
 import 'providers/profile_tutorial_providers.dart';
 import 'providers/work_experience_providers.dart';
+import 'providers/work_preference_providers.dart';
 import 'widgets/profile_module.dart';
 import 'widgets/profile_tutorial_overlay.dart';
 
@@ -52,10 +54,31 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     final workExperienceDetails = workExperiences.isEmpty
         ? const ['등록된 경력이 없어요']
         : workExperiences
-              .map((e) => '${e.title} ${e.period}')
+              .map((e) => '${e.details} ${e.periodLabel}')
               .toList(growable: false);
 
-    final introduction = ref.watch(profileProvider).value?.introduction ?? '';
+    final introduction = ref.watch(introductionProvider).value ?? '';
+
+    // 고른 시간대와 근무 조건을 한 카드에 함께 보여 준다. 카탈로그에서 고른
+    // 항목만 추려야 하므로 선택 ID로 카탈로그를 되짚는다.
+    final workPreference = ref.watch(workPreferenceProvider);
+    final workPreferenceDetails = workPreference.when(
+      data: (preference) {
+        final selected = [
+          ...preference.workTimeCatalog.where(
+            (option) => preference.selectedWorkTimeIds.contains(option.id),
+          ),
+          ...preference.workConditionCatalog.where(
+            (option) => preference.selectedWorkConditionIds.contains(option.id),
+          ),
+        ].map((option) => option.details).toList(growable: false);
+
+        return selected.isEmpty ? const ['가능한 시간을 등록해 주세요'] : selected;
+      },
+      loading: () => const ['가능한 시간을 불러오는 중...'],
+      error: (error, stackTrace) => const ['가능한 시간을 확인하지 못했어요'],
+    );
+
     final interestDistricts = ref.watch(interestDistrictListProvider);
     final interestDistrictDetails = interestDistricts.when(
       data: (districts) => districts.isEmpty
@@ -238,8 +261,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
           spotlightKey: _tutorialKeys[ProfileTutorialStep.availability],
           icon: Icons.schedule,
           title: '가능한 시간',
-          // TODO: 서버에 저장한 근무 시간·조건으로 교체한다. 지금은 예시 문구다.
-          details: const ['평일 오전', '포장·정리 선호'],
+          details: workPreferenceDetails,
         ),
         ProfileModule(
           icon: Icons.edit_note,

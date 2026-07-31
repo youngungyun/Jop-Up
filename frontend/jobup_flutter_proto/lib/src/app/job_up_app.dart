@@ -76,7 +76,19 @@ class JobUpApp extends StatelessWidget {
         ),
         chipTheme: const ChipThemeData(
           padding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-          labelStyle: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+          // 글자색을 비워 두면 기본값이 밝은 색이라 칩 배경과 겹쳐 글씨가
+          // 보이지 않는다. 선택 여부와 관계없이 배경이 흰색·연한 파랑이므로
+          // 두 경우 모두 진한 잉크색으로 고정한다.
+          labelStyle: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: ink,
+          ),
+          secondaryLabelStyle: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: ink,
+          ),
         ),
         filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
