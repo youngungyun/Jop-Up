@@ -27,7 +27,7 @@ public class WorkTimeCatalogService {
     @Transactional(readOnly = true)
     public List<WorkTimeResponse> getWorkTimeList() {
         return workTimeRepository.findAllByOrderBySortOrderAsc().stream()
-                .map(WorkTimeResponse::from)
+                .map(WorkTimeResponse::fromEntity)
                 .toList();
     }
 }

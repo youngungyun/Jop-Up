@@ -7,6 +7,8 @@ import java.util.Optional;
 
 public interface MemberRepository extends JpaRepository<Member, Long> {
 
+    boolean existsById(Long id);
+
     Optional<Member> findById(Long id);
 
     Member getReferenceById(Long id);
