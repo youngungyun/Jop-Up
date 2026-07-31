@@ -11,6 +11,9 @@ class AgentContext(BaseModel):
     sigungu_code: str | None = Field(default=None, alias="sigunguCode", pattern=r"^\d{5}$")
     interest_districts: list[str] = Field(default_factory=list, alias="interestDistricts", max_length=10)
     experience_keywords: list[str] = Field(default_factory=list, alias="experienceKeywords", max_length=20)
+    certification_names: list[str] = Field(default_factory=list, alias="certificationNames", max_length=30)
+    preferred_work_times: list[str] = Field(default_factory=list, alias="preferredWorkTimes", max_length=20)
+    preferred_work_conditions: list[str] = Field(default_factory=list, alias="preferredWorkConditions", max_length=20)
 
 
 class SearchDraft(BaseModel):
@@ -35,11 +38,11 @@ class SearchDraftExtraction(BaseModel):
     search_draft: SearchDraft = Field(alias="searchDraft")
 
 
-class AgentStartRequest(AgentContext):
-    """에이전트 진입 시 Spring이 전달하는 컨텍스트 요청이다."""
+class MessageRequest(BaseModel):
+    """사용자 답변과 직전 검색 초안을 담는 요청이다."""
 
+    model_config = ConfigDict(populate_by_name=True)
 
-class MessageRequest(AgentContext):
     message: str = Field(
         min_length=1,
         max_length=4000,

@@ -2,13 +2,14 @@ import asyncio
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, File, Form, Header, HTTPException, UploadFile
 
 from app.OCR import extract_certificate_names, extract_text
 from app.STT import transcribe
 from app.agent import run_agent, start_agent
 from app.config import GPU_CONCURRENCY
-from app.schemas import AgentStartRequest, MessageRequest, MessageResponse, OCRResponse, STTResponse
+from app.schemas import MessageRequest, MessageResponse, OCRResponse, STTResponse
+from app.spring import SpringAuthenticationError, SpringProfileError, fetch_agent_context
 
 router = APIRouter()
 
@@ -37,11 +38,13 @@ ALLOWED_AUDIO_SUFFIXES = {".aac", ".flac", ".m4a", ".mp3", ".ogg", ".opus", ".wa
     response_model=MessageResponse,
     tags=["AI 에이전트"],
     summary="AI 에이전트 시작",
-    description="Spring이 관심 지역과 경력 키워드를 전달하면 첫 고정 질문과 검색 조건 초안을 반환합니다.",
+    description="Authorization 헤더의 액세스 토큰으로 Spring 모듈형 프로필을 조회하고 첫 질문과 검색 조건 초안을 반환합니다.",
+    responses={401: {"description": "액세스 토큰이 없거나 유효하지 않음"}, 502: {"description": "Spring 프로필 API 호출 실패"}},
 )
-async def start_agent_session(request: AgentStartRequest):
+async def start_agent_session(authorization: str | None = Header(default=None)):
     """에이전트 진입 시 첫 질문을 반환한다."""
-    return start_agent(request)
+    context = await _load_agent_context(authorization)
+    return start_agent(context)
 
 
 @router.post(
@@ -49,20 +52,33 @@ async def start_agent_session(request: AgentStartRequest):
     response_model=MessageResponse,
     tags=["AI 에이전트"],
     summary="AI 에이전트에게 질문하기",
-    description="사용자 답변과 직전 검색 조건 초안을 바탕으로 누락 조건과 다음 고정 질문을 반환합니다. 공고 조회는 수행하지 않습니다.",
-    responses={503: {"description": "LLM API 키 미설정, 외부 LLM 호출 실패 또는 빈 응답"}},
+    description="Authorization 헤더로 Spring 모듈형 프로필을 조회한 뒤 사용자 답변과 검색 초안을 반영합니다. 공고 조회는 수행하지 않습니다.",
+    responses={401: {"description": "액세스 토큰이 없거나 유효하지 않음"}, 502: {"description": "Spring 프로필 API 호출 실패"}, 503: {"description": "LLM API 키 미설정, 외부 LLM 호출 실패 또는 빈 응답"}},
 )
-async def create_message(request: MessageRequest):
+async def create_message(request: MessageRequest, authorization: str | None = Header(default=None)):
     """사용자 메시지에 대한 LLM 답변을 반환한다."""
+    context = await _load_agent_context(authorization)
     try:
         return await asyncio.to_thread(
             run_agent,
             request.message,
             request.search_draft,
-            request,
+            context,
         )
     except RuntimeError as error:
         raise HTTPException(status_code=503, detail="AI 응답을 준비하지 못했습니다.") from error
+
+
+async def _load_agent_context(authorization: str | None):
+    """요청 토큰으로 Spring 프로필 컨텍스트를 조회한다."""
+    if not authorization or not authorization.startswith("Bearer "):
+        raise HTTPException(status_code=401, detail="Bearer 액세스 토큰이 필요합니다.")
+    try:
+        return await fetch_agent_context(authorization)
+    except SpringAuthenticationError as error:
+        raise HTTPException(status_code=401, detail="유효하지 않은 액세스 토큰입니다.") from error
+    except SpringProfileError as error:
+        raise HTTPException(status_code=502, detail="프로필 정보를 불러오지 못했습니다.") from error
 
 
 @router.post(

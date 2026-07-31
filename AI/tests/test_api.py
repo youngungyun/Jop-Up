@@ -2,10 +2,14 @@ from fastapi.testclient import TestClient
 
 from app import api
 from app.main import app
-from app.schemas import MessageResponse, SearchDraft
+from app.schemas import AgentContext, MessageResponse, SearchDraft
 
 
 def test_message_returns_llm_reply(monkeypatch):
+    async def fake_fetch_agent_context(_token):
+        return AgentContext()
+
+    monkeypatch.setattr(api, "fetch_agent_context", fake_fetch_agent_context)
     monkeypatch.setattr(
         api,
         "run_agent",
@@ -23,24 +27,29 @@ def test_message_returns_llm_reply(monkeypatch):
         "/api/agent/messages",
         json={
             "message": "광주 북구에서 일자리를 찾아줘",
-            "sigunguCode": "29200",
-            "interestDistricts": ["광주 북구"],
             "searchDraft": {"sigunguCode": "29200"},
         },
+        headers={"Authorization": "Bearer test-token"},
     )
 
     assert response.status_code == 200
     assert response.json()["nextAction"] == "CONTINUE_CONVERSATION"
 
 
-def test_agent_start_returns_first_question():
-    response = TestClient(app).post(
-        "/api/agent/start",
-        json={"sigunguCode": "29200", "experienceKeywords": ["주방 보조"]},
+def test_agent_start_uses_spring_profile(monkeypatch):
+    async def fake_fetch_agent_context(_token):
+        return AgentContext(experience_keywords=["주방 보조"])
+
+    monkeypatch.setattr(
+        api,
+        "fetch_agent_context",
+        fake_fetch_agent_context,
     )
 
+    response = TestClient(app).post("/api/agent/start", headers={"Authorization": "Bearer test-token"})
+
     assert response.status_code == 200
-    assert response.json()["nextQuestion"] == "어떤 일을 찾고 계세요? 예를 들어 식당, 카페, 매장 정리처럼 말씀해 주세요."
+    assert response.json()["nextQuestion"] == "어느 지역에서 일하고 싶으세요?"
 
 
 def test_image_upload_returns_ocr_text(monkeypatch):

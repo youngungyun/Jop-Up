@@ -77,6 +77,9 @@ def run_agent(message: str, draft: SearchDraft, context: AgentContext) -> Messag
         f"현재 한국 시각: {current_time}\n"
         f"프로필 관심 지역: {json.dumps(context.interest_districts, ensure_ascii=False)}\n"
         f"프로필 경력 키워드: {json.dumps(context.experience_keywords, ensure_ascii=False)}\n"
+        f"보유 자격증: {json.dumps(context.certification_names, ensure_ascii=False)}\n"
+        f"선호 근무 시간: {json.dumps(context.preferred_work_times, ensure_ascii=False)}\n"
+        f"선호 근무 조건: {json.dumps(context.preferred_work_conditions, ensure_ascii=False)}\n"
         f"이전 검색 초안: {draft.model_dump_json(by_alias=True)}"
     )
 
