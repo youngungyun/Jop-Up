@@ -8,6 +8,25 @@ class MessageRequest(BaseModel):
         description="AI 에이전트에게 전달할 사용자 질문입니다.",
         examples=["내일 점심 정도에 짧게 할 수 있는 식당일을 찾고 있어."],
     )
+    sigungu_code: str | None = Field(
+        default=None,
+        alias="sigunguCode",
+        pattern=r"^\d{5}$",
+        description="사용자 기준 시군구 코드 5자리입니다. 공고 조회 도구에서 사용합니다.",
+        examples=["29200"],
+    )
+    profile_summary: str | None = Field(
+        default=None,
+        alias="profileSummary",
+        max_length=2000,
+        description="Spring이 인증된 사용자 프로필에서 만든 최소 요약입니다.",
+    )
+    conversation_summary: str | None = Field(
+        default=None,
+        alias="conversationSummary",
+        max_length=2000,
+        description="Spring이 conversationId 기준으로 만든 최근 대화 요약입니다.",
+    )
 
 class MessageResponse(BaseModel):
     reply: str = Field(description="AI 에이전트가 생성한 한국어 답변입니다.")

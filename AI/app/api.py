@@ -37,13 +37,19 @@ ALLOWED_AUDIO_SUFFIXES = {".aac", ".flac", ".m4a", ".mp3", ".ogg", ".opus", ".wa
     response_model=MessageResponse,
     tags=["AI 에이전트"],
     summary="AI 에이전트에게 질문하기",
-    description="사용자 질문을 LLM에 전달하고 한국어 답변을 반환합니다.",
+    description="사용자 질문과 Spring이 준비한 최소 컨텍스트를 LLM에 전달합니다. sigunguCode가 있으면 공고 조회 도구가 해당 지역의 Spring 공고 API를 호출할 수 있습니다.",
     responses={503: {"description": "LLM API 키 미설정, 외부 LLM 호출 실패 또는 빈 응답"}},
 )
 async def create_message(request: MessageRequest):
     """사용자 메시지에 대한 LLM 답변을 반환한다."""
     try:
-        return {"reply": await asyncio.to_thread(run_agent, request.message)}
+        return {"reply": await asyncio.to_thread(
+            run_agent,
+            request.message,
+            request.sigungu_code,
+            request.profile_summary,
+            request.conversation_summary,
+        )}
     except RuntimeError as error:
         raise HTTPException(status_code=503, detail="AI 응답을 준비하지 못했습니다.") from error
 
