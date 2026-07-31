@@ -3,7 +3,7 @@ package com.ssafy.jobup.domain.ai.controller;
 import com.ssafy.jobup.domain.ai.dto.OcrResponse;
 import com.ssafy.jobup.domain.ai.dto.SttResponse;
 import com.ssafy.jobup.domain.ai.service.AiService;
-import com.ssafy.jobup.domain.auth.jwt.JwtProvider;
+import com.ssafy.jobup.global.security.AccessTokenVerifier;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -31,7 +31,7 @@ class AiControllerTest {
     private AiService aiService;
 
     @MockitoBean
-    private JwtProvider jwtProvider;
+    private AccessTokenVerifier accessTokenVerifier;
 
     @Test
     void ocrFile_returnsCertificateNames() throws Exception {

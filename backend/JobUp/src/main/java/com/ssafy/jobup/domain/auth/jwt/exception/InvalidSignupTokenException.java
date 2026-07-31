@@ -1,6 +1,6 @@
 package com.ssafy.jobup.domain.auth.jwt.exception;
 
-import com.ssafy.jobup.domain.auth.TokenPrefixer;
+import com.ssafy.jobup.global.util.TokenPrefixer;
 import com.ssafy.jobup.domain.auth.oauth.exception.InvalidTokenException;
 
 public class InvalidSignupTokenException extends InvalidTokenException {
