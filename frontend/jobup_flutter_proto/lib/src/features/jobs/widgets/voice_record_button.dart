@@ -14,11 +14,13 @@ class VoiceRecordButton extends StatefulWidget {
   const VoiceRecordButton({
     super.key,
     required this.isListening,
+    this.isProcessing = false,
     required this.onPressed,
   });
 
   final bool isListening;
-  final VoidCallback onPressed;
+  final bool isProcessing;
+  final VoidCallback? onPressed;
 
   @override
   State<VoiceRecordButton> createState() => _VoiceRecordButtonState();
@@ -82,14 +84,35 @@ class _VoiceRecordButtonState extends State<VoiceRecordButton>
   @override
   Widget build(BuildContext context) {
     final isListening = widget.isListening;
+    final isProcessing = widget.isProcessing;
     return Semantics(
       button: true,
-      label: isListening ? '음성 듣기 중지' : '음성 듣기 시작',
+      label: isProcessing
+          ? '음성을 글로 바꾸는 중'
+          : isListening
+          ? '음성 듣기 중지'
+          : '음성 듣기 시작',
       child: FilledButton(
         onPressed: widget.onPressed,
         child: AnimatedSwitcher(
           duration: const Duration(milliseconds: 180),
-          child: isListening
+          child: isProcessing
+              ? const Row(
+                  key: ValueKey<String>('voice-record-processing'),
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    ),
+                    SizedBox(width: 9),
+                    Text('음성을 글로 바꾸고 있어요…'),
+                  ],
+                )
+              : isListening
               ? AnimatedBuilder(
                   animation: _controller,
                   builder: (context, _) {
