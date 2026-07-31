@@ -64,14 +64,15 @@ class AuthControllerTest {
     @Test
     @DisplayName("로그인 - 기존 회원이면 LoginResponse와 200 반환")
     void oAuthLogin_existingMember_returnsLoginResponse() throws Exception {
-        var request = new LoginRequest(MemberRole.WORKER, OAuthProvider.KAKAO, "token");
-        var response = new LoginResponse(new AuthTokens("access-token", "refresh-token"));
+        var request = new LoginRequest(OAuthProvider.KAKAO, "token");
+        var response = new LoginResponse(MemberRole.WORKER, new AuthTokens("access-token", "refresh-token"));
         given(loginService.login(request)).willReturn(response);
 
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("WORKER"))
                 .andExpect(jsonPath("$.tokens.accessToken").value("access-token"))
                 .andExpect(jsonPath("$.tokens.refreshToken").value("refresh-token"));
     }
@@ -79,7 +80,7 @@ class AuthControllerTest {
     @Test
     @DisplayName("로그인 - 존재하지 않는 회원이면 404와 ProblemDetail 반환")
     void oAuthLogin_memberNotFound_returns404() throws Exception {
-        var request = new LoginRequest(MemberRole.WORKER, OAuthProvider.NAVER, "token");
+        var request = new LoginRequest(OAuthProvider.NAVER, "token");
         given(loginService.login(request)).willThrow(new MemberNotFoundException());
 
         mockMvc.perform(post("/api/auth/login")
@@ -91,23 +92,9 @@ class AuthControllerTest {
     }
 
     @Test
-    @DisplayName("로그인 - 가입된 role과 요청한 role이 다르면 409와 ProblemDetail 반환")
-    void oAuthLogin_roleMismatch_returns409() throws Exception {
-        var request = new LoginRequest(MemberRole.EMPLOYER, OAuthProvider.KAKAO, "token");
-        given(loginService.login(request)).willThrow(new RoleMismatchException());
-
-        mockMvc.perform(post("/api/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request)))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.title").value("Role Mismatched"))
-                .andExpect(jsonPath("$.detail").value("이미 다른 역할로 가입된 계정입니다."));
-    }
-
-    @Test
     @DisplayName("로그인 - InvalidTokenException 발생 시 401과 ProblemDetail 반환")
     void oAuthLogin_invalidToken_returns401() throws Exception {
-        var request = new LoginRequest(MemberRole.WORKER, OAuthProvider.KAKAO, "bad-token");
+        var request = new LoginRequest(OAuthProvider.KAKAO, "bad-token");
         given(loginService.login(request))
                 .willThrow(new InvalidTokenException("bad-token"));
 
@@ -122,7 +109,7 @@ class AuthControllerTest {
     @Test
     @DisplayName("로그인 - InternalProviderException 발생 시 500과 ProblemDetail 반환")
     void oAuthLogin_internalProviderError_returns500() throws Exception {
-        var request = new LoginRequest(MemberRole.WORKER, OAuthProvider.KAKAO, "token");
+        var request = new LoginRequest(OAuthProvider.KAKAO, "token");
         given(loginService.login(request))
                 .willThrow(new InternalProviderException("provider down"));
 
@@ -137,7 +124,7 @@ class AuthControllerTest {
     @Test
     @DisplayName("로그인 - 알 수 없는 OAuthException 발생 시 400과 ProblemDetail 반환")
     void oAuthLogin_genericOAuthException_returns400() throws Exception {
-        var request = new LoginRequest(MemberRole.WORKER, OAuthProvider.KAKAO, "token");
+        var request = new LoginRequest(OAuthProvider.KAKAO, "token");
         given(loginService.login(request))
                 .willThrow(new OAuthException("unknown error"));
 
