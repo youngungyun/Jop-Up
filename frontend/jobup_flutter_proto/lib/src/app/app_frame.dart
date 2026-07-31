@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/theme/app_theme.dart';
 import '../features/auth/auth_session.dart';
 import '../features/jobs/home_page.dart';
+import '../features/jobs/providers/job_providers.dart';
 import '../features/notifications/notifications_page.dart';
 import '../features/profile/profile_page.dart';
 import '../features/profile/providers/profile_tutorial_providers.dart';
@@ -51,8 +52,13 @@ class _AppFrameState extends ConsumerState<AppFrame> {
           bottomNavigationBar: NavigationBar(
             selectedIndex: selectedTab.index,
             labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-            onDestinationSelected: (value) =>
-                ref.read(appTabProvider.notifier).select(AppTab.values[value]),
+            onDestinationSelected: (value) {
+              final tab = AppTab.values[value];
+              ref.read(appTabProvider.notifier).select(tab);
+              if (tab == AppTab.jobs) {
+                ref.invalidate(jobListProvider);
+              }
+            },
             destinations: const [
               NavigationDestination(
                 icon: Icon(Icons.event_note_outlined),

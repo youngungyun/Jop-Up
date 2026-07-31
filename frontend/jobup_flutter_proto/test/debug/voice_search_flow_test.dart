@@ -1,5 +1,14 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jobup_flutter_proto/src/features/ai/data/stt_repository.dart';
+import 'package:jobup_flutter_proto/src/features/ai/data/voice_recorder.dart';
+import 'package:jobup_flutter_proto/src/features/ai/models/recorded_audio.dart';
+import 'package:jobup_flutter_proto/src/features/ai/models/stt_result.dart';
+import 'package:jobup_flutter_proto/src/features/ai/providers/stt_providers.dart';
+import 'package:jobup_flutter_proto/src/features/jobs/job_application_flow.dart';
 import 'package:jobup_flutter_proto/src/features/jobs/home_page.dart';
 import 'package:jobup_flutter_proto/src/features/jobs/models/job.dart';
 import 'package:jobup_flutter_proto/src/features/jobs/widgets/voice_assistant_mascot.dart';
@@ -9,7 +18,17 @@ import 'debug_test_harness.dart';
 
 void main() {
   testWidgets('음성 검색의 듣기 상태를 켜고 끌 수 있다', (tester) async {
-    await pumpDebugApp(tester);
+    await pumpDebugApp(
+      tester,
+      buildScope: (baseScope) => ProviderScope(
+        overrides: [
+          ...baseScope.overrides,
+          voiceRecorderProvider.overrideWithValue(_FakeVoiceRecorder()),
+          sttRepositoryProvider.overrideWithValue(const _FakeSttRepository()),
+        ],
+        child: baseScope.child,
+      ),
+    );
     await openJobsTab(tester);
 
     await debugStep(tester, '음성 검색 열기', () async {
@@ -50,7 +69,9 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 220));
     expect(find.text('눌러서 말하기'), findsOneWidget);
-    expect(find.byKey(VoiceAssistantState.idle.imageKey), findsOneWidget);
+    expect(find.byKey(VoiceAssistantState.answering.imageKey), findsOneWidget);
+    expect(find.byKey(voiceTranscriptKey), findsOneWidget);
+    expect(find.text('내일 오전 포장 일을 찾아줘'), findsOneWidget);
   });
 
   testWidgets('디버그 모션 미리보기에서 상황별 비서 상태를 확인할 수 있다', (tester) async {
@@ -70,6 +91,36 @@ void main() {
       expect(find.byKey(state.imageKey), findsOneWidget);
       expect(find.text(state.message), findsOneWidget);
     }
+  });
+
+  testWidgets('마이크 권한이 거부되면 다시 시도할 수 있는 안내를 표시한다', (tester) async {
+    await pumpDebugApp(
+      tester,
+      buildScope: (baseScope) => ProviderScope(
+        overrides: [
+          ...baseScope.overrides,
+          voiceRecorderProvider.overrideWithValue(
+            _PermissionDeniedVoiceRecorder(),
+          ),
+          sttRepositoryProvider.overrideWithValue(const _FakeSttRepository()),
+        ],
+        child: baseScope.child,
+      ),
+    );
+    await openJobsTab(tester);
+    await tester.tap(find.byKey(voiceSearchButtonKey));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.widgetWithText(FilledButton, '눌러서 말하기'));
+    await tester.pump();
+
+    await tester.tap(find.widgetWithText(FilledButton, '눌러서 말하기'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 220));
+
+    expect(find.byKey(voiceErrorKey), findsOneWidget);
+    expect(find.text('음성 입력을 사용하려면 마이크 권한을 허용해 주세요.'), findsOneWidget);
+    expect(find.byKey(VoiceAssistantState.apology.imageKey), findsOneWidget);
+    expect(find.text('눌러서 말하기'), findsOneWidget);
   });
 
   testWidgets('대기 상태 캐릭터는 진입 모션 뒤에도 작게 계속 움직인다', (tester) async {
@@ -110,4 +161,37 @@ void main() {
     );
     expect(chip.selected, isTrue);
   });
+}
+
+class _FakeVoiceRecorder implements VoiceRecorder {
+  @override
+  Future<void> start() async {}
+
+  @override
+  Future<RecordedAudio> stop() async => RecordedAudio(
+    bytes: Uint8List.fromList([1, 2, 3]),
+    filename: 'voice.m4a',
+    contentType: 'audio/mp4',
+  );
+
+  @override
+  Future<void> cancel() async {}
+
+  @override
+  Future<void> dispose() async {}
+}
+
+class _PermissionDeniedVoiceRecorder extends _FakeVoiceRecorder {
+  @override
+  Future<void> start() async {
+    throw const MicrophonePermissionDeniedException();
+  }
+}
+
+class _FakeSttRepository implements SttRepository {
+  const _FakeSttRepository();
+
+  @override
+  Future<SttResult> transcribe(RecordedAudio audio) async =>
+      const SttResult(language: 'ko', text: '내일 오전 포장 일을 찾아줘');
 }

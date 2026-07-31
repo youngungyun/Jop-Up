@@ -2,9 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../shared/widgets/common_widgets.dart';
-import '../address/models/address.dart';
 import '../address/providers/interest_district_providers.dart';
-import '../address/widgets/address_search_dropdown.dart';
+import '../address/widgets/district_search_sheet.dart';
 
 class InterestDistrictPage extends ConsumerStatefulWidget {
   const InterestDistrictPage({
@@ -24,9 +23,17 @@ class InterestDistrictPage extends ConsumerStatefulWidget {
 class _InterestDistrictPageState extends ConsumerState<InterestDistrictPage> {
   String _successMessage = '관심 지역을 저장했어요.';
 
-  Future<void> _add(AddressSuggestion address) async {
-    _successMessage = '${address.sido} ${address.sigungu}를 추가했어요.';
-    await ref.read(interestDistrictActionProvider.notifier).add(address);
+  Future<void> _openDistrictSearch(Set<String> registeredCodes) async {
+    final selected = await showDistrictSearchSheet(
+      context,
+      registeredCodes: registeredCodes,
+    );
+    if (selected == null || selected.isEmpty || !mounted) return;
+
+    _successMessage = selected.length == 1
+        ? '${selected.single.label}를 추가했어요.'
+        : '관심 지역 ${selected.length}곳을 추가했어요.';
+    await ref.read(interestDistrictActionProvider.notifier).addAll(selected);
   }
 
   Future<void> _delete(int id, String label) async {
@@ -114,7 +121,24 @@ class _InterestDistrictPageState extends ConsumerState<InterestDistrictPage> {
                 ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 10),
-              AddressSearchDropdown(enabled: !isMutating, onSelected: _add),
+              OutlinedButton.icon(
+                key: interestDistrictSearchButtonKey,
+                onPressed: isMutating
+                    ? null
+                    : () => _openDistrictSearch(
+                        districtsState.value
+                                ?.map((district) => district.sigunguCode)
+                                .toSet() ??
+                            const <String>{},
+                      ),
+                icon: const Icon(Icons.search),
+                label: const Text('지역 찾기'),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                '시·군·구 단위로 여러 지역을 한 번에 선택할 수 있어요.',
+                textAlign: TextAlign.center,
+              ),
               if (actionState.hasError)
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
@@ -165,7 +189,7 @@ class _EmptyDistricts extends StatelessWidget {
             style: TextStyle(fontWeight: FontWeight.w800),
           ),
           SizedBox(height: 4),
-          Text('아래에서 주소를 검색해 관심 지역을 등록해 보세요.'),
+          Text('아래에서 시·군·구를 검색해 관심 지역을 등록해 보세요.'),
         ],
       ),
     ),

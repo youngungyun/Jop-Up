@@ -65,10 +65,16 @@ flutter devices
 flutter run
 ```
 
-카카오·네이버 키가 없거나 백엔드를 띄우지 않은 채로 화면만 확인하려면 Mock 인증 모드로 실행함. 로그인 버튼을 누르면 OAuth 없이 바로 홈으로 진입함. 릴리스 빌드에서는 이 값이 무시됨.
+카카오·네이버 키 없이 로컬 백엔드 API를 확인하려면 Mock 인증 모드로 실행함. 로그인 버튼을 누르면 OAuth 없이 회원 ID 1로 진입하고, 공고와 관심 지역은 실제 API를 사용함. 릴리스 빌드에서는 이 값이 무시됨.
 
 ```powershell
 flutter run --dart-define=USE_MOCK_AUTH=true
+```
+
+백엔드 없이 화면만 확인할 때는 공고와 관심 지역 목업도 명시적으로 켬.
+
+```powershell
+flutter run --dart-define=USE_MOCK_AUTH=true --dart-define=USE_MOCK_INTEREST_FEED=true --dart-define=USE_MOCK_INTEREST_DISTRICTS=true
 ```
 
 API 기본 주소는 Android 에뮬레이터에서 로컬 Spring 서버에 접근할 수 있는 `http://10.0.2.2:8080`임. 다른 개발 서버를 사용할 때는 빌드 환경값으로 주입함.
@@ -309,7 +315,6 @@ features/jobs/
 4. 연결한 기능의 `AsyncNotifier`에 중복 요청 방지와 새로고침 정책 추가
 5. 화면이 목업 데이터를 직접 참조하는 부분 제거
 6. 경로별 역할 가드 추가 ("현재 구조 평가" 4번 참고)
-7. `HttpJobRepository`의 임시 고정 시군구 코드(`29200`)를 회원의 관심 행정구역 조회로 교체
 
 화면 파일을 더 많이 만드는 것 자체가 목표는 아님. 기능 코드와 공유 코드의 소유권을 명확히 하고, 변경 이유가 같은 코드끼리 배치하는 것이 목표임.
 

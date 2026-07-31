@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jobup_flutter_proto/src/core/theme/app_theme.dart';
 
 import '../../debug/debug_test_harness.dart';
 
@@ -14,6 +15,17 @@ void main() {
     expect(find.widgetWithText(ChoiceChip, '오전'), findsOneWidget);
     expect(find.widgetWithText(ChoiceChip, '신청 가능'), findsOneWidget);
     expect(find.text('3개의 일자리를 찾았어요'), findsOneWidget);
+
+    final selectedChip = tester.widget<ChoiceChip>(
+      find.widgetWithText(ChoiceChip, '전체'),
+    );
+    final unselectedChip = tester.widget<ChoiceChip>(
+      find.widgetWithText(ChoiceChip, '오늘'),
+    );
+    expect(selectedChip.selectedColor, blueSoft);
+    expect(selectedChip.labelStyle?.color, ink);
+    expect(unselectedChip.backgroundColor, paper);
+    expect(unselectedChip.labelStyle?.color, ink);
   });
 
   testWidgets('공고 상세에서 필수 정보를 확인한다', (tester) async {

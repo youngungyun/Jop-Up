@@ -110,10 +110,11 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                 ],
               ),
             ),
-            TextButton(
+            IconButton(
+              tooltip: '프로필 수정',
               onPressed: () =>
                   Navigator.pushNamed(context, AppRoutes.profileEdit),
-              child: const Text('수정'),
+              icon: const Icon(Icons.edit_outlined),
             ),
           ],
         ),
@@ -215,8 +216,6 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
           icon: Icons.location_on_outlined,
           title: '관심 지역',
           detail: interestDistrictDetail,
-          action: () =>
-              Navigator.pushNamed(context, AppRoutes.profileInterestDistricts),
           incomplete: interestDistricts.value?.isEmpty ?? true,
         ),
         ProfileModule(
@@ -224,31 +223,23 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
           icon: Icons.badge_outlined,
           title: '자격증·면허',
           detail: certificateDetail,
-          action: () =>
-              Navigator.pushNamed(context, AppRoutes.profileCertificate),
         ),
         ProfileModule(
           spotlightKey: _tutorialKeys[ProfileTutorialStep.workExperience],
           icon: Icons.work_outline,
           title: '일해 본 경험',
           detail: workExperienceDetail,
-          action: () =>
-              Navigator.pushNamed(context, AppRoutes.profileWorkExperience),
         ),
         ProfileModule(
           spotlightKey: _tutorialKeys[ProfileTutorialStep.availability],
           icon: Icons.schedule,
           title: '가능한 시간',
           detail: '평일 오전 · 포장·정리 선호',
-          action: () =>
-              Navigator.pushNamed(context, AppRoutes.profileAvailability),
         ),
         ProfileModule(
           icon: Icons.edit_note,
           title: '한 줄 소개',
           detail: introduction.isEmpty ? '간단한 소개를 추가해 주세요' : introduction,
-          action: () =>
-              Navigator.pushNamed(context, AppRoutes.profileIntroduction),
           incomplete: introduction.isEmpty,
         ),
       ],

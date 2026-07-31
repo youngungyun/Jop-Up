@@ -48,6 +48,17 @@ class HomePage extends ConsumerWidget {
                             child: ChoiceChip(
                               label: Text(filter.label),
                               selected: selectedFilter == filter,
+                              backgroundColor: paper,
+                              selectedColor: blueSoft,
+                              labelStyle: const TextStyle(
+                                color: ink,
+                                fontWeight: FontWeight.w700,
+                              ),
+                              side: BorderSide(
+                                color: selectedFilter == filter
+                                    ? blue
+                                    : const Color(0xFFC5C6D0),
+                              ),
                               showCheckmark: false,
                               visualDensity: VisualDensity.compact,
                               onSelected: (_) => ref
