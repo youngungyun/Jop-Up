@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -18,12 +19,14 @@ import 'debug_test_harness.dart';
 
 void main() {
   testWidgets('음성 검색의 듣기 상태를 켜고 끌 수 있다', (tester) async {
+    final recorder = _FakeVoiceRecorder();
+    addTearDown(recorder.levels.close);
     await pumpDebugApp(
       tester,
       buildScope: (baseScope) => ProviderScope(
         overrides: [
           ...baseScope.overrides,
-          voiceRecorderProvider.overrideWithValue(_FakeVoiceRecorder()),
+          voiceRecorderProvider.overrideWithValue(recorder),
           sttRepositoryProvider.overrideWithValue(const _FakeSttRepository()),
         ],
         child: baseScope.child,
@@ -53,17 +56,21 @@ void main() {
     expect(find.byKey(VoiceAssistantState.listening.imageKey), findsOneWidget);
     expect(find.byKey(voiceListeningWaveKey), findsOneWidget);
 
-    List<double> waveMatrix() => List<double>.of(
-      tester
-          .widget<Transform>(find.byKey(voiceListeningWaveKey))
-          .transform
-          .storage,
-    );
-    await tester.pump(const Duration(milliseconds: 500));
-    final firstWave = waveMatrix();
-    await tester.pump(const Duration(milliseconds: 170));
-    final nextWave = waveMatrix();
-    expect(nextWave, isNot(equals(firstWave)));
+    // 버튼 옆 파형은 실제 마이크 입력에 반응한다. 소리가 없으면 잠잠하다가
+    // 목소리가 들어오면 막대가 솟는다.
+    List<double> waveLevels() =>
+        (tester.widget<CustomPaint>(find.byKey(voiceListeningWaveKey)).painter
+                as VoiceWavePainter)
+            .levels;
+
+    final silent = waveLevels();
+    expect(silent.every((level) => level == 0), isTrue);
+
+    recorder.levels.add(0.8);
+    await tester.pump();
+    final loud = waveLevels();
+    expect(loud, isNot(equals(silent)));
+    expect(loud.last, closeTo(0.8, 0.001));
 
     await tester.tap(find.widgetWithText(FilledButton, '듣고 있어요…'));
     await tester.pump();
@@ -164,6 +171,12 @@ void main() {
 }
 
 class _FakeVoiceRecorder implements VoiceRecorder {
+  /// 테스트가 원하는 순간에 세기를 흘려보낼 수 있도록 직접 제어한다.
+  final levels = StreamController<double>.broadcast();
+
+  @override
+  Stream<double> get amplitudes => levels.stream;
+
   @override
   Future<void> start() async {}
 
