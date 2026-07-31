@@ -25,8 +25,8 @@ final class AuthFixtures {
     private AuthFixtures() {
     }
 
-    static LoginRequest loginRequest(MemberRole role) {
-        return new LoginRequest(role, PROVIDER, TOKEN);
+    static LoginRequest loginRequest() {
+        return new LoginRequest(PROVIDER, TOKEN);
     }
 
     static VerifyRequest verifyRequest(MemberRole role) {
