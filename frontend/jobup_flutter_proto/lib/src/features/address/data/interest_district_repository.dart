@@ -1,4 +1,4 @@
-import '../models/address.dart';
+import '../models/district_option.dart';
 import '../models/interest_district.dart';
 
 abstract interface class InterestDistrictRepository {
@@ -6,7 +6,7 @@ abstract interface class InterestDistrictRepository {
 
   Future<InterestDistrict> addInterestDistrict({
     required int memberId,
-    required AddressSuggestion address,
+    required DistrictOption district,
   });
 
   Future<void> deleteInterestDistrict({required int id});

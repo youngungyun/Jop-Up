@@ -5,10 +5,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jobup_flutter_proto/src/app/app_frame.dart';
 import 'package:jobup_flutter_proto/src/app/app_router.dart';
 import 'package:jobup_flutter_proto/src/features/address/data/interest_district_repository.dart';
-import 'package:jobup_flutter_proto/src/features/address/data/mock_address_repository.dart';
-import 'package:jobup_flutter_proto/src/features/address/models/address.dart';
+import 'package:jobup_flutter_proto/src/features/address/data/mock_district_repository.dart';
+import 'package:jobup_flutter_proto/src/features/address/models/district_option.dart';
 import 'package:jobup_flutter_proto/src/features/address/models/interest_district.dart';
-import 'package:jobup_flutter_proto/src/features/address/providers/address_providers.dart';
+import 'package:jobup_flutter_proto/src/features/address/providers/district_providers.dart';
 import 'package:jobup_flutter_proto/src/features/address/providers/interest_district_providers.dart';
 import 'package:jobup_flutter_proto/src/features/auth/login_page.dart';
 import 'package:jobup_flutter_proto/src/features/jobs/data/mock_job_repository.dart';
@@ -21,8 +21,8 @@ void main() {
     return ProviderScope(
       overrides: [
         jobRepositoryProvider.overrideWithValue(const MockJobRepository()),
-        addressRepositoryProvider.overrideWithValue(
-          const MockAddressRepository(),
+        districtRepositoryProvider.overrideWithValue(
+          const MockDistrictRepository(),
         ),
         interestDistrictRepositoryProvider.overrideWithValue(
           interestDistrictRepository,
@@ -74,17 +74,34 @@ void main() {
         isNull,
       );
 
-      await tester.enterText(
-        find.byKey(const Key('interest-district-search-field')),
-        '광주',
+      await tester.tap(
+        find.byKey(const Key('interest-district-search-button')),
       );
+      await tester.pumpAndSettle();
+      final districtSearchField = find.byKey(
+        const Key('interest-district-search-field'),
+      );
+      await tester.enterText(districtSearchField, '광주');
       await tester.pump(const Duration(milliseconds: 500));
-      await tester.tap(find.text('광주광역시 광산구').first);
+      final gwangsanOption = find.byKey(
+        const Key('interest-district-option-29200'),
+      );
+      await tester.ensureVisible(gwangsanOption);
+      await tester.pumpAndSettle();
+      await tester.tap(gwangsanOption);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const Key('district-selection-complete-button')),
+      );
       await tester.pumpAndSettle();
 
-      await tester.drag(find.byType(ListView), const Offset(0, -1000));
+      final onboardingCompleteButton = find.widgetWithText(
+        FilledButton,
+        '관심 지역 등록 완료',
+      );
+      await tester.ensureVisible(onboardingCompleteButton);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('관심 지역 등록 완료'));
+      await tester.tap(onboardingCompleteButton);
       await tester.pumpAndSettle();
 
       // 관심 지역 등록 완료 후 구직자 홈(AppFrame) 진입 확인
@@ -189,21 +206,21 @@ class _MemoryInterestDistrictRepository implements InterestDistrictRepository {
   @override
   Future<InterestDistrict> addInterestDistrict({
     required int memberId,
-    required AddressSuggestion address,
+    required DistrictOption district,
   }) async {
     final existing = _districts.where(
-      (district) => district.sigunguCode == address.sigunguCode,
+      (savedDistrict) => savedDistrict.sigunguCode == district.sigunguCode,
     );
     if (existing.isNotEmpty) return existing.first;
 
-    final district = InterestDistrict(
+    final savedDistrict = InterestDistrict(
       id: _districts.length + 1,
-      sigunguCode: address.sigunguCode,
-      sido: address.sido,
-      sigungu: address.sigungu,
+      sigunguCode: district.sigunguCode,
+      sido: district.sido,
+      sigungu: district.sigungu,
     );
-    _districts.add(district);
-    return district;
+    _districts.add(savedDistrict);
+    return savedDistrict;
   }
 
   @override

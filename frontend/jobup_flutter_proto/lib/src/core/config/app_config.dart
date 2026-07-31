@@ -13,11 +13,11 @@ class AppConfig {
     const mockAuthRequested = bool.fromEnvironment('USE_MOCK_AUTH');
     const mockInterestFeedRequested = bool.fromEnvironment(
       'USE_MOCK_INTEREST_FEED',
-      defaultValue: mockAuthRequested,
+      defaultValue: false,
     );
     const mockInterestDistrictsRequested = bool.fromEnvironment(
       'USE_MOCK_INTEREST_DISTRICTS',
-      defaultValue: true,
+      defaultValue: false,
     );
     const demoJobSigunguCode = String.fromEnvironment('DEMO_JOB_SIGUNGU_CODE');
     return AppConfig(
