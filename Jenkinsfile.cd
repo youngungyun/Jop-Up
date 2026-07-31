@@ -64,6 +64,7 @@ pipeline {
                           | docker login --username AWS --password-stdin "$ECR_REGISTRY"
 
                         docker build --pull \
+                          --build-arg DD_VERSION="$IMAGE_TAG" \
                           -f backend/JobUp/Dockerfile \
                           -t "$ECR_IMAGE:$IMAGE_TAG" \
                           -t "$ECR_IMAGE:dev" \

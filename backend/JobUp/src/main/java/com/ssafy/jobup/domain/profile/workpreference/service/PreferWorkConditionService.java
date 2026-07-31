@@ -37,7 +37,7 @@ public class PreferWorkConditionService {
     public List<WorkConditionResponse> getPreferWorkConditionList(Long memberId) {
         return preferWorkConditionRepository.findByMemberId(memberId).stream()
                 .map(PreferWorkCondition::getWorkCondition)
-                .map(WorkConditionResponse::from)
+                .map(WorkConditionResponse::fromEntity)
                 .toList();
     }
 
