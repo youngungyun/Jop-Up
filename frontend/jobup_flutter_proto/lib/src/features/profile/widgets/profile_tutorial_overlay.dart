@@ -182,7 +182,9 @@ class _SpotlightPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final scrim = Path()..addRect(Offset.zero & size);
-    final scrimPaint = Paint()..color = const Color(0xC7101828);
+    // 꽤 짙게 덮는다. 말풍선 아래 버튼이 판 없이 막 위에 바로 놓이는데, 막이
+    // 옅으면 뒤쪽 카드 글자가 비쳐 버튼 글자와 겹쳐 읽힌다.
+    final scrimPaint = Paint()..color = const Color(0xE0101828);
 
     if (hole == null) {
       canvas.drawPath(scrim, scrimPaint);
@@ -215,11 +217,99 @@ class _SpotlightPainter extends CustomPainter {
   bool shouldRepaint(_SpotlightPainter oldDelegate) => oldDelegate.hole != hole;
 }
 
-/// 비서 그림과 설명, 그리고 다음·건너뛰기 버튼.
+/// 막 위에 바로 놓이는 보조 버튼의 모양.
+final _quietButtonStyle = TextButton.styleFrom(
+  foregroundColor: Colors.white,
+  backgroundColor: Colors.white.withValues(alpha: 0.14),
+  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+);
+
+/// 비서가 하는 말을 담는 말풍선. 왼쪽 아래에 비서를 향한 꼬리가 붙는다.
+class _SpeechBubble extends StatelessWidget {
+  const _SpeechBubble({
+    required this.stepLabel,
+    required this.message,
+    required this.benefit,
+  });
+
+  final String stepLabel;
+  final String message;
+  final String benefit;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    clipBehavior: Clip.none,
+    children: [
+      Container(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+        decoration: BoxDecoration(
+          color: paper,
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              stepLabel,
+              style: const TextStyle(
+                color: blue,
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              message,
+              style: const TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                height: 1.4,
+                color: ink,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              benefit,
+              style: const TextStyle(fontSize: 14, height: 1.4, color: muted),
+            ),
+          ],
+        ),
+      ),
+      // 꼬리는 말풍선 바깥으로 나가야 해서 Stack에서 음수 위치로 붙인다.
+      Positioned(
+        left: -9,
+        bottom: 22,
+        child: CustomPaint(size: const Size(10, 18), painter: _BubbleTail()),
+      ),
+    ],
+  );
+}
+
+class _BubbleTail extends CustomPainter {
+  const _BubbleTail();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final tail = Path()
+      ..moveTo(size.width, 0)
+      ..lineTo(0, size.height / 2)
+      ..lineTo(size.width, size.height)
+      ..close();
+    canvas.drawPath(tail, Paint()..color = paper);
+  }
+
+  @override
+  bool shouldRepaint(_BubbleTail oldDelegate) => false;
+}
+
+/// 비서와 말풍선, 그리고 그 아래 버튼들.
 ///
 /// 짚어 주는 카드의 위아래 중 자리가 더 넓은 쪽에 붙는다. 좁은 화면에서 카드가
-/// 폭을 다 쓰기 때문에 "옆"에 둘 자리가 없어서다. 비서 그림은 설명 문구 옆에
-/// 나란히 세워 누가 말하는지 드러낸다.
+/// 폭을 다 쓰기 때문에 "옆"에 둘 자리가 없어서다.
+///
+/// 설명을 판에 담지 않고 비서가 말하는 형태로 둔다. 안내문을 읽는 것과 누가
+/// 말을 거는 것은 받아들이는 느낌이 다르다.
 class _TutorialCallout extends StatelessWidget {
   const _TutorialCallout({
     required this.step,
@@ -247,28 +337,14 @@ class _TutorialCallout extends StatelessWidget {
     final isLast = current == total;
     final reducedMotion = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
 
-    final callout = Container(
+    final callout = Padding(
       key: profileTutorialBubbleKey(step),
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
-      decoration: BoxDecoration(
-        color: paper,
-        borderRadius: BorderRadius.circular(20),
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            '$current / $total',
-            style: const TextStyle(
-              color: blue,
-              fontSize: 14,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 10),
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               // 비서 그림은 음성 검색과 같은 자산을 쓴다. 같은 인물이 앱 곳곳에서
               // 같은 표정으로 말해야 사용자가 누구인지 헷갈리지 않는다.
@@ -279,62 +355,50 @@ class _TutorialCallout extends StatelessWidget {
                 child: Image.asset(
                   step.mascotState.assetPath,
                   key: ValueKey(step.mascotState.assetPath),
-                  width: 64,
+                  width: 92,
                   fit: BoxFit.contain,
                   gaplessPlayback: true,
                   excludeFromSemantics: true,
                 ),
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: 10),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      step.message,
-                      style: const TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                        height: 1.4,
-                        color: ink,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      step.benefit,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        height: 1.4,
-                        color: muted,
-                      ),
-                    ),
-                  ],
+                child: _SpeechBubble(
+                  stepLabel: '$current / $total',
+                  message: step.message,
+                  benefit: step.benefit,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           // 권유에 바로 응할 수 있는 자리. 안내를 읽고 나서 어디로 가야 할지
           // 다시 찾게 두지 않는다.
+          //
+          // 버튼은 말풍선 밖에 둔다. 말풍선은 비서가 하는 말이고 버튼은 사용자가
+          // 하는 일이라, 같은 자리에 담으면 누가 말하는 건지 흐려진다.
           FilledButton(
             key: profileTutorialActionKey,
             onPressed: onOpen,
             style: FilledButton.styleFrom(minimumSize: const Size(0, 52)),
             child: Text(step.actionLabel),
           ),
-          // 버튼을 더 쌓으면 말풍선이 길어져 짚어 주는 카드를 밀어낸다.
-          // 넘어가기와 그만두기는 한 줄에 나란히 둔다.
+          const SizedBox(height: 8),
           Row(
             children: [
+              // 막 위에 글자만 놓으면 뒤쪽 카드와 겹쳐 읽히므로, 옅은 판을
+              // 깔아 글자가 앉을 자리를 만든다.
               TextButton(
                 key: profileTutorialSkipKey,
                 onPressed: onSkip,
+                style: _quietButtonStyle,
                 child: const Text('안내 그만보기'),
               ),
               const Spacer(),
               TextButton(
                 key: profileTutorialNextKey,
                 onPressed: onNext,
+                style: _quietButtonStyle,
                 child: Text(isLast ? '마치기' : '나중에 할게요'),
               ),
             ],
