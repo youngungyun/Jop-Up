@@ -24,7 +24,7 @@ public class WorkConditionCatalogService {
     @Transactional(readOnly = true)
     public List<WorkConditionResponse> getWorkConditionList() {
         return workConditionRepository.findAll().stream()
-                .map(WorkConditionResponse::from)
+                .map(WorkConditionResponse::fromEntity)
                 .toList();
     }
 }

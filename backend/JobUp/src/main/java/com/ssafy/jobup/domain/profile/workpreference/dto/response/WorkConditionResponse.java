@@ -13,7 +13,7 @@ public record WorkConditionResponse(
         String details
 ) {
 
-    public static WorkConditionResponse from(WorkCondition workCondition) {
+    public static WorkConditionResponse fromEntity(WorkCondition workCondition) {
         return new WorkConditionResponse(
                 workCondition.getId(),
                 workCondition.getCode(),

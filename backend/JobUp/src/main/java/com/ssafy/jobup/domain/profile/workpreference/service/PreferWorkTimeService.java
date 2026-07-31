@@ -35,7 +35,7 @@ public class PreferWorkTimeService {
         return preferWorkTimeRepository.findByMemberId(memberId).stream()
                .map(PreferWorkTime::getWorkTime)
                .sorted(Comparator.comparing(WorkTime::getSortOrder))
-               .map(WorkTimeResponse::from)
+               .map(WorkTimeResponse::fromEntity)
                .toList();
     }
 

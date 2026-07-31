@@ -17,7 +17,7 @@ public record WorkTimeResponse(
      * 엔티티 → 응답 변환을 여기에 두는 이유: 와이어 포맷을 아는 지점을 한 곳으로 모아
      * 서비스가 조회·수정 흐름에만 집중하게 한다. 다른 도메인의 응답 DTO 도 같은 관례를 쓴다.
      */
-    public static WorkTimeResponse from(WorkTime workTime) {
+    public static WorkTimeResponse fromEntity(WorkTime workTime) {
         return new WorkTimeResponse(
                 workTime.getId(),
                 workTime.getCode(),
