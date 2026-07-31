@@ -131,17 +131,25 @@ Future<void> _openApplication(
   await tester.tap(find.text('카카오로 로그인'));
   await tester.pumpAndSettle();
 
+  // 로그인 직후 첫 탭은 "내 일정"이라 공고 목록으로 먼저 옮겨야 한다.
+  await tester.tap(find.text('일자리 찾기').last);
+  await tester.pumpAndSettle();
+
   const jobTitle = '하남동 물류센터 소포 분류';
   await tester.scrollUntilVisible(
     find.text(jobTitle),
     300,
     scrollable: find.byType(Scrollable).first,
   );
-  await tester.drag(find.byType(Scrollable).first, const Offset(0, -180));
   await tester.pumpAndSettle();
   await tester.tap(find.text(jobTitle).first);
   await tester.pumpAndSettle();
-  await tester.tap(find.widgetWithText(FilledButton, '이 일 신청하기'));
+
+  // 상세 바텀시트가 길어 신청 버튼이 접힘선 아래에 있을 수 있다.
+  final applyButton = find.widgetWithText(FilledButton, '이 일 신청하기');
+  await tester.ensureVisible(applyButton);
+  await tester.pumpAndSettle();
+  await tester.tap(applyButton);
   await tester.pumpAndSettle();
 }
 

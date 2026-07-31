@@ -4,6 +4,7 @@ class AppConfig {
     this.kakaoNativeAppKey = '',
     this.useMockAuth = false,
     this.useMockInterestFeed = false,
+    this.useMockInterestDistricts = false,
     this.demoJobSigunguCode = '',
   });
 
@@ -12,7 +13,11 @@ class AppConfig {
     const mockAuthRequested = bool.fromEnvironment('USE_MOCK_AUTH');
     const mockInterestFeedRequested = bool.fromEnvironment(
       'USE_MOCK_INTEREST_FEED',
-      defaultValue: mockAuthRequested,
+      defaultValue: false,
+    );
+    const mockInterestDistrictsRequested = bool.fromEnvironment(
+      'USE_MOCK_INTEREST_DISTRICTS',
+      defaultValue: false,
     );
     const demoJobSigunguCode = String.fromEnvironment('DEMO_JOB_SIGUNGU_CODE');
     return AppConfig(
@@ -25,6 +30,8 @@ class AppConfig {
       kakaoNativeAppKey: const String.fromEnvironment('KAKAO_NATIVE_APP_KEY'),
       useMockAuth: mockAuthRequested && !isReleaseMode,
       useMockInterestFeed: mockInterestFeedRequested && !isReleaseMode,
+      useMockInterestDistricts:
+          mockInterestDistrictsRequested && !isReleaseMode,
       demoJobSigunguCode: demoJobSigunguCode,
     );
   }
@@ -33,5 +40,6 @@ class AppConfig {
   final String kakaoNativeAppKey;
   final bool useMockAuth;
   final bool useMockInterestFeed;
+  final bool useMockInterestDistricts;
   final String demoJobSigunguCode;
 }

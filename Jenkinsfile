@@ -205,7 +205,14 @@ pipeline {
     }
 
     post {
-        success { updateGitlabCommitStatus name: 'jenkins', state: 'success' }
+        success {
+            updateGitlabCommitStatus name: 'jenkins', state: 'success'
+            script {
+                if (env.gitlabSourceBranch == 'dev') {
+                    build job: 'S15P11C205-deploy/dev-cd', wait: false
+                }
+            }
+        }
         failure { updateGitlabCommitStatus name: 'jenkins', state: 'failed' }
         aborted { updateGitlabCommitStatus name: 'jenkins', state: 'canceled' }
     }

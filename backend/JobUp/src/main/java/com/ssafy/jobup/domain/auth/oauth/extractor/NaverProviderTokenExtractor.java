@@ -1,7 +1,7 @@
 package com.ssafy.jobup.domain.auth.oauth.extractor;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.ssafy.jobup.domain.auth.TokenPrefixer;
+import com.ssafy.jobup.global.util.TokenPrefixer;
 import com.ssafy.jobup.domain.auth.entity.OAuthProvider;
 import com.ssafy.jobup.domain.auth.oauth.exception.InternalProviderException;
 import com.ssafy.jobup.domain.auth.oauth.exception.InvalidTokenException;

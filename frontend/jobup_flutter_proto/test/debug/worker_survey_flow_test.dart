@@ -19,10 +19,12 @@ void main() {
       await tester.tap(find.text('송정동 반찬가게 포장 보조'));
     });
 
+    // 확정자 명단이 접힘선 아래라, 두 사람의 평가 버튼이 모두 만들어지도록 굴린다.
+    await scrollTo(tester, find.text('이철수'));
     expect(find.widgetWithText(TextButton, '평가하기'), findsNWidgets(2));
 
     await debugStep(tester, '김영희 평가하기 열기', () async {
-      await tester.tap(find.widgetWithText(TextButton, '평가하기').first);
+      await tapVisible(tester, find.widgetWithText(TextButton, '평가하기').first);
     });
     expect(find.text('근로자 평가'), findsOneWidget);
     expect(find.text('1. 공고에 적힌 조건대로 성실히 일했나요?'), findsOneWidget);
@@ -30,7 +32,7 @@ void main() {
     expect(find.text('3. 약속된 시간에 출근했나요?'), findsOneWidget);
 
     await debugStep(tester, '기본값 그대로 제출', () async {
-      await tester.tap(find.text('보내기'));
+      await tapVisible(tester, find.text('보내기'));
     });
 
     expect(find.text('근로자 평가'), findsNothing);
@@ -44,18 +46,19 @@ void main() {
 
     await tester.tap(find.text('송정동 반찬가게 포장 보조'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, '평가하기').first);
+    await tapVisible(tester, find.widgetWithText(TextButton, '평가하기').first);
     await tester.pumpAndSettle();
 
     await debugStep(tester, '두 번째 문항을 아니오로 변경', () async {
       final question2 = find.byKey(const Key('survey-question-2'));
-      await tester.tap(
+      await tapVisible(
+        tester,
         find.descendant(of: question2, matching: find.text('아니오')),
       );
     });
 
     await debugStep(tester, '평가 제출', () async {
-      await tester.tap(find.text('보내기'));
+      await tapVisible(tester, find.text('보내기'));
     });
 
     expect(find.text('평가 완료'), findsOneWidget);
@@ -68,7 +71,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await debugStep(tester, '이철수 평가하기 열기', () async {
-      await tester.tap(find.widgetWithText(TextButton, '평가하기').last);
+      await tapVisible(tester, find.widgetWithText(TextButton, '평가하기').last);
     });
 
     await debugStep(tester, '닫기 버튼으로 건너뛰기', () async {
@@ -94,9 +97,13 @@ void main() {
 
     await tester.tap(find.text('송정동 반찬가게 포장 보조'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, '평가하기').first);
+    await tapVisible(tester, find.widgetWithText(TextButton, '평가하기').first);
     await tester.pumpAndSettle();
 
+    // 두 번 연속 탭이 이 테스트의 요지라 사이에 pump를 넣지 않는다.
+    // 대신 누르기 전에 버튼을 화면 안으로 옮겨 둔다.
+    await tester.ensureVisible(find.text('보내기'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('보내기'));
     await tester.tap(find.text('보내기'));
     expect(repository.submitCallCount, 1, reason: '두 번째 탭은 가드되어야 한다');

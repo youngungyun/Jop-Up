@@ -5,10 +5,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jobup_flutter_proto/src/app/app_frame.dart';
 import 'package:jobup_flutter_proto/src/app/app_router.dart';
 import 'package:jobup_flutter_proto/src/features/address/data/interest_district_repository.dart';
-import 'package:jobup_flutter_proto/src/features/address/data/mock_address_repository.dart';
-import 'package:jobup_flutter_proto/src/features/address/models/address.dart';
+import 'package:jobup_flutter_proto/src/features/address/data/mock_district_repository.dart';
+import 'package:jobup_flutter_proto/src/features/address/models/district_option.dart';
 import 'package:jobup_flutter_proto/src/features/address/models/interest_district.dart';
-import 'package:jobup_flutter_proto/src/features/address/providers/address_providers.dart';
+import 'package:jobup_flutter_proto/src/features/address/providers/district_providers.dart';
 import 'package:jobup_flutter_proto/src/features/address/providers/interest_district_providers.dart';
 import 'package:jobup_flutter_proto/src/features/auth/login_page.dart';
 import 'package:jobup_flutter_proto/src/features/jobs/data/mock_job_repository.dart';
@@ -21,8 +21,8 @@ void main() {
     return ProviderScope(
       overrides: [
         jobRepositoryProvider.overrideWithValue(const MockJobRepository()),
-        addressRepositoryProvider.overrideWithValue(
-          const MockAddressRepository(),
+        districtRepositoryProvider.overrideWithValue(
+          const MockDistrictRepository(),
         ),
         interestDistrictRepositoryProvider.overrideWithValue(
           interestDistrictRepository,
@@ -74,22 +74,41 @@ void main() {
         isNull,
       );
 
-      await tester.enterText(
-        find.byKey(const Key('interest-district-search-field')),
-        '광주',
+      await tester.tap(
+        find.byKey(const Key('interest-district-search-button')),
       );
-      await tester.tap(find.byTooltip('주소 검색'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('광주광역시 광산구 관심 지역 추가').first);
+      final districtSearchField = find.byKey(
+        const Key('interest-district-search-field'),
+      );
+      await tester.enterText(districtSearchField, '광주');
+      await tester.pump(const Duration(milliseconds: 500));
+      final gwangsanOption = find.byKey(
+        const Key('interest-district-option-29200'),
+      );
+      await tester.ensureVisible(gwangsanOption);
+      await tester.pumpAndSettle();
+      await tester.tap(gwangsanOption);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const Key('district-selection-complete-button')),
+      );
       await tester.pumpAndSettle();
 
-      await tester.drag(find.byType(ListView), const Offset(0, -1000));
+      final onboardingCompleteButton = find.widgetWithText(
+        FilledButton,
+        '관심 지역 등록 완료',
+      );
+      await tester.ensureVisible(onboardingCompleteButton);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('관심 지역 등록 완료'));
+      await tester.tap(onboardingCompleteButton);
       await tester.pumpAndSettle();
 
       // 관심 지역 등록 완료 후 구직자 홈(AppFrame) 진입 확인
       expect(find.byType(AppFrame), findsOneWidget);
+
+      await tester.tap(find.text('일자리 찾기').last);
+      await tester.pumpAndSettle();
       expect(find.text('3개의 일자리를 찾았어요'), findsOneWidget);
     });
 
@@ -99,6 +118,9 @@ void main() {
 
       // 카카오 로그인(바로 구직자로 로그인됨)
       await tester.tap(find.text('카카오로 로그인'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('일자리 찾기').last);
       await tester.pumpAndSettle();
 
       // 스크롤하여 공고 리스트가 나타나도록 함
@@ -148,6 +170,9 @@ void main() {
       await tester.tap(find.text('카카오로 로그인'));
       await tester.pumpAndSettle();
 
+      await tester.tap(find.text('일자리 찾기').last);
+      await tester.pumpAndSettle();
+
       // 목록 위에 떠 있는 음성 검색 버튼 탭
       await tester.tap(find.byKey(voiceSearchButtonKey));
       await tester.pumpAndSettle();
@@ -156,7 +181,9 @@ void main() {
       expect(find.text('어떤 일을 찾으세요?'), findsOneWidget);
 
       // 제안 문구 탭 -> filter 변경 및 닫힘
-      await tester.tap(find.text('제가 신청할 수 있는 일만 보여줘'));
+      final availableOnlySuggestion = find.text('제가 신청할 수 있는 일만 보여줘');
+      await tester.ensureVisible(availableOnlySuggestion);
+      await tester.tap(availableOnlySuggestion);
       await tester.pumpAndSettle();
 
       // 바텀시트가 닫혔는지 확인
@@ -179,21 +206,21 @@ class _MemoryInterestDistrictRepository implements InterestDistrictRepository {
   @override
   Future<InterestDistrict> addInterestDistrict({
     required int memberId,
-    required AddressSuggestion address,
+    required DistrictOption district,
   }) async {
     final existing = _districts.where(
-      (district) => district.sigunguCode == address.sigunguCode,
+      (savedDistrict) => savedDistrict.sigunguCode == district.sigunguCode,
     );
     if (existing.isNotEmpty) return existing.first;
 
-    final district = InterestDistrict(
+    final savedDistrict = InterestDistrict(
       id: _districts.length + 1,
-      sigunguCode: address.sigunguCode,
-      sido: address.sido,
-      sigungu: address.sigungu,
+      sigunguCode: district.sigunguCode,
+      sido: district.sido,
+      sigungu: district.sigungu,
     );
-    _districts.add(district);
-    return district;
+    _districts.add(savedDistrict);
+    return savedDistrict;
   }
 
   @override

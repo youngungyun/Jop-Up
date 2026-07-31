@@ -335,8 +335,8 @@ The test description was: 앱이 예외 없이 시작된다
 
 ```dart
 const destinations = <String, String>{
-  '홈': '내 동네 새 일자리',
   '내 일정': '확정된 일과 지난 근무를 한눈에 확인하세요.',
+  '일자리 찾기': '3개의 일자리를 찾았어요',
   '알림': '새 알림 2개가 있어요.',
   '내 정보': '광주광역시 광산구 · 본인 확인 완료',
 };
@@ -347,10 +347,10 @@ const destinations = <String, String>{
 성공 출력 예시임.
 
 ```text
-[DEBUG] 시작: 홈 탭 이동
-[DEBUG] 완료: 홈 탭 이동
 [DEBUG] 시작: 내 일정 탭 이동
 [DEBUG] 완료: 내 일정 탭 이동
+[DEBUG] 시작: 일자리 찾기 탭 이동
+[DEBUG] 완료: 일자리 찾기 탭 이동
 [DEBUG] 시작: 알림 탭 이동
 [DEBUG] 완료: 알림 탭 이동
 [DEBUG] 시작: 내 정보 탭 이동
@@ -401,7 +401,7 @@ const screenSizes = <String, Size>{
 };
 ```
 
-각 화면 크기에서 앱을 새로 렌더링한 뒤 `홈`, `내 일정`, `알림`, `내 정보` 탭을 모두 방문함. 각 탭 렌더링 직후 Flutter 예외를 검사함.
+각 화면 크기에서 앱을 새로 렌더링한 뒤 `내 일정`, `일자리 찾기`, `알림`, `내 정보` 탭을 모두 방문함. 각 탭 렌더링 직후 Flutter 예외를 검사함.
 
 새 화면 크기를 추가하는 예시임.
 
@@ -417,7 +417,7 @@ const screenSizes = <String, Size>{
 새 하단 탭을 추가했다면 반복문 목록에도 해당 탭을 추가함.
 
 ```dart
-for (final tab in ['홈', '내 일정', '알림', '내 정보', '설정']) {
+for (final tab in ['내 일정', '일자리 찾기', '알림', '내 정보', '설정']) {
   // 각 탭을 렌더링하고 예외를 확인함
 }
 ```
@@ -803,7 +803,7 @@ await Future.wait([first, second]);
 
 `ensureSemantics()`로 접근성 트리를 활성화하고 다음 조건을 확인함.
 
-- 홈, 내 일정, 알림, 내 정보에 스크린 리더가 읽을 수 있는 이름이 존재하는지 확인함
+- 내 일정, 일자리 찾기, 알림, 내 정보에 스크린 리더가 읽을 수 있는 이름이 존재하는지 확인함
 - 음성 검색 작업에 접근 가능한 이름이 존재하는지 확인함
 - 핵심 화면의 터치 대상이 Android 최소 크기 지침을 충족하는지 확인함
 
@@ -891,10 +891,10 @@ await tester.tap(find.widgetWithText(NavigationDestination, '내 일정'));
 
 ```text
 00:00 +0: loading test/debug/app_smoke_debug_test.dart
-[DEBUG] 시작: 홈 탭 이동
-[DEBUG] 완료: 홈 탭 이동
 [DEBUG] 시작: 내 일정 탭 이동
 [DEBUG] 완료: 내 일정 탭 이동
+[DEBUG] 시작: 일자리 찾기 탭 이동
+[DEBUG] 완료: 일자리 찾기 탭 이동
 [DEBUG] 시작: 알림 탭 이동
 [DEBUG] 완료: 알림 탭 이동
 [DEBUG] 시작: 내 정보 탭 이동

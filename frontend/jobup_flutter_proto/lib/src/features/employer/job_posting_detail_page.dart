@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/network/api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/common_widgets.dart';
 import '../attendance/employer_qr_display_page.dart';
@@ -70,7 +71,9 @@ class _DetailBody extends ConsumerWidget {
     final isPending = ref.watch(
       employerPendingActionIdsProvider.select((ids) => ids.contains(posting.id)),
     );
-    final canAct = posting.status.isCancelable && !isPending;
+    // 서버 취소 규칙과 동일한 기준(근무 시작 전까지만). 최종 판정은 어차피 서버가 한다.
+    final workStarted = !DateTime.now().isBefore(posting.workStartAt);
+    final canAct = posting.status.isCancelable && !workStarted && !isPending;
 
     return ListView(
       padding: const EdgeInsets.all(20),
@@ -131,7 +134,12 @@ class _DetailBody extends ConsumerWidget {
         const SizedBox(height: 28),
         // 마감 버튼은 두지 않는다. 공고 등록 시 정한 모집 마감기한에 서버가 자동으로 마감한다.
         // 취소는 마감된 뒤에도 근무 시작 전까지 가능하다.
-        if (posting.status.isCancelable) ...[
+        if (!posting.status.isCancelable)
+          const Text('취소된 공고예요.', style: TextStyle(color: muted))
+        else if (workStarted)
+          // 누를 수 없는 행동은 버튼 대신 사유를 보여준다.
+          const Text('근무가 시작된 공고는 취소할 수 없어요.', style: TextStyle(color: muted))
+        else
           TextButton(
             onPressed: canAct ? () => _handleCancel(context, ref) : null,
             child: isPending
@@ -142,8 +150,6 @@ class _DetailBody extends ConsumerWidget {
                   )
                 : const Text('공고 취소', style: TextStyle(color: Color(0xFFBA1A1A))),
           ),
-        ] else
-          const Text('취소된 공고예요.', style: TextStyle(color: muted)),
       ],
     );
   }
@@ -155,8 +161,18 @@ class _DetailBody extends ConsumerWidget {
       message: '취소하면 이 공고는 다시 모집할 수 없어요. 확정자에게 안내가 나가요.',
     );
     if (!confirmed) return;
-    await ref.read(employerJobPostingListProvider.notifier).cancelJobPosting(posting.id);
-    if (context.mounted) showAppSnackBar(context, '공고를 취소했어요.');
+    try {
+      await ref.read(employerJobPostingListProvider.notifier).cancelJobPosting(posting.id);
+      if (context.mounted) showAppSnackBar(context, '공고를 취소했어요.');
+    } on ApiException catch (e) {
+      // 화면 조건과 서버 판정이 어긋날 수 있다(띄워둔 사이 시간 경과 등).
+      // 서버가 보낸 사유를 그대로 보여준다 — 문구의 출처를 서버 한 곳으로 유지.
+      if (context.mounted) showAppSnackBar(context, e.message);
+    } catch (_) {
+      if (context.mounted) {
+        showAppSnackBar(context, '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.');
+      }
+    }
   }
 }
 

@@ -9,6 +9,8 @@ import org.junit.jupiter.api.Test;
 import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatNoException;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class MemberRefreshTokenTest {
 
@@ -53,6 +55,59 @@ class MemberRefreshTokenTest {
 
         assertThat(refreshToken.isRevoked()).isTrue();
         assertThat(refreshToken.getRevokedAt()).isNotNull();
+    }
+
+    // ----- ensureUsable() -----
+
+    @Test
+    @DisplayName("ensureUsable - 폐기되지 않고 만료 전이면 통과한다")
+    void ensureUsable_usableToken_doesNotThrow() {
+        Instant now = Instant.parse("2026-07-30T00:00:00Z");
+        MemberRefreshToken refreshToken = createRefreshToken(now, now.plusSeconds(3600));
+
+        assertThatNoException().isThrownBy(() -> refreshToken.ensureUsable(now));
+    }
+
+    @Test
+    @DisplayName("ensureUsable - 만료된 토큰이면 스스로 폐기하고 예외를 던진다")
+    void ensureUsable_expiredToken_revokesItselfAndThrows() {
+        Instant now = Instant.parse("2026-07-30T00:00:00Z");
+        MemberRefreshToken refreshToken = createRefreshToken(
+                now.minusSeconds(120), now.minusSeconds(60));
+
+        assertThatThrownBy(() -> refreshToken.ensureUsable(now))
+                .isInstanceOf(UnusableRefreshTokenException.class);
+
+        assertThat(refreshToken.isRevoked()).isTrue();
+        assertThat(refreshToken.getRevokedAt()).isEqualTo(now);
+    }
+
+    @Test
+    @DisplayName("ensureUsable - 이미 폐기된 토큰이면 예외를 던진다")
+    void ensureUsable_revokedToken_throws() {
+        Instant now = Instant.parse("2026-07-30T00:00:00Z");
+        MemberRefreshToken refreshToken = createRefreshToken(now, now.plusSeconds(3600));
+        Instant revokedAt = now.minusSeconds(10);
+        refreshToken.revoke(revokedAt);
+
+        assertThatThrownBy(() -> refreshToken.ensureUsable(now))
+                .isInstanceOf(UnusableRefreshTokenException.class);
+    }
+
+    @Test
+    @DisplayName("ensureUsable - 만료됐고 이미 폐기된 토큰은 폐기 시각을 덮어쓰지 않는다")
+    void ensureUsable_expiredAndRevoked_keepsOriginalRevokedAt() {
+        Instant now = Instant.parse("2026-07-30T00:00:00Z");
+        MemberRefreshToken refreshToken = createRefreshToken(
+                now.minusSeconds(120), now.minusSeconds(60));
+        Instant originalRevokedAt = now.minusSeconds(30);
+        refreshToken.revoke(originalRevokedAt);
+
+        assertThatThrownBy(() -> refreshToken.ensureUsable(now))
+                .isInstanceOf(UnusableRefreshTokenException.class);
+
+        // revoked 를 먼저 검사하므로 기존 폐기 시각이 보존된다.
+        assertThat(refreshToken.getRevokedAt()).isEqualTo(originalRevokedAt);
     }
 
     private MemberRefreshToken createRefreshToken(Instant issuedAt, Instant expiresAt) {

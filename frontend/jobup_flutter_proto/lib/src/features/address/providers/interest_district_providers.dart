@@ -5,7 +5,7 @@ import '../../auth/auth_session.dart';
 import '../data/http_interest_district_repository.dart';
 import '../data/interest_district_repository.dart';
 import '../data/mock_interest_district_repository.dart';
-import '../models/address.dart';
+import '../models/district_option.dart';
 import '../models/interest_district.dart';
 
 final currentMemberIdProvider = Provider<int?>(
@@ -16,7 +16,7 @@ final currentMemberIdProvider = Provider<int?>(
 final interestDistrictRepositoryProvider = Provider<InterestDistrictRepository>(
   (ref) {
     final config = ref.watch(appConfigProvider);
-    if (config.useMockInterestFeed) {
+    if (config.useMockInterestDistricts || config.useMockInterestFeed) {
       return MockInterestDistrictRepository();
     }
     return HttpInterestDistrictRepository(
@@ -47,8 +47,13 @@ class InterestDistrictActionController extends AsyncNotifier<void> {
   @override
   Future<void> build() async {}
 
-  Future<void> add(AddressSuggestion address) async {
+  Future<void> add(DistrictOption district) async {
+    await addAll([district]);
+  }
+
+  Future<void> addAll(List<DistrictOption> districts) async {
     if (state.isLoading) return;
+    if (districts.isEmpty) return;
 
     final memberId = ref.read(currentMemberIdProvider);
     if (memberId == null) {
@@ -61,9 +66,13 @@ class InterestDistrictActionController extends AsyncNotifier<void> {
 
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
-      await ref
-          .read(interestDistrictRepositoryProvider)
-          .addInterestDistrict(memberId: memberId, address: address);
+      final repository = ref.read(interestDistrictRepositoryProvider);
+      for (final district in districts) {
+        await repository.addInterestDistrict(
+          memberId: memberId,
+          district: district,
+        );
+      }
       ref.invalidate(interestDistrictListProvider);
       await ref.read(interestDistrictListProvider.future);
     });

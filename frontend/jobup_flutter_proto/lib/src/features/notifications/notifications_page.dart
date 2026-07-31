@@ -38,20 +38,24 @@ class _NotificationsPageState extends State<NotificationsPage> {
     final accent = accepted ? _acceptedAccent : _pendingAccent;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
+      padding: AppSizing.pagePadding,
       children: [
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  '놓치면 안 되는 소식',
-                  style: TextStyle(color: blue, fontWeight: FontWeight.w800),
-                ),
-                Text('알림', style: Theme.of(context).textTheme.headlineLarge),
-              ],
+            // 글꼴을 키우면 좁은 화면(320px)에서 제목과 버튼이 부딪힌다.
+            // 버튼은 온전히 두고 제목이 남는 폭만 쓰게 한다.
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    '놓치면 안 되는 소식',
+                    style: TextStyle(color: blue, fontWeight: FontWeight.w800),
+                  ),
+                  Text('알림', style: Theme.of(context).textTheme.headlineLarge),
+                ],
+              ),
             ),
             TextButton(
               onPressed: () {
@@ -67,7 +71,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
         Card(
           color: surface,
           child: Padding(
-            padding: const EdgeInsets.all(18),
+            padding: const EdgeInsets.all(AppSizing.cardPadding),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

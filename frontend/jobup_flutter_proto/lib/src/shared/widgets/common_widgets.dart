@@ -91,8 +91,7 @@ class SimpleSchedule extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Card(
     child: ListTile(
-      contentPadding: const EdgeInsets.all(14),
-      leading: CircleAvatar(
+      leading:CircleAvatar(
         backgroundColor: blueSoft,
         child: Text(
           day,
@@ -128,8 +127,7 @@ class NotificationTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Card(
     child: ListTile(
-      contentPadding: const EdgeInsets.all(14),
-      leading: CircleAvatar(
+      leading:CircleAvatar(
         backgroundColor: blueSoft,
         child: Icon(icon, color: blue),
       ),

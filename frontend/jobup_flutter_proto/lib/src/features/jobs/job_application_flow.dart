@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,77 +7,263 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/app_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/common_widgets.dart';
+import '../ai/data/voice_recorder.dart';
+import '../ai/providers/stt_providers.dart';
 import 'models/job.dart';
 import 'models/job_application.dart';
 import 'providers/job_application_providers.dart';
 import 'widgets/slot_number_badge.dart';
+import 'widgets/voice_assistant_mascot.dart';
+import 'widgets/voice_record_button.dart';
 
 Future<void> showVoiceSheet(
   BuildContext context,
   VoidCallback applyFilter,
 ) async {
-  var listening = false;
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (context) => StatefulBuilder(
-      builder: (context, setSheetState) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                '일자리 도우미',
-                style: TextStyle(color: blue, fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 5),
-              Text(
-                '어떤 일을 찾으세요?',
-                style: Theme.of(context).textTheme.headlineMedium,
-              ),
-              const SizedBox(height: 8),
-              const Text('편하게 말씀하거나, 아래 문장을 눌러도 돼요.'),
-              const SizedBox(height: 14),
-              ...[
-                '내일 오전에 3시간 일하고 싶어요',
-                '집에서 가까운 포장 일을 찾아줘',
-                '제가 신청할 수 있는 일만 보여줘',
-              ].map(
-                (text) => Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: OutlinedButton(
-                    onPressed: () {
-                      Navigator.pop(context);
-                      applyFilter();
-                    },
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(text),
-                    ),
+    builder: (context) => _VoiceSheetContent(applyFilter: applyFilter),
+  );
+}
+
+const voiceTranscriptKey = ValueKey<String>('voice-transcript');
+const voiceErrorKey = ValueKey<String>('voice-error');
+
+class _VoiceSheetContent extends ConsumerStatefulWidget {
+  const _VoiceSheetContent({required this.applyFilter});
+
+  final VoidCallback applyFilter;
+
+  @override
+  ConsumerState<_VoiceSheetContent> createState() => _VoiceSheetContentState();
+}
+
+class _VoiceSheetContentState extends ConsumerState<_VoiceSheetContent> {
+  VoiceAssistantState _assistantState = VoiceAssistantState.idle;
+  bool _isListening = false;
+  bool _isProcessing = false;
+  String? _transcript;
+  String? _errorMessage;
+
+  @override
+  void dispose() {
+    if (_isListening) {
+      unawaited(ref.read(voiceRecorderProvider).cancel());
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            '일자리 도우미',
+            style: TextStyle(color: blue, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            '어떤 일을 찾으세요?',
+            style: Theme.of(context).textTheme.headlineMedium,
+          ),
+          const SizedBox(height: 8),
+          const Text('편하게 말씀하거나, 아래 문장을 눌러도 돼요.'),
+          const SizedBox(height: 8),
+          Center(child: VoiceAssistantMascot(state: _assistantState)),
+          if (kDebugMode) ...[
+            const SizedBox(height: 8),
+            _VoiceAssistantPreview(
+              selectedState: _assistantState,
+              onSelected: (state) => setState(() => _assistantState = state),
+            ),
+          ],
+          if (_transcript case final transcript?) ...[
+            const SizedBox(height: 12),
+            Semantics(
+              liveRegion: true,
+              label: '음성 인식 결과: $transcript',
+              child: Card(
+                key: voiceTranscriptKey,
+                color: blueSoft,
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(Icons.format_quote, color: blue),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          transcript,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
-              const SizedBox(height: 8),
-              FilledButton.icon(
-                onPressed: () => setSheetState(() => listening = !listening),
-                icon: Icon(listening ? Icons.graphic_eq : Icons.mic),
-                label: Text(listening ? '듣고 있어요…' : '눌러서 말하기'),
-              ),
-              const SizedBox(height: 8),
-              const Center(
-                child: Text(
-                  '말씀하신 내용은 일자리를 찾는 데만 사용해요.',
-                  style: TextStyle(fontSize: 12, color: muted),
+            ),
+          ],
+          if (_errorMessage case final errorMessage?) ...[
+            const SizedBox(height: 12),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                errorMessage,
+                key: voiceErrorKey,
+                style: const TextStyle(
+                  color: Color(0xFF9C2F20),
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-            ],
+            ),
+          ],
+          const SizedBox(height: 12),
+          ...[
+            '내일 오전에 3시간 일하고 싶어요',
+            '집에서 가까운 포장 일을 찾아줘',
+            '제가 신청할 수 있는 일만 보여줘',
+          ].map(
+            (text) => Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: OutlinedButton(
+                onPressed: _isListening || _isProcessing
+                    ? null
+                    : () {
+                        Navigator.pop(context);
+                        widget.applyFilter();
+                      },
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(text),
+                ),
+              ),
+            ),
           ),
-        ),
+          const SizedBox(height: 8),
+          VoiceRecordButton(
+            isListening: _isListening,
+            isProcessing: _isProcessing,
+            onPressed: _isProcessing ? null : _toggleRecording,
+          ),
+          const SizedBox(height: 8),
+          const Center(
+            child: Text(
+              '말씀하신 내용은 일자리를 찾는 데만 사용해요.',
+              style: TextStyle(fontSize: 12, color: muted),
+            ),
+          ),
+        ],
       ),
     ),
+  );
+
+  Future<void> _toggleRecording() =>
+      _isListening ? _stopAndTranscribe() : _startRecording();
+
+  Future<void> _startRecording() async {
+    setState(() {
+      _isProcessing = true;
+      _transcript = null;
+      _errorMessage = null;
+    });
+    try {
+      final recorder = ref.read(voiceRecorderProvider);
+      await recorder.start();
+      if (!mounted) {
+        await recorder.cancel();
+        return;
+      }
+      setState(() {
+        _isListening = true;
+        _assistantState = VoiceAssistantState.listening;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      _showRecordingError(error);
+    } finally {
+      if (mounted) setState(() => _isProcessing = false);
+    }
+  }
+
+  Future<void> _stopAndTranscribe() async {
+    setState(() {
+      _isListening = false;
+      _isProcessing = true;
+      _assistantState = VoiceAssistantState.searching;
+      _errorMessage = null;
+    });
+    try {
+      final audio = await ref.read(voiceRecorderProvider).stop();
+      final result = await ref.read(sttRepositoryProvider).transcribe(audio);
+      if (!mounted) return;
+      setState(() {
+        _transcript = result.text;
+        _assistantState = VoiceAssistantState.answering;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      _showRecordingError(error);
+    } finally {
+      if (mounted) setState(() => _isProcessing = false);
+    }
+  }
+
+  void _showRecordingError(Object error) {
+    setState(() {
+      _isListening = false;
+      _assistantState = VoiceAssistantState.apology;
+      _errorMessage = switch (error) {
+        MicrophonePermissionDeniedException() =>
+          '음성 입력을 사용하려면 마이크 권한을 허용해 주세요.',
+        EmptyRecordingException() => '녹음된 음성이 없습니다. 다시 눌러 말씀해 주세요.',
+        _ => '음성을 글로 바꾸지 못했어요. 잠시 후 다시 시도해 주세요.',
+      };
+    });
+  }
+}
+
+class _VoiceAssistantPreview extends StatelessWidget {
+  const _VoiceAssistantPreview({
+    required this.selectedState,
+    required this.onSelected,
+  });
+
+  final VoiceAssistantState selectedState;
+  final ValueChanged<VoiceAssistantState> onSelected;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        '모션 미리보기',
+        style: Theme.of(context).textTheme.labelLarge?.copyWith(color: muted),
+      ),
+      const SizedBox(height: 6),
+      Wrap(
+        spacing: 6,
+        runSpacing: 6,
+        children: VoiceAssistantState.values
+            .map(
+              (state) => ChoiceChip(
+                key: state.previewKey,
+                label: Text(state.previewLabel),
+                selected: state == selectedState,
+                showCheckmark: false,
+                visualDensity: VisualDensity.compact,
+                onSelected: (_) => onSelected(state),
+              ),
+            )
+            .toList(),
+      ),
+    ],
   );
 }
 

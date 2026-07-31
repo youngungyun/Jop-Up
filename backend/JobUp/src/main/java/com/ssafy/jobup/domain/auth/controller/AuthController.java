@@ -1,10 +1,17 @@
 package com.ssafy.jobup.domain.auth.controller;
 
-import com.ssafy.jobup.domain.auth.dto.request.*;
-import com.ssafy.jobup.domain.auth.dto.response.*;
-import com.ssafy.jobup.domain.auth.exception.MemberNotFoundException;
-import com.ssafy.jobup.domain.auth.oauth.exception.OAuthException;
-import com.ssafy.jobup.domain.auth.service.AuthService;
+import com.ssafy.jobup.domain.auth.dto.request.LoginRequest;
+import com.ssafy.jobup.domain.auth.dto.request.LogoutRequest;
+import com.ssafy.jobup.domain.auth.dto.request.RefreshRequest;
+import com.ssafy.jobup.domain.auth.dto.request.SignupRequest;
+import com.ssafy.jobup.domain.auth.dto.request.VerifyRequest;
+import com.ssafy.jobup.domain.auth.dto.response.LoginResponse;
+import com.ssafy.jobup.domain.auth.dto.response.RefreshResponse;
+import com.ssafy.jobup.domain.auth.dto.response.SignupResponse;
+import com.ssafy.jobup.domain.auth.dto.response.VerifyResponse;
+import com.ssafy.jobup.domain.auth.service.AuthSessionService;
+import com.ssafy.jobup.domain.auth.service.OAuthLoginService;
+import com.ssafy.jobup.domain.auth.service.OAuthSignupService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -19,7 +26,9 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class AuthController {
 
-    private final AuthService authService;
+    private final OAuthLoginService loginService;
+    private final OAuthSignupService signupService;
+    private final AuthSessionService sessionService;
 
     @Operation(summary = "OAuth 로그인",
             description = """
@@ -31,9 +40,8 @@ public class AuthController {
             @ApiResponse(responseCode = "404", description = "존재하지 않는 회원")
     })
     @PostMapping("/login")
-    public LoginResponse oAuthLogin(@RequestBody LoginRequest request)
-    throws MemberNotFoundException {
-        return authService.login(request);
+    public LoginResponse oAuthLogin(@RequestBody LoginRequest request) {
+        return loginService.login(request);
     }
 
     @Operation(summary = "OAuth 토큰 검증하여 회원가입 여부 결정")
@@ -43,19 +51,19 @@ public class AuthController {
     })
     @PostMapping("/signup/verify")
     public VerifyResponse oAuthVerify(@RequestBody VerifyRequest request) {
-        return authService.verify(request);
+        return signupService.verify(request);
     }
 
     @Operation(summary = "OAuth 회원가입")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "회원가입 성공"),
-            @ApiResponse(responseCode = "409", description = "이미 존재하는 전화번호")
+            @ApiResponse(responseCode = "401", description = "유효하지 않은 signup token"),
+            @ApiResponse(responseCode = "409", description = "이미 가입된 회원")
     })
     @PostMapping("/signup")
     @ResponseStatus(HttpStatus.CREATED)
-    public SignupResponse oAuthSignUp(@RequestBody SignupRequest request)
-    throws OAuthException {
-        return authService.signup(request);
+    public SignupResponse oAuthSignUp(@RequestBody SignupRequest request) {
+        return signupService.signup(request);
     }
 
     @Operation(summary = "액세스 토큰 재발급",
@@ -66,16 +74,19 @@ public class AuthController {
     })
     @PostMapping("/refresh")
     public RefreshResponse refresh(@RequestBody RefreshRequest request) {
-        return authService.refresh(request);
+        return sessionService.refresh(request);
     }
 
-    @Operation(description = "로그아웃")
+    @Operation(summary = "로그아웃",
+            description = "리프레시 토큰을 폐기하여 재발급을 차단한다.")
     @ApiResponses({
             @ApiResponse(responseCode = "204", description = "로그아웃 처리 완료")
     })
     @PostMapping("/logout")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void logout(@RequestBody LogoutRequest request) {
-        authService.logout(request);
+        sessionService.logout(request);
     }
+
+
 }

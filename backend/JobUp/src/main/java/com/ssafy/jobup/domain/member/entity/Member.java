@@ -51,4 +51,8 @@ public class Member extends BaseEntity {
     public void assignOAuthAccount(OAuthAccount oAuthAccount) {
         this.oAuthAccount = oAuthAccount;
     }
+
+    public void changeName(String name) {
+        this.name = name;
+    }
 }

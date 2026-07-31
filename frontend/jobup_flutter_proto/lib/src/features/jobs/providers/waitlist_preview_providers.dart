@@ -9,19 +9,24 @@ final waitlistPreviewRepositoryProvider = Provider<WaitlistPreviewRepository>(
   name: 'waitlistPreviewRepositoryProvider',
 );
 
-final waitlistPreviewProvider =
-    AsyncNotifierProvider<WaitlistPreviewController, WaitlistPreview?>(
-      WaitlistPreviewController.new,
-      name: 'waitlistPreviewProvider',
+/// 대기 중인 신청 전부. 근무일이 빠른 순으로 정렬해서 내려준다.
+///
+/// 화면이 좌우로 넘겨 보는 형태라 순서가 매번 같아야 한다. 서버 응답 순서를
+/// 그대로 쓰면 새로고침할 때마다 카드가 뒤바뀔 수 있다.
+final waitlistPreviewsProvider =
+    AsyncNotifierProvider<WaitlistPreviewsController, List<WaitlistPreview>>(
+      WaitlistPreviewsController.new,
+      name: 'waitlistPreviewsProvider',
     );
 
-class WaitlistPreviewController extends AsyncNotifier<WaitlistPreview?> {
+class WaitlistPreviewsController extends AsyncNotifier<List<WaitlistPreview>> {
   bool _isAccepting = false;
 
   @override
-  Future<WaitlistPreview?> build() {
+  Future<List<WaitlistPreview>> build() async {
     final repository = ref.watch(waitlistPreviewRepositoryProvider);
-    return repository.getWaitlistPreview();
+    final previews = await repository.getWaitlistPreviews();
+    return _sortedByWorkDate(previews);
   }
 
   Future<void> refresh() {
@@ -29,15 +34,20 @@ class WaitlistPreviewController extends AsyncNotifier<WaitlistPreview?> {
     return future;
   }
 
-  Future<bool> acceptOffer() async {
+  Future<bool> acceptOffer(String id) async {
     final current = state.value;
-    if (_isAccepting || current == null || !current.canAccept) return false;
+    if (_isAccepting || current == null) return false;
+
+    final target = current.where((preview) => preview.id == id).firstOrNull;
+    if (target == null || !target.canAccept) return false;
 
     _isAccepting = true;
     try {
       final repository = ref.read(waitlistPreviewRepositoryProvider);
-      await repository.acceptOffer();
-      state = const AsyncData(null);
+      await repository.acceptOffer(id);
+      state = AsyncData(
+        List.unmodifiable(current.where((preview) => preview.id != id)),
+      );
       return true;
     } catch (error, stackTrace) {
       state = AsyncError(error, stackTrace);
@@ -46,4 +56,30 @@ class WaitlistPreviewController extends AsyncNotifier<WaitlistPreview?> {
       _isAccepting = false;
     }
   }
+}
+
+/// 근무일이 빠른 순. 날짜를 모르는 항목은 뒤로 보낸다.
+List<WaitlistPreview> _sortedByWorkDate(List<WaitlistPreview> previews) {
+  final sorted = [...previews]
+    ..sort((a, b) {
+      final left = a.startAt;
+      final right = b.startAt;
+      if (left == null && right == null) return 0;
+      if (left == null) return 1;
+      if (right == null) return -1;
+      return left.compareTo(right);
+    });
+  return List.unmodifiable(sorted);
+}
+
+/// 띠가 대표로 내세울 한 건.
+///
+/// 자리가 난 신청을 먼저 고른다. 수락 창이 짧아서, 근무일이 늦더라도 지금
+/// 처리해야 하는 쪽이 우선이다. 그다음은 근무일이 빠른 순.
+WaitlistPreview? mostUrgentWaitlist(List<WaitlistPreview> previews) {
+  if (previews.isEmpty) return null;
+  return previews.firstWhere(
+    (preview) => preview.canAccept,
+    orElse: () => previews.first,
+  );
 }

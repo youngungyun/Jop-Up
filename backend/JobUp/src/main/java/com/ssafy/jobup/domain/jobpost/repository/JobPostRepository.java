@@ -24,6 +24,11 @@ public interface JobPostRepository extends JpaRepository<JobPost, Long> {
     List<JobPost> findBySigunguCodeAndStatusAndApplicationDeadlineAfterOrderByWorkStartAtAsc(
             String sigunguCode, JobPostStatus status, LocalDateTime now);
 
+    // 구직자 피드(F08): 여러 시군구(회원의 관심구역 전체)를 IN 절로 한 번에 조회.
+    // 필터·정렬 조건은 위 단일 시군구 조회와 동일하다.
+    List<JobPost> findBySigunguCodeInAndStatusAndApplicationDeadlineAfterOrderByWorkStartAtAsc(
+            List<String> sigunguCodes, JobPostStatus status, LocalDateTime now);
+
     // 구인자 관리(F05): 본인이 올린 공고 전부를 최근 등록 순으로.
     // 구직자 목록과 달리 걸러내지 않는다 — 마감·취소된 공고도 관리 화면엔 보여야 한다.
     List<JobPost> findByEmployerIdOrderByCreatedAtDesc(Long employerId);
