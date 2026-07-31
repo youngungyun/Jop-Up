@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/app_router.dart';
 import '../../core/theme/app_theme.dart';
 import 'providers/certificate_providers.dart';
-import 'providers/profile_providers.dart';
+import 'providers/introduction_providers.dart';
 import 'providers/work_experience_providers.dart';
 import 'widgets/resume_module.dart';
 
@@ -16,14 +16,16 @@ class ResumePage extends ConsumerWidget {
     final workExperiences = ref.watch(workExperienceProvider).value ?? [];
     final workExperienceDetail = workExperiences.isEmpty
         ? '아직 등록된 경력이 없어요. 눌러서 추가해 보세요.'
-        : workExperiences.map((e) => '${e.title} ${e.period}').join(' · ');
+        : workExperiences
+              .map((e) => '${e.details} ${e.periodLabel}')
+              .join(' · ');
 
     final certificates = ref.watch(certificateProvider).value ?? [];
     final certificateDetail = certificates.isEmpty
         ? '지게차·조리사 같은 자격증이 있으면 등록해 보세요.'
         : certificates.map((c) => c.name).join(' · ');
 
-    final introduction = ref.watch(profileProvider).value?.introduction ?? '';
+    final introduction = ref.watch(introductionProvider).value ?? '';
     final introductionDetail = introduction.isEmpty
         ? '구인자에게 보이는 짧은 소개예요. 안 쓰셔도 신청에 지장 없어요.'
         : introduction;

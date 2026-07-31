@@ -36,7 +36,7 @@ void main() {
     expect(find.text('지게차운전기능사 …'), findsOneWidget);
     expect(find.text('요양보호사'), findsNothing);
     expect(find.text('전기기능사'), findsNothing);
-    expect(find.text('눌러서 4개 모두 보기'), findsOneWidget);
+    expect(find.text('모두 보기'), findsOneWidget);
   });
 
   testWidgets('카드를 누르면 바텀시트에서 모든 항목을 확인하고 닫을 수 있다', (tester) async {
