@@ -1,22 +1,23 @@
-package com.ssafy.jobup.domain.attendance.service;
+package com.ssafy.jobup.domain.attendance.code.service;
 
 import com.ssafy.jobup.domain.attendance.code.entity.AttendanceCode;
 import com.ssafy.jobup.domain.attendance.code.entity.CodeType;
+import com.ssafy.jobup.domain.attendance.code.exception.InvalidAttendanceCodeException;
 import com.ssafy.jobup.domain.attendance.generator.CodeGenerator;
-import com.ssafy.jobup.domain.attendance.repository.AttendanceCodeRepository;
+import com.ssafy.jobup.domain.attendance.code.repository.AttendanceCodeRepository;
 import com.ssafy.jobup.domain.jobpost.entity.JobPost;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Arrays;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
 public class AttendanceCodeService {
 
     private final CodeGenerator codeGenerator;
-    private final AttendanceCodeRepository attendanceCodeRepository;
+    private final AttendanceCodeRepository codeRepository;
 
     /**
      * 해당 공고 및 출근콰 퇴근 코드를 생성하여 DB에 저장
@@ -31,6 +32,14 @@ public class AttendanceCodeService {
         saveAttendanceCodes(checkInCode, checkOutCode);
     }
 
+    public AttendanceCode getByCode(String code) throws InvalidAttendanceCodeException {
+        var attendanceCode = codeRepository.findByCode(code)
+                                           .orElseThrow(() -> new InvalidAttendanceCodeException(code));
+        if (attendanceCode.getRevokedAt() != null) {
+            throw new InvalidAttendanceCodeException(code);
+        }
+        return attendanceCode;
+    }
     private AttendanceCode createAttendanceCode(JobPost jobPost, CodeType codeType) {
         String code = codeGenerator.generate();
 
@@ -41,11 +50,8 @@ public class AttendanceCodeService {
                 .build();
     }
 
-    private void saveAttendanceCodes(AttendanceCode... codes) {
-        attendanceCodeRepository.saveAll(Arrays.asList(codes));
+    private void saveAttendanceCodes(AttendanceCode checkInCode, AttendanceCode checkOutCode) {
+        codeRepository.saveAll(List.of(checkInCode, checkOutCode));
     }
 
-    // TODO: 근로자 확정시 `attendance_record` 테이블에 저장
-
-    // TODO: QR 스캔시 출/퇴근 처리
 }

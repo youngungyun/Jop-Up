@@ -1,4 +1,4 @@
-package com.ssafy.jobup.domain.attendance.entity;
+package com.ssafy.jobup.domain.attendance.record.entity;
 
 public enum AttendanceStatus {
     NOT_STARTED,
