@@ -5,6 +5,7 @@ import com.ssafy.jobup.domain.attendance.exception.AttendanceAlreadyCompletedExc
 import com.ssafy.jobup.domain.attendance.exception.AttendanceNoShowException;
 import com.ssafy.jobup.domain.attendance.exception.AttendanceNotCheckedInException;
 import com.ssafy.jobup.domain.attendance.exception.AttendanceRecordNotFoundException;
+import com.ssafy.jobup.domain.attendance.exception.InvalidAttendanceTimeException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -68,6 +69,17 @@ public class AttendanceExceptionHandler {
         );
         problem.setTitle("Marked As No-Show");
         problem.setProperty("errorCode", "MARKED_NO_SHOW");
+        return problem;
+    }
+
+    // 근무 시작/종료 시각 기준 유효 시간대를 벗어난 출/퇴근 시도 → 400
+    @ExceptionHandler(InvalidAttendanceTimeException.class)
+    public ProblemDetail handleInvalidAttendanceTime(InvalidAttendanceTimeException exception) {
+        var problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.BAD_REQUEST, exception.getMessage()
+        );
+        problem.setTitle("Invalid Attendance Time");
+        problem.setProperty("errorCode", "INVALID_ATTENDANCE_TIME");
         return problem;
     }
 }

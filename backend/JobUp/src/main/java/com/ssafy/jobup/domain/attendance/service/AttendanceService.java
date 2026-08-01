@@ -1,4 +1,5 @@
 package com.ssafy.jobup.domain.attendance.service;
+import com.ssafy.jobup.domain.attendance.AttendanceTimeValidator;
 import com.ssafy.jobup.domain.attendance.code.entity.CodeType;
 import com.ssafy.jobup.domain.attendance.code.exception.InvalidAttendanceCodeException;
 import com.ssafy.jobup.domain.attendance.code.service.AttendanceCodeService;

@@ -1,5 +1,6 @@
 package com.ssafy.jobup.domain.attendance.record.service;
 
+import com.ssafy.jobup.domain.attendance.AttendanceTimeValidator;
 import com.ssafy.jobup.domain.attendance.exception.AttendanceRecordNotFoundException;
 import com.ssafy.jobup.domain.attendance.record.entity.AttendanceRecord;
 import com.ssafy.jobup.domain.attendance.record.repository.AttendanceRecordRepository;
@@ -10,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 
 import static com.ssafy.jobup.domain.attendance.record.entity.AttendanceStatus.COMPLETED;
@@ -22,6 +24,7 @@ public class AttendanceRecordService {
     private final AttendanceRecordRepository recordRepository;
     private final MemberRepository memberRepository;
     private final Clock clock;
+    private final AttendanceTimeValidator timeValidator;
 
     /**
      * 근로자 확정 시 출퇴근 기록 레코드 DB에 저장
@@ -49,7 +52,11 @@ public class AttendanceRecordService {
     @Transactional
     public AttendanceRecord checkIn(Long workerId, Long jobPostId) {
         var attendanceRecord = getByWorkerIdAndJobPostId(workerId, jobPostId);
-        return attendanceRecord.checkIn(clock.instant());
+        Instant now = clock.instant();
+
+        timeValidator.isValidCheckIn(attendanceRecord.getJobPost().getWorkStartAt(), now);
+
+        return attendanceRecord.checkIn(now);
     }
 
     /**
@@ -61,7 +68,11 @@ public class AttendanceRecordService {
     @Transactional
     public AttendanceRecord checkOut(Long workerId, Long jobPostId) {
         var attendanceRecord = getByWorkerIdAndJobPostId(workerId, jobPostId);
-        return attendanceRecord.checkOut(clock.instant());
+        Instant now = clock.instant();
+
+        timeValidator.isValidCheckOut(attendanceRecord.getJobPost().getWorkEndAt(), now);
+
+        return attendanceRecord.checkOut(now);
     }
 
     private AttendanceRecord getByWorkerIdAndJobPostId(Long workerId, Long jobPostId) throws
