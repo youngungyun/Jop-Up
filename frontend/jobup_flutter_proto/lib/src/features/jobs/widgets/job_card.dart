@@ -38,11 +38,16 @@ class JobCard extends StatelessWidget {
                 // 금액을 키운 만큼 좁은 화면(320px)에서 오른쪽 정보와 부딪힌다.
                 // 남는 폭만 쓰도록 두고, 모자라면 줄바꿈하게 한다.
                 Expanded(
-                  child: Text(
-                    job.pay,
-                    style: const TextStyle(
-                      fontSize: 25,
-                      fontWeight: FontWeight.w900,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      job.pay,
+                      maxLines: 1,
+                      style: const TextStyle(
+                        fontSize: 25,
+                        fontWeight: FontWeight.w900,
+                      ),
                     ),
                   ),
                 ),

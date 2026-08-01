@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'models/work_experience.dart';
@@ -13,13 +14,13 @@ class WorkExperiencePage extends ConsumerStatefulWidget {
 
 class _WorkExperiencePageState extends ConsumerState<WorkExperiencePage> {
   final _formKey = GlobalKey<FormState>();
-  final _titleController = TextEditingController();
-  final _periodController = TextEditingController();
+  final _detailsController = TextEditingController();
+  final _workMonthController = TextEditingController();
 
   @override
   void dispose() {
-    _titleController.dispose();
-    _periodController.dispose();
+    _detailsController.dispose();
+    _workMonthController.dispose();
     super.dispose();
   }
 
@@ -28,11 +29,11 @@ class _WorkExperiencePageState extends ConsumerState<WorkExperiencePage> {
     ref
         .read(workExperienceProvider.notifier)
         .add(
-          title: _titleController.text.trim(),
-          period: _periodController.text.trim(),
+          details: _detailsController.text.trim(),
+          workMonth: int.parse(_workMonthController.text.trim()),
         );
-    _titleController.clear();
-    _periodController.clear();
+    _detailsController.clear();
+    _workMonthController.clear();
   }
 
   @override
@@ -80,8 +81,8 @@ class _WorkExperiencePageState extends ConsumerState<WorkExperiencePage> {
           ...items.map(
             (item) => Card(
               child: ListTile(
-                title: Text(item.title),
-                subtitle: Text(item.period),
+                title: Text(item.details),
+                subtitle: Text(item.periodLabel),
                 trailing: IconButton(
                   tooltip: '삭제',
                   icon: const Icon(Icons.delete_outline),
@@ -101,7 +102,7 @@ class _WorkExperiencePageState extends ConsumerState<WorkExperiencePage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               TextFormField(
-                controller: _titleController,
+                controller: _detailsController,
                 decoration: const InputDecoration(labelText: '한 일 (예: 마트 진열)'),
                 autovalidateMode: AutovalidateMode.onUserInteraction,
                 validator: (value) => (value == null || value.trim().isEmpty)
@@ -110,12 +111,16 @@ class _WorkExperiencePageState extends ConsumerState<WorkExperiencePage> {
               ),
               const SizedBox(height: 12),
               TextFormField(
-                controller: _periodController,
-                decoration: const InputDecoration(labelText: '기간 (예: 3년)'),
+                controller: _workMonthController,
+                decoration: const InputDecoration(
+                  labelText: '얼마나 하셨어요? (개월 수)',
+                  helperText: '예: 3년이면 36',
+                  suffixText: '개월',
+                ),
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 autovalidateMode: AutovalidateMode.onUserInteraction,
-                validator: (value) => (value == null || value.trim().isEmpty)
-                    ? '기간을 입력해 주세요.'
-                    : null,
+                validator: _validateWorkMonth,
               ),
               const SizedBox(height: 16),
               FilledButton(
@@ -128,4 +133,13 @@ class _WorkExperiencePageState extends ConsumerState<WorkExperiencePage> {
       ],
     );
   }
+}
+
+String? _validateWorkMonth(String? value) {
+  final text = value?.trim() ?? '';
+  if (text.isEmpty) return '얼마나 하셨는지 입력해 주세요.';
+
+  final months = int.tryParse(text);
+  if (months == null || months <= 0) return '1개월 이상으로 입력해 주세요.';
+  return null;
 }

@@ -97,6 +97,10 @@ class _InterestDistrictApiClient implements ApiClient {
   }
 
   @override
+  Future<ApiResponse> patch(String path, {Object? body}) =>
+      throw UnimplementedError();
+
+  @override
   Future<ApiResponse> delete(String path, {Object? body}) async {
     lastMethod = 'DELETE';
     lastPath = path;

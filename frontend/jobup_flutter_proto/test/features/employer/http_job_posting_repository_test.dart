@@ -44,6 +44,24 @@ void main() {
     );
     expect(apiClient.postBody, isNull);
   });
+
+  test('공고 수정 API에는 employerId를 제외한 전체 공고 정보를 보낸다', () async {
+    final apiClient = _JobPostingApiClient();
+    final repository = HttpJobPostingRepository(
+      apiClient: apiClient,
+      employerId: 1,
+    );
+
+    final updated = await repository.updateJobPosting(
+      '10',
+      _draftWithSelectedAddress(),
+    );
+
+    expect(apiClient.putBody, isNot(contains('employerId')));
+    expect(apiClient.putBody, containsPair('bcode', '2920011000'));
+    expect(updated.id, '10');
+    expect(updated.canEdit, isTrue);
+  });
 }
 
 JobPostingDraft _draftWithSelectedAddress() => JobPostingDraft(
@@ -77,6 +95,7 @@ JobPostingDraft _draftWithoutAddressCodes() => JobPostingDraft(
 
 class _JobPostingApiClient implements ApiClient {
   Map<String, Object?>? postBody;
+  Map<String, Object?>? putBody;
 
   @override
   Future<ApiResponse> post(String path, {Object? body}) async {
@@ -105,8 +124,13 @@ class _JobPostingApiClient implements ApiClient {
         'workEndAt': '2026-08-01T14:00:00',
         'addressBase': '광주광역시 광산구 하남산단6번로 100',
         'addressDetail': null,
+        'bcode': '2920011000',
+        'sigunguCode': '29200',
+        'sido': '광주광역시',
+        'sigungu': '광산구',
         'pay': 60000,
         'recruitCount': 2,
+        'applicationDeadline': '2026-07-31T18:00:00',
         'status': 'OPEN',
       },
       headers: {},
@@ -114,10 +138,21 @@ class _JobPostingApiClient implements ApiClient {
   }
 
   @override
+  Future<ApiResponse> patch(String path, {Object? body}) =>
+      throw UnimplementedError();
+
+  @override
   Future<ApiResponse> delete(String path, {Object? body}) =>
       throw UnimplementedError();
 
   @override
-  Future<ApiResponse> put(String path, {Object? body}) =>
-      throw UnimplementedError();
+  Future<ApiResponse> put(String path, {Object? body}) async {
+    expect(path, '/api/job-posts/10');
+    putBody = body as Map<String, Object?>;
+    return const ApiResponse(
+      statusCode: HttpStatus.noContent,
+      data: null,
+      headers: {},
+    );
+  }
 }

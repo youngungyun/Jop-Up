@@ -13,6 +13,8 @@ abstract interface class ApiClient {
 
   Future<ApiResponse> put(String path, {Object? body});
 
+  Future<ApiResponse> patch(String path, {Object? body});
+
   Future<ApiResponse> delete(String path, {Object? body});
 }
 
@@ -112,6 +114,11 @@ class HttpApiClient implements ApiClient {
   @override
   Future<ApiResponse> put(String path, {Object? body}) {
     return _send('PUT', path, body: body);
+  }
+
+  @override
+  Future<ApiResponse> patch(String path, {Object? body}) {
+    return _send('PATCH', path, body: body);
   }
 
   @override

@@ -1,12 +1,12 @@
 import '../models/work_experience.dart';
 import 'work_experience_repository.dart';
 
-/// 경력 API 연동 전까지 사용하는 메모리 Mock 구현체.
+/// 위젯 테스트와 오프라인 개발에서 사용하는 메모리 Mock 구현체.
 class MockWorkExperienceRepository implements WorkExperienceRepository {
   int _nextId = 3;
   final List<WorkExperience> _items = [
-    const WorkExperience(id: '1', title: '마트 진열', period: '3년'),
-    const WorkExperience(id: '2', title: '식품 포장', period: '2년'),
+    const WorkExperience(id: 1, details: '마트 진열', workMonth: 36),
+    const WorkExperience(id: 2, details: '식품 포장', workMonth: 24),
   ];
 
   @override
@@ -15,16 +15,16 @@ class MockWorkExperienceRepository implements WorkExperienceRepository {
 
   @override
   Future<void> addWorkExperience({
-    required String title,
-    required String period,
+    required String details,
+    required int workMonth,
   }) async {
     _items.add(
-      WorkExperience(id: '${_nextId++}', title: title, period: period),
+      WorkExperience(id: _nextId++, details: details, workMonth: workMonth),
     );
   }
 
   @override
-  Future<void> removeWorkExperience(String id) async {
+  Future<void> removeWorkExperience(int id) async {
     _items.removeWhere((item) => item.id == id);
   }
 }

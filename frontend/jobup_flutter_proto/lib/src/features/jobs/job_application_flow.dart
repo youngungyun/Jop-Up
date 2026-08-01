@@ -12,6 +12,7 @@ import '../ai/providers/stt_providers.dart';
 import 'models/job.dart';
 import 'models/job_application.dart';
 import 'providers/job_application_providers.dart';
+import 'providers/job_providers.dart';
 import 'widgets/slot_number_badge.dart';
 import 'widgets/voice_assistant_mascot.dart';
 import 'widgets/voice_record_button.dart';
@@ -47,6 +48,12 @@ class _VoiceSheetContentState extends ConsumerState<_VoiceSheetContent> {
   String? _transcript;
   String? _errorMessage;
 
+  /// 듣는 동안 파형에 흘려보낼 마이크 입력 세기.
+  ///
+  /// 녹음을 시작할 때 한 번만 잡아 둔다. build마다 새로 만들면 구독이 끊겼다
+  /// 붙기를 반복해 파형이 끊긴다.
+  Stream<double>? _amplitudes;
+
   @override
   void dispose() {
     if (_isListening) {
@@ -73,7 +80,10 @@ class _VoiceSheetContentState extends ConsumerState<_VoiceSheetContent> {
             style: Theme.of(context).textTheme.headlineMedium,
           ),
           const SizedBox(height: 8),
-          const Text('편하게 말씀하거나, 아래 문장을 눌러도 돼요.'),
+          const Text(
+            '편하게 말씀하거나, 아래 문장을 눌러도 돼요.',
+            style: TextStyle(fontSize: 17, height: 1.4),
+          ),
           const SizedBox(height: 8),
           Center(child: VoiceAssistantMascot(state: _assistantState)),
           if (kDebugMode) ...[
@@ -101,7 +111,11 @@ class _VoiceSheetContentState extends ConsumerState<_VoiceSheetContent> {
                       Expanded(
                         child: Text(
                           transcript,
-                          style: const TextStyle(fontWeight: FontWeight.w700),
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            height: 1.4,
+                          ),
                         ),
                       ),
                     ],
@@ -119,7 +133,9 @@ class _VoiceSheetContentState extends ConsumerState<_VoiceSheetContent> {
                 key: voiceErrorKey,
                 style: const TextStyle(
                   color: Color(0xFF9C2F20),
-                  fontWeight: FontWeight.w700,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  height: 1.4,
                 ),
               ),
             ),
@@ -139,6 +155,13 @@ class _VoiceSheetContentState extends ConsumerState<_VoiceSheetContent> {
                         Navigator.pop(context);
                         widget.applyFilter();
                       },
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 60),
+                  textStyle: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: Text(text),
@@ -147,16 +170,22 @@ class _VoiceSheetContentState extends ConsumerState<_VoiceSheetContent> {
             ),
           ),
           const SizedBox(height: 8),
-          VoiceRecordButton(
-            isListening: _isListening,
-            isProcessing: _isProcessing,
-            onPressed: _isProcessing ? null : _toggleRecording,
+          // 주 버튼은 폭을 다 쓴다. 아래 문장 버튼들이 전폭인데 이것만 짧으면
+          // 가장 중요한 버튼이 되레 작아 보이고, 누를 자리도 좁아진다.
+          SizedBox(
+            width: double.infinity,
+            child: VoiceRecordButton(
+              isListening: _isListening,
+              isProcessing: _isProcessing,
+              amplitudes: _amplitudes,
+              onPressed: _isProcessing ? null : _toggleRecording,
+            ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           const Center(
             child: Text(
               '말씀하신 내용은 일자리를 찾는 데만 사용해요.',
-              style: TextStyle(fontSize: 12, color: muted),
+              style: TextStyle(fontSize: 14, color: muted),
             ),
           ),
         ],
@@ -183,6 +212,8 @@ class _VoiceSheetContentState extends ConsumerState<_VoiceSheetContent> {
       setState(() {
         _isListening = true;
         _assistantState = VoiceAssistantState.listening;
+        // 여러 번 구독해도 각자 값을 받도록 브로드캐스트로 감싼다.
+        _amplitudes = recorder.amplitudes.asBroadcastStream();
       });
     } catch (error) {
       if (!mounted) return;
@@ -198,6 +229,7 @@ class _VoiceSheetContentState extends ConsumerState<_VoiceSheetContent> {
       _isProcessing = true;
       _assistantState = VoiceAssistantState.searching;
       _errorMessage = null;
+      _amplitudes = null;
     });
     try {
       final audio = await ref.read(voiceRecorderProvider).stop();
@@ -218,6 +250,7 @@ class _VoiceSheetContentState extends ConsumerState<_VoiceSheetContent> {
   void _showRecordingError(Object error) {
     setState(() {
       _isListening = false;
+      _amplitudes = null;
       _assistantState = VoiceAssistantState.apology;
       _errorMessage = switch (error) {
         MicrophonePermissionDeniedException() =>
@@ -267,72 +300,169 @@ class _VoiceAssistantPreview extends StatelessWidget {
   );
 }
 
-Future<void> showJobSheet(BuildContext context, Job job) async {
+Future<void> showJobSheet(BuildContext context, String jobId) async {
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (context) => SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              '신청 전에 확인해요',
-              style: TextStyle(color: blue, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 5),
-            Text(job.title, style: Theme.of(context).textTheme.headlineMedium),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
+    builder: (context) => _JobDetailSheet(jobId: jobId),
+  );
+}
+
+class _JobDetailSheet extends ConsumerStatefulWidget {
+  const _JobDetailSheet({required this.jobId});
+
+  final String jobId;
+
+  @override
+  ConsumerState<_JobDetailSheet> createState() => _JobDetailSheetState();
+}
+
+class _JobDetailSheetState extends ConsumerState<_JobDetailSheet> {
+  late Future<Job> _jobFuture = _load();
+
+  Future<Job> _load() => ref.read(jobRepositoryProvider).getJob(widget.jobId);
+
+  void _retry() {
+    final nextRequest = _load();
+    setState(() {
+      _jobFuture = nextRequest;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    child: FutureBuilder<Job>(
+      future: _jobFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: 48),
+            child: Center(child: CircularProgressIndicator()),
+          );
+        }
+        if (snapshot.hasError || !snapshot.hasData) {
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Chip(label: Text(job.day)),
-                Chip(
-                  avatar: const Icon(Icons.people_outline, size: 18),
-                  label: Text(job.remainingSlotsLabel),
-                ),
+                const Text('공고 상세 정보를 불러오지 못했어요.'),
+                const SizedBox(height: 12),
+                OutlinedButton(onPressed: _retry, child: const Text('다시 시도')),
               ],
             ),
-            const SizedBox(height: 18),
-            InfoRow('언제', job.time),
-            InfoRow('어디서', '${job.place}\n${job.district}'),
-            InfoRow('할 일', job.task),
-            InfoRow('받는 돈', '${job.pay}\n퇴근 확인 후 바로 지급'),
-            InfoRow('모집 현황', job.recruitStatusLabel),
-            InfoRow(
-              '신청 조건',
-              job.qualifications.isEmpty
-                  ? '신청할 때 서버에서 확인해요'
-                  : job.qualifications.join('\n'),
-            ),
-            if (job.employerDisplayName.isNotEmpty)
-              InfoRow(
-                '고용주',
-                job.employerVerified
-                    ? '${job.employerDisplayName}\n연락처 인증 완료'
-                    : job.employerDisplayName,
-              ),
-            const SizedBox(height: 24),
-            FilledButton(
-              onPressed: () {
-                Navigator.pop(context);
-                showApplyConfirm(context, job);
-              },
-              child: const Text('이 일 신청하기'),
-            ),
-            const SizedBox(height: 8),
-            const Center(
-              child: Text(
-                '마감된 경우에는 대기 순번을 알려드려요.',
-                style: TextStyle(fontSize: 12, color: muted),
-              ),
+          );
+        }
+        return _JobDetailContent(job: snapshot.requireData);
+      },
+    ),
+  );
+}
+
+class _JobDetailContent extends StatelessWidget {
+  const _JobDetailContent({required this.job});
+
+  final Job job;
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          '신청 전에 확인해요',
+          style: TextStyle(color: blue, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 5),
+        Text(job.title, style: Theme.of(context).textTheme.headlineMedium),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            Chip(label: Text(job.day)),
+            Chip(
+              avatar: const Icon(Icons.people_outline, size: 18),
+              label: Text(job.remainingSlotsLabel),
             ),
           ],
         ),
-      ),
+        const SizedBox(height: 18),
+        InfoRow('언제', job.time),
+        InfoRow('어디서', '${job.place}\n${job.district}'),
+        _StackedJobInfo(label: '할 일', value: job.task),
+        InfoRow('받는 돈', '${job.pay}\n퇴근 확인 후 바로 지급'),
+        InfoRow('모집 현황', job.recruitStatusLabel),
+        InfoRow(
+          '신청 조건',
+          job.qualifications.isEmpty
+              ? '신청할 때 서버에서 확인해요'
+              : job.qualifications.join('\n'),
+        ),
+        if (job.employerDisplayName.isNotEmpty)
+          InfoRow(
+            '고용주',
+            job.employerVerified
+                ? '${job.employerDisplayName}\n연락처 인증 완료'
+                : job.employerDisplayName,
+          ),
+        const SizedBox(height: 24),
+        FilledButton(
+          onPressed: () {
+            Navigator.pop(context);
+            showApplyConfirm(context, job);
+          },
+          child: const Text('이 일 신청하기'),
+        ),
+        const SizedBox(height: 8),
+        const Center(
+          child: Text(
+            '마감된 경우에는 대기 순번을 알려드려요.',
+            style: TextStyle(fontSize: 12, color: muted),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class _StackedJobInfo extends StatelessWidget {
+  const _StackedJobInfo({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 9),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(color: muted, fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 4),
+        Semantics(
+          label: value,
+          excludeSemantics: true,
+          child: Wrap(
+            spacing: 4,
+            runSpacing: 2,
+            children: value
+                .split(' ')
+                .map(
+                  (word) => Text(
+                    word,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                )
+                .toList(growable: false),
+          ),
+        ),
+      ],
     ),
   );
 }
