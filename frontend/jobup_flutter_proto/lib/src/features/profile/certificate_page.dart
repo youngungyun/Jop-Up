@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../ai/providers/ocr_providers.dart';
 import 'models/certificate.dart';
 import 'providers/certificate_providers.dart';
 
-/// 자격증 이미지 업로드로 이름을 자동 인식하는 기능(AI OCR)은 별도 범위라 아직
-/// 붙이지 않았다. 등록은 서버가 정한 카탈로그에서 고르는 방식만 제공한다.
 class CertificatePage extends ConsumerStatefulWidget {
   const CertificatePage({super.key});
 
@@ -15,6 +14,9 @@ class CertificatePage extends ConsumerStatefulWidget {
 
 class _CertificatePageState extends ConsumerState<CertificatePage> {
   int? _selectedCertificationId;
+  bool _isRecognizing = false;
+  String? _ocrMessage;
+  bool _ocrFailed = false;
 
   void _add() {
     final certificationId = _selectedCertificationId;
@@ -22,6 +24,55 @@ class _CertificatePageState extends ConsumerState<CertificatePage> {
 
     ref.read(certificateProvider.notifier).add(certificationId);
     setState(() => _selectedCertificationId = null);
+  }
+
+  Future<void> _recognizeCertificate() async {
+    if (_isRecognizing) return;
+    setState(() {
+      _isRecognizing = true;
+      _ocrMessage = null;
+      _ocrFailed = false;
+    });
+    try {
+      final file = await ref.read(certificateFilePickerProvider).pick();
+      if (file == null || !mounted) return;
+      final result = await ref.read(ocrRepositoryProvider).recognize(file);
+      final catalog = await ref.read(certificateCatalogProvider.future);
+      CertificateCatalogItem? matched;
+      for (final item in catalog) {
+        if (result.certificateNames.contains(item.name)) {
+          matched = item;
+          break;
+        }
+      }
+      final registeredIds = ref
+          .read(certificateProvider)
+          .asData
+          ?.value
+          .map((item) => item.id)
+          .toSet();
+      final isAlreadyRegistered =
+          matched != null && (registeredIds?.contains(matched.id) ?? false);
+      if (!mounted) return;
+      setState(() {
+        _selectedCertificationId = isAlreadyRegistered ? null : matched?.id;
+        _ocrMessage = isAlreadyRegistered
+            ? '${matched!.name} 자격증은 이미 등록되어 있어요.'
+            : matched != null
+            ? '${matched.name} 자격증을 찾았어요. 아래 추가하기를 눌러 주세요.'
+            : result.certificateNames.isEmpty
+            ? '자격증 이름을 찾지 못했어요. 목록에서 직접 선택해 주세요.'
+            : '인식 결과: ${result.certificateNames.join(', ')}\n목록에서 직접 선택해 주세요.';
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _ocrFailed = true;
+        _ocrMessage = '파일을 인식하지 못했어요. 다른 파일로 다시 시도해 주세요.';
+      });
+    } finally {
+      if (mounted) setState(() => _isRecognizing = false);
+    }
   }
 
   @override
@@ -60,6 +111,28 @@ class _CertificatePageState extends ConsumerState<CertificatePage> {
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
+        OutlinedButton.icon(
+          onPressed: _isRecognizing ? null : _recognizeCertificate,
+          icon: _isRecognizing
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.document_scanner_outlined),
+          label: Text(_isRecognizing ? '자격증을 읽고 있어요' : '사진·PDF로 자격증 찾기'),
+        ),
+        if (_ocrMessage case final message?) ...[
+          const SizedBox(height: 8),
+          Text(
+            message,
+            style: TextStyle(
+              color: _ocrFailed ? Theme.of(context).colorScheme.error : null,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+        const SizedBox(height: 16),
         if (items.isEmpty)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 12),
@@ -126,6 +199,7 @@ class _CertificatePageState extends ConsumerState<CertificatePage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             DropdownButtonFormField<int>(
+              key: ValueKey(selectedValue),
               initialValue: selectedValue,
               decoration: InputDecoration(
                 labelText: '자격증 고르기',
