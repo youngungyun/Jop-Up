@@ -2,6 +2,7 @@ package com.ssafy.jobup.domain.member.entity;
 
 import com.ssafy.jobup.domain.auth.entity.MemberRefreshToken;
 import com.ssafy.jobup.domain.auth.entity.OAuthAccount;
+import com.ssafy.jobup.domain.wallet.entity.Wallet;
 import com.ssafy.jobup.global.entity.BaseEntity;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
@@ -41,6 +42,9 @@ public class Member extends BaseEntity {
     cascade = CascadeType.PERSIST)
     private List<MemberRefreshToken> refreshTokens = new ArrayList<>();
 
+    @OneToOne(mappedBy = "member", fetch = FetchType.LAZY, cascade = CascadeType.PERSIST)
+    private Wallet wallet;
+
     @Builder
     private Member(MemberRole role, String name, MemberStatus status) {
         this.role = role;
@@ -50,6 +54,10 @@ public class Member extends BaseEntity {
 
     public void assignOAuthAccount(OAuthAccount oAuthAccount) {
         this.oAuthAccount = oAuthAccount;
+    }
+
+    public void assignWallet(Wallet wallet) {
+        this.wallet = wallet;
     }
 
     public void changeName(String name) {
