@@ -13,7 +13,7 @@ class DeviceCertificateFilePicker implements CertificateFilePicker {
 
   @override
   Future<PickedCertificateFile?> pick() async {
-    final result = await FilePicker.pickFiles(
+    final result = await FilePicker.platform.pickFiles(
       type: FileType.custom,
       allowedExtensions: const ['pdf', 'jpg', 'jpeg', 'png', 'webp'],
       withData: true,
