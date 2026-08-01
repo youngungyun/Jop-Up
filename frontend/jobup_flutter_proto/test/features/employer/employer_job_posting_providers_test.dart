@@ -11,11 +11,17 @@ import 'package:jobup_flutter_proto/src/features/employer/providers/employer_job
 void main() {
   test('내 공고 목록을 조회한다', () async {
     final container = ProviderContainer(
-      overrides: [jobPostingRepositoryProvider.overrideWithValue(MockJobPostingRepository())],
+      overrides: [
+        jobPostingRepositoryProvider.overrideWithValue(
+          MockJobPostingRepository(),
+        ),
+      ],
     );
     addTearDown(container.dispose);
 
-    final postings = await container.read(employerJobPostingListProvider.future);
+    final postings = await container.read(
+      employerJobPostingListProvider.future,
+    );
 
     expect(postings.length, seedJobPostings.length);
     expect(postings.first.id, seedJobPostings.first.id);
@@ -36,7 +42,9 @@ void main() {
 
     repository.shouldFail = false;
     container.read(employerJobPostingListProvider.notifier).retry();
-    final postings = await container.read(employerJobPostingListProvider.future);
+    final postings = await container.read(
+      employerJobPostingListProvider.future,
+    );
 
     expect(postings, isNotEmpty);
   });
@@ -49,12 +57,36 @@ void main() {
     addTearDown(container.dispose);
     await container.read(employerJobPostingListProvider.future);
 
-    await container.read(employerJobPostingListProvider.notifier).createJobPosting(_draft());
-    final postings = container.read(employerJobPostingListProvider).requireValue;
+    await container
+        .read(employerJobPostingListProvider.notifier)
+        .createJobPosting(_draft());
+    final postings = container
+        .read(employerJobPostingListProvider)
+        .requireValue;
 
     expect(postings.length, seedJobPostings.length + 1);
     expect(postings.first.title, '테스트 공고');
     expect(postings.first.status, JobPostingStatus.recruiting);
+  });
+
+  test('공고를 수정하면 대상 공고 내용만 갱신한다', () async {
+    final repository = _RecordingRepository();
+    final container = ProviderContainer(
+      overrides: [jobPostingRepositoryProvider.overrideWithValue(repository)],
+    );
+    addTearDown(container.dispose);
+    final initial = await container.read(employerJobPostingListProvider.future);
+    final targetId = initial.first.id;
+
+    await container
+        .read(employerJobPostingListProvider.notifier)
+        .updateJobPosting(targetId, _draft());
+    final postings = container
+        .read(employerJobPostingListProvider)
+        .requireValue;
+
+    expect(_byId(postings, targetId).title, '테스트 공고');
+    expect(repository.updateCalls, [targetId]);
   });
 
   test('마감하면 대상 공고 상태만 모집중에서 마감으로 바뀐다', () async {
@@ -67,7 +99,9 @@ void main() {
     final targetId = initial.first.id;
     final otherId = initial.last.id;
 
-    await container.read(employerJobPostingListProvider.notifier).closeJobPosting(targetId);
+    await container
+        .read(employerJobPostingListProvider.notifier)
+        .closeJobPosting(targetId);
     final updated = container.read(employerJobPostingListProvider).requireValue;
 
     expect(_byId(updated, targetId).status, JobPostingStatus.closed);
@@ -84,7 +118,9 @@ void main() {
     final initial = await container.read(employerJobPostingListProvider.future);
     final targetId = initial.first.id;
 
-    await container.read(employerJobPostingListProvider.notifier).cancelJobPosting(targetId);
+    await container
+        .read(employerJobPostingListProvider.notifier)
+        .cancelJobPosting(targetId);
     final updated = container.read(employerJobPostingListProvider).requireValue;
 
     expect(_byId(updated, targetId).status, JobPostingStatus.canceled);
@@ -103,7 +139,11 @@ void main() {
 
     final first = notifier.closeJobPosting(targetId);
     final second = notifier.closeJobPosting(targetId);
-    expect(repository.closeCallCount, 1, reason: '두 번째 호출은 첫 호출이 끝나기 전에 가드되어야 한다');
+    expect(
+      repository.closeCallCount,
+      1,
+      reason: '두 번째 호출은 첫 호출이 끝나기 전에 가드되어야 한다',
+    );
 
     repository.releasePendingClose();
     await Future.wait([first, second]);
@@ -115,7 +155,11 @@ void main() {
 
   test('이미 마감된 공고를 다시 마감 요청하면 상태가 바뀌지 않는다', () async {
     final container = ProviderContainer(
-      overrides: [jobPostingRepositoryProvider.overrideWithValue(MockJobPostingRepository())],
+      overrides: [
+        jobPostingRepositoryProvider.overrideWithValue(
+          MockJobPostingRepository(),
+        ),
+      ],
     );
     addTearDown(container.dispose);
     final initial = await container.read(employerJobPostingListProvider.future);
@@ -156,25 +200,41 @@ class _FlakyRepository implements JobPostingRepository {
   }
 
   @override
-  Future<JobPosting> createJobPosting(JobPostingDraft draft) => _delegate.createJobPosting(draft);
+  Future<JobPosting> createJobPosting(JobPostingDraft draft) =>
+      _delegate.createJobPosting(draft);
 
   @override
-  Future<JobPosting> closeJobPosting(String id) => _delegate.closeJobPosting(id);
+  Future<JobPosting> updateJobPosting(String id, JobPostingDraft draft) =>
+      _delegate.updateJobPosting(id, draft);
 
   @override
-  Future<JobPosting> cancelJobPosting(String id) => _delegate.cancelJobPosting(id);
+  Future<JobPosting> closeJobPosting(String id) =>
+      _delegate.closeJobPosting(id);
+
+  @override
+  Future<JobPosting> cancelJobPosting(String id) =>
+      _delegate.cancelJobPosting(id);
 }
 
 class _RecordingRepository implements JobPostingRepository {
   final _delegate = MockJobPostingRepository();
   final closeCalls = <String>[];
   final cancelCalls = <String>[];
+  final updateCalls = <String>[];
 
   @override
   Future<List<JobPosting>> getMyJobPostings() => _delegate.getMyJobPostings();
 
   @override
-  Future<JobPosting> createJobPosting(JobPostingDraft draft) => _delegate.createJobPosting(draft);
+  Future<JobPosting> createJobPosting(JobPostingDraft draft) =>
+      _delegate.createJobPosting(draft);
+
+  @override
+  Future<JobPosting> updateJobPosting(String id, JobPostingDraft draft) =>
+      Future.sync(() {
+        updateCalls.add(id);
+        return _delegate.updateJobPosting(id, draft);
+      });
 
   @override
   Future<JobPosting> closeJobPosting(String id) {
@@ -198,7 +258,12 @@ class _SlowCloseRepository implements JobPostingRepository {
   Future<List<JobPosting>> getMyJobPostings() => _delegate.getMyJobPostings();
 
   @override
-  Future<JobPosting> createJobPosting(JobPostingDraft draft) => _delegate.createJobPosting(draft);
+  Future<JobPosting> createJobPosting(JobPostingDraft draft) =>
+      _delegate.createJobPosting(draft);
+
+  @override
+  Future<JobPosting> updateJobPosting(String id, JobPostingDraft draft) =>
+      _delegate.updateJobPosting(id, draft);
 
   @override
   Future<JobPosting> closeJobPosting(String id) async {
@@ -209,7 +274,8 @@ class _SlowCloseRepository implements JobPostingRepository {
   }
 
   @override
-  Future<JobPosting> cancelJobPosting(String id) => _delegate.cancelJobPosting(id);
+  Future<JobPosting> cancelJobPosting(String id) =>
+      _delegate.cancelJobPosting(id);
 
   void releasePendingClose() => _gate?.complete();
 }

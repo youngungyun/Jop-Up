@@ -98,9 +98,12 @@ void main() {
       });
       expect(find.text('근무 내용을 입력해 주세요.'), findsOneWidget);
 
-      await scrollTo(tester, find.text('확인 화면으로'));
+      await scrollTo(
+        tester,
+        find.byKey(const Key('employer-form-submit')),
+      );
       await debugStep(tester, '빈 폼 제출 시 검증 오류 표시', () async {
-        await tester.tap(find.text('확인 화면으로'));
+        await tester.tap(find.byKey(const Key('employer-form-submit')));
       });
       // 나머지 필드들은 제출 버튼(맨 아래)에서 각자 위치로 화면을 되돌려가며
       // 하나씩 확인한다 — 한 화면에 전부 같이 보이지 않을 수 있다.
@@ -186,9 +189,12 @@ void main() {
         '2',
       );
 
-      await scrollTo(tester, find.text('확인 화면으로'));
+      await scrollTo(
+        tester,
+        find.byKey(const Key('employer-form-submit')),
+      );
       await debugStep(tester, '확인 화면으로 이동', () async {
-        await tester.tap(find.text('확인 화면으로'));
+        await tester.tap(find.byKey(const Key('employer-form-submit')));
       });
       expect(find.text('이 내용으로 등록할까요?'), findsOneWidget);
       expect(find.text('테스트 공고 제목'), findsOneWidget);
@@ -307,6 +313,10 @@ class _EmptyRepository implements JobPostingRepository {
       throw UnimplementedError();
 
   @override
+  Future<JobPosting> updateJobPosting(String id, JobPostingDraft draft) =>
+      throw UnimplementedError();
+
+  @override
   Future<JobPosting> closeJobPosting(String id) => throw UnimplementedError();
 
   @override
@@ -320,6 +330,10 @@ class _NeverCompletingRepository implements JobPostingRepository {
 
   @override
   Future<JobPosting> createJobPosting(JobPostingDraft draft) =>
+      throw UnimplementedError();
+
+  @override
+  Future<JobPosting> updateJobPosting(String id, JobPostingDraft draft) =>
       throw UnimplementedError();
 
   @override
@@ -343,6 +357,10 @@ class _FlakyOnceRepository implements JobPostingRepository {
 
   @override
   Future<JobPosting> createJobPosting(JobPostingDraft draft) =>
+      throw UnimplementedError();
+
+  @override
+  Future<JobPosting> updateJobPosting(String id, JobPostingDraft draft) =>
       throw UnimplementedError();
 
   @override

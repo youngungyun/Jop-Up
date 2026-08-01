@@ -69,6 +69,9 @@ class EmployerJobPostingListController extends AsyncNotifier<List<JobPosting>> {
     state = AsyncData([created, ...current]);
   }
 
+  Future<void> updateJobPosting(String id, JobPostingDraft draft) =>
+      _transition(id, (repository) => repository.updateJobPosting(id, draft));
+
   Future<void> closeJobPosting(String id) =>
       _transition(id, (repository) => repository.closeJobPosting(id));
 
