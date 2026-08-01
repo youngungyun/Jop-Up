@@ -1,5 +1,6 @@
 package com.ssafy.jobup.domain.jobpost.service;
 
+import com.ssafy.jobup.domain.attendance.code.service.AttendanceCodeService;
 import com.ssafy.jobup.domain.jobpost.dto.JobPostCreateRequest;
 import com.ssafy.jobup.domain.jobpost.dto.JobPostResponse;
 import com.ssafy.jobup.domain.jobpost.dto.JobPostUpdateRequest;
@@ -27,6 +28,9 @@ public class JobPostService {
     private final JobPostRepository jobPostRepository;
     private final InterestDistrictService interestDistrictService;
 
+    // 출퇴근 코드 자동 생성을 위해 추가
+    private final AttendanceCodeService attendanceCodeService;
+
     @Transactional
     public Long create(JobPostCreateRequest req) {
         JobPost post = JobPost.builder()
@@ -45,7 +49,11 @@ public class JobPostService {
                 .recruitCount(req.recruitCount())
                 .applicationDeadline(req.applicationDeadline())
                 .build();
-        return jobPostRepository.save(post).getId();
+        JobPost savedJobPost = jobPostRepository.save(post);
+        // 출퇴근 코드 함께 등록
+        attendanceCodeService.saveAttendanceCodes(savedJobPost);
+
+        return savedJobPost.getId();
     }
 
     public JobPostResponse get(Long id) {
