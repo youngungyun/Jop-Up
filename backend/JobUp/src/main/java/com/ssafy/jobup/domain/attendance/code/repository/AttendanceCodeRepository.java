@@ -1,6 +1,7 @@
 package com.ssafy.jobup.domain.attendance.code.repository;
 
 import com.ssafy.jobup.domain.attendance.code.entity.AttendanceCode;
+import com.ssafy.jobup.domain.attendance.code.entity.CodeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
@@ -17,4 +18,6 @@ public interface AttendanceCodeRepository extends JpaRepository<AttendanceCode, 
     """
     )
     Optional<AttendanceCode> findByCode(String code);
+
+    Optional<AttendanceCode> findByJobPostIdAndCodeType(Long jobPostId, CodeType codeType);
 }
