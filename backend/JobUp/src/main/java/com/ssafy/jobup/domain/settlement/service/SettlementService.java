@@ -24,14 +24,15 @@ public class SettlementService {
     /**
      * 정산 처리 진행
      * @param record
+     * @return 정산 처리 진행 여부(중복 퇴근 체크시 false 리턴)
      */
     @Transactional
-    public void settle(AttendanceRecord record) throws
+    public boolean settle(AttendanceRecord record) throws
             WalletNotFoundException {
         var recordId = record.getId();
         // 이미 정산되었으면 즉시 리턴
         if (settlementRepository.existsByAttendanceRecordId(recordId)) {
-            return;
+            return false;
         }
 
         var jobPost = record.getJobPost();
@@ -48,6 +49,8 @@ public class SettlementService {
         settlementRepository.save(settlement);
 
         walletService.addBalance(worker.getId(), amount);
+
+        return true;
     }
 
     /**

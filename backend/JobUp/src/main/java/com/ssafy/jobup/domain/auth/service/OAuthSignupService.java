@@ -14,6 +14,7 @@ import com.ssafy.jobup.domain.member.entity.Member;
 import com.ssafy.jobup.domain.member.entity.MemberRole;
 import com.ssafy.jobup.domain.member.entity.MemberStatus;
 import com.ssafy.jobup.domain.member.repository.MemberRepository;
+import com.ssafy.jobup.domain.trust.service.TrustScoreService;
 import com.ssafy.jobup.domain.wallet.service.WalletService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -36,6 +37,7 @@ public class OAuthSignupService {
     private final SignupTokenProvider signupTokenProvider;
     private final AuthTokenIssuer authTokenIssuer;
     private final WalletService walletService;
+    private final TrustScoreService trustScoreService;
 
     /**
      * @throws AlreadyExistsMemberException 같은 역할로 이미 가입된 계정
@@ -90,6 +92,7 @@ public class OAuthSignupService {
 
         if (savedMember.getRole() == MemberRole.WORKER) {
             walletService.createWallet(savedMember);
+            trustScoreService.createScore(savedMember);
         }
 
         return new SignupResponse(authTokenIssuer.issueFor(savedMember));

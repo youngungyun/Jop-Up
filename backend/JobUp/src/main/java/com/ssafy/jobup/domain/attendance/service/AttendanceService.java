@@ -10,6 +10,7 @@ import com.ssafy.jobup.domain.attendance.exception.AttendanceNotCheckedInExcepti
 import com.ssafy.jobup.domain.attendance.record.entity.AttendanceStatus;
 import com.ssafy.jobup.domain.attendance.record.service.AttendanceRecordService;
 import com.ssafy.jobup.domain.settlement.service.SettlementService;
+import com.ssafy.jobup.domain.trust.service.TrustScoreService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,6 +26,7 @@ public class AttendanceService {
     private final AttendanceCodeService codeService;
     private final AttendanceRecordService recordService;
     private final SettlementService settlementService;
+    private final TrustScoreService trustScoreService;
 
     /**
      * 출퇴근 처리
@@ -51,7 +53,10 @@ public class AttendanceService {
 
         // 퇴근시 즉시 정산
         if (codeType == CHECK_OUT && record.getStatus() == COMPLETED) {
-            settlementService.settle(record);
+            // 정산 처리 된 경우에만 신뢰 점수 상승
+            if (settlementService.settle(record)) {
+                trustScoreService.addTrustScore(workerId);
+            }
         }
 
         return new AttendanceResultResponse(

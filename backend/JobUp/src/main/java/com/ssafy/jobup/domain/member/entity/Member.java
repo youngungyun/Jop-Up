@@ -2,6 +2,7 @@ package com.ssafy.jobup.domain.member.entity;
 
 import com.ssafy.jobup.domain.auth.entity.MemberRefreshToken;
 import com.ssafy.jobup.domain.auth.entity.OAuthAccount;
+import com.ssafy.jobup.domain.trust.entity.TrustScore;
 import com.ssafy.jobup.domain.wallet.entity.Wallet;
 import com.ssafy.jobup.global.entity.BaseEntity;
 import jakarta.persistence.*;
@@ -45,6 +46,9 @@ public class Member extends BaseEntity {
     @OneToOne(mappedBy = "member", fetch = FetchType.LAZY, cascade = CascadeType.PERSIST)
     private Wallet wallet;
 
+    @OneToOne(mappedBy = "worker", fetch = FetchType.LAZY, cascade = CascadeType.PERSIST)
+    private TrustScore trustScore;
+
     @Builder
     private Member(MemberRole role, String name, MemberStatus status) {
         this.role = role;
@@ -58,6 +62,10 @@ public class Member extends BaseEntity {
 
     public void assignWallet(Wallet wallet) {
         this.wallet = wallet;
+    }
+
+    public void assignTrustScore(TrustScore trustScore) {
+        this.trustScore = trustScore;
     }
 
     public void changeName(String name) {
