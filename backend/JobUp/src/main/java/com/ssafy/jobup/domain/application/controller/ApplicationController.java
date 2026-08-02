@@ -2,15 +2,21 @@ package com.ssafy.jobup.domain.application.controller;
 
 import com.ssafy.jobup.domain.application.dto.ApplicationCreateRequest;
 import com.ssafy.jobup.domain.application.dto.ApplicationResponse;
+import com.ssafy.jobup.domain.application.dto.ScheduleItemResponse;
+import com.ssafy.jobup.domain.application.dto.WaitlistItemResponse;
 import com.ssafy.jobup.domain.application.service.ApplicationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 /** 공고 지원 API (F13·F14·F16). */
 @RestController
@@ -44,5 +50,17 @@ public class ApplicationController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void reject(@PathVariable Long id) {
         applicationService.rejectOffer(id);
+    }
+
+    // 내 대기 목록 (대기 탭) — WAITING + OFFERED(수락 가능). memberId는 JWT 전 임시.
+    @GetMapping("/waitlist")
+    public List<WaitlistItemResponse> waitlist(@RequestParam Long memberId) {
+        return applicationService.getMyWaitlist(memberId);
+    }
+
+    // 내 확정 일정 (일정 탭) — 끝난 근무 제외.
+    @GetMapping("/schedules")
+    public List<ScheduleItemResponse> schedules(@RequestParam Long memberId) {
+        return applicationService.getMySchedules(memberId);
     }
 }

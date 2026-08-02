@@ -2,6 +2,8 @@ package com.ssafy.jobup.domain.application.service;
 
 import com.ssafy.jobup.domain.application.dto.ApplicationCreateRequest;
 import com.ssafy.jobup.domain.application.dto.ApplicationResponse;
+import com.ssafy.jobup.domain.application.dto.ScheduleItemResponse;
+import com.ssafy.jobup.domain.application.dto.WaitlistItemResponse;
 import com.ssafy.jobup.domain.application.entity.Application;
 import com.ssafy.jobup.domain.application.entity.ApplicationStatus;
 import com.ssafy.jobup.domain.application.exception.ApplyNotAllowedException;
@@ -16,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.NoSuchElementException;
 
 @Service
@@ -119,6 +122,47 @@ public class ApplicationService {
             // OFFERED가 아니었음 (이미 만료돼 WAITING으로 갔거나 확정됨)
             throw new OfferNotAcceptableException();
         }
+    }
+
+    /** 내 대기 목록 (대기 탭) — WAITING + OFFERED. OFFERED가 수락 가능 항목. */
+    @Transactional(readOnly = true)
+    public List<WaitlistItemResponse> getMyWaitlist(Long memberId) {
+        List<Application> waiting = applicationRepository
+                .findByMemberIdAndStatusInOrderByAppliedAtAscIdAsc(
+                        memberId, List.of(ApplicationStatus.WAITING, ApplicationStatus.OFFERED));
+        return waiting.stream().map(application -> {
+            JobPost jobPost = jobPostRepository.findById(application.getJobPostId()).orElseThrow();
+            // position = 전체 지원자 중 순번(프론트 정의). OFFERED는 선두이므로 정원+1
+            int position = application.getStatus() == ApplicationStatus.OFFERED
+                    ? jobPost.getRecruitCount() + 1
+                    : jobPost.getRecruitCount() + applicationRepository.countWaitingAhead(
+                            application.getJobPostId(), application.getAppliedAt(), application.getId()) + 1;
+            return new WaitlistItemResponse(
+                    application.getId(), jobPost.getId(), jobPost.getTitle(),
+                    jobPost.getWorkStartAt(), jobPost.getWorkEndAt(), jobPost.getPay(),
+                    jobPost.getRecruitCount(), position,
+                    application.getStatus().name(), application.getOfferExpiresAt());
+        }).toList();
+    }
+
+    /** 내 확정 일정 (일정 탭) — 끝난 근무는 제외(정산 도메인 몫). */
+    @Transactional(readOnly = true)
+    public List<ScheduleItemResponse> getMySchedules(Long memberId) {
+        LocalDateTime now = LocalDateTime.now();
+        List<Application> confirmed = applicationRepository
+                .findByMemberIdAndStatusInOrderByAppliedAtAscIdAsc(
+                        memberId, List.of(ApplicationStatus.CONFIRMED));
+        return confirmed.stream()
+                .map(application -> {
+                    JobPost jobPost = jobPostRepository.findById(application.getJobPostId()).orElseThrow();
+                    return new ScheduleItemResponse(
+                            application.getId(), jobPost.getTitle(),
+                            jobPost.getWorkStartAt(), jobPost.getWorkEndAt(), jobPost.getPay(),
+                            application.getStatus().name());
+                })
+                .filter(item -> item.endAt().isAfter(now))
+                .sorted(java.util.Comparator.comparing(ScheduleItemResponse::startAt))
+                .toList();
     }
 
     private ApplicationResponse toResponse(Application application) {

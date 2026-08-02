@@ -26,6 +26,10 @@ public interface ApplicationRepository extends JpaRepository<Application, Long> 
                           @Param("appliedAt") LocalDateTime appliedAt,
                           @Param("id") Long id);
 
+    /** 내 신청 중 특정 상태들만 (대기 탭 = WAITING+OFFERED, 일정 탭 = CONFIRMED). */
+    List<Application> findByMemberIdAndStatusInOrderByAppliedAtAscIdAsc(
+            Long memberId, List<ApplicationStatus> statuses);
+
     /** 대기 선두 — 승계 제안 대상 선정. */
     Optional<Application> findFirstByJobPostIdAndStatusOrderByAppliedAtAscIdAsc(
             Long jobPostId, ApplicationStatus status);
