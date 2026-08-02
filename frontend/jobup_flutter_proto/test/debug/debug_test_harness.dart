@@ -151,14 +151,19 @@ Future<void> tapVisible(WidgetTester tester, Finder finder) async {
 ///
 /// 달력은 오늘이 있는 주에서 시작하므로, 주 이동 화살표를 필요한 횟수만큼
 /// 누른 뒤 날짜 칸을 누릅니다.
-Future<void> goToScheduleDate(WidgetTester tester, DateTime target) async {
+Future<void> goToScheduleDate(
+  WidgetTester tester,
+  DateTime target, {
+  DateTime? fromDate,
+}) async {
   DateTime mondayOf(DateTime date) {
     final day = DateTime(date.year, date.month, date.day);
     return day.subtract(Duration(days: day.weekday - DateTime.monday));
   }
 
-  final weeks =
-      (mondayOf(target).difference(mondayOf(DateTime.now())).inDays / 7).round();
+  final origin = fromDate ?? DateTime.now();
+  final days = mondayOf(target).difference(mondayOf(origin)).inDays;
+  final weeks = (days / 7).round();
   final tooltip = weeks < 0 ? '이전 주' : '다음 주';
   for (var step = 0; step < weeks.abs(); step++) {
     await tester.tap(find.byTooltip(tooltip));
