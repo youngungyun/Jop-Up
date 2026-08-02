@@ -149,16 +149,28 @@ Future<void> tapVisible(WidgetTester tester, Finder finder) async {
 
 /// "내 일정" 달력을 [target]이 있는 주로 옮기고 그 날짜를 고릅니다.
 ///
-/// 달력은 오늘이 있는 주에서 시작하므로, 주 이동 화살표를 필요한 횟수만큼
-/// 누른 뒤 날짜 칸을 누릅니다.
+/// 지금 어떤 주가 떠 있는지 화면에서 직접 읽어 이동 횟수를 정하므로, 앞선
+/// 단계에서 이미 주를 옮겼더라도 그대로 쓸 수 있습니다.
 Future<void> goToScheduleDate(WidgetTester tester, DateTime target) async {
   DateTime mondayOf(DateTime date) {
     final day = DateTime(date.year, date.month, date.day);
     return day.subtract(Duration(days: day.weekday - DateTime.monday));
   }
 
+  // 화면에 떠 있는 날짜 칸 하나를 찾아 현재 주를 알아낸다.
+  DateTime? shownWeekStart;
+  for (var offset = -180; offset <= 180 && shownWeekStart == null; offset++) {
+    final probe = mondayOf(target).add(Duration(days: offset));
+    if (find.byKey(scheduleDayKey(probe)).evaluate().isNotEmpty) {
+      shownWeekStart = mondayOf(probe);
+    }
+  }
+  if (shownWeekStart == null) {
+    throw StateError('달력 주간 스트립을 찾지 못했습니다. "내 일정" 화면인지 확인하세요.');
+  }
+
   final weeks =
-      (mondayOf(target).difference(mondayOf(DateTime.now())).inDays / 7).round();
+      (mondayOf(target).difference(shownWeekStart).inDays / 7).round();
   final tooltip = weeks < 0 ? '이전 주' : '다음 주';
   for (var step = 0; step < weeks.abs(); step++) {
     await tester.tap(find.byTooltip(tooltip));

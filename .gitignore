@@ -10,3 +10,4 @@ env
 .idea/
 *.iml
 /notes/
+.DS_Store
