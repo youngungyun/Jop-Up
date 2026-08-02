@@ -3,6 +3,8 @@ package com.ssafy.jobup.global.error;
 import com.ssafy.jobup.domain.address.exception.AddressSearchFailedException;
 import com.ssafy.jobup.domain.address.exception.InvalidAddressKeywordException;
 import com.ssafy.jobup.domain.ai.exception.AiServiceFailedException;
+import com.ssafy.jobup.domain.ai.exception.AiAgentServiceFailedException;
+import com.ssafy.jobup.domain.ai.exception.AiAgentServiceTimeoutException;
 import com.ssafy.jobup.domain.ai.exception.InvalidAiFileException;
 import com.ssafy.jobup.domain.jobpost.entity.IllegalStateTransitionException;
 import com.ssafy.jobup.domain.jobpost.entity.JobPostCancelNotAllowedException;
@@ -82,5 +84,17 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Map<String, String>> handleAiServiceFailed(AiServiceFailedException e) {
         return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
                 .body(Map.of("message", "AI 서비스가 일시적으로 응답하지 않습니다."));
+    }
+
+    @ExceptionHandler(AiAgentServiceFailedException.class)
+    public ResponseEntity<Map<String, String>> handleAiAgentServiceFailed(AiAgentServiceFailedException e) {
+        return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                .body(Map.of("message", "AI 에이전트 서비스가 일시적으로 응답하지 않습니다."));
+    }
+
+    @ExceptionHandler(AiAgentServiceTimeoutException.class)
+    public ResponseEntity<Map<String, String>> handleAiAgentServiceTimeout(AiAgentServiceTimeoutException e) {
+        return ResponseEntity.status(HttpStatus.GATEWAY_TIMEOUT)
+                .body(Map.of("message", "AI 에이전트 응답 시간이 초과되었습니다."));
     }
 }

@@ -28,4 +28,19 @@ public class AiClientConfiguration {
                 .requestFactory(requestFactory)
                 .build();
     }
+
+    /** 에이전트는 외부 LLM 응답을 기다리므로 OCR·STT보다 긴 타임아웃을 사용한다. */
+    @Bean
+    RestClient aiAgentRestClient(
+            @Value("${ai.api-url}") String apiUrl,
+            @Value("${ai.agent-read-timeout-seconds:180}") long readTimeoutSeconds) {
+        SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
+        requestFactory.setConnectTimeout(Duration.ofSeconds(3));
+        requestFactory.setReadTimeout(Duration.ofSeconds(readTimeoutSeconds));
+
+        return RestClient.builder()
+                .baseUrl(apiUrl)
+                .requestFactory(requestFactory)
+                .build();
+    }
 }
