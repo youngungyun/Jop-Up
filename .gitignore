@@ -13,3 +13,5 @@ env
 # Firebase runtime credentials must never be committed.
 **/firebase-service-account*.json
 **/google-services.json
+
+.DS_Store

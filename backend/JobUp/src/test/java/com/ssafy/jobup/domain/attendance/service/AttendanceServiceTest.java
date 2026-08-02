@@ -12,6 +12,7 @@ import com.ssafy.jobup.domain.attendance.record.service.AttendanceRecordService;
 import com.ssafy.jobup.domain.attendance.support.AttendanceFixtures;
 import com.ssafy.jobup.domain.jobpost.entity.JobPost;
 import com.ssafy.jobup.domain.member.entity.Member;
+import com.ssafy.jobup.domain.settlement.service.SettlementService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -42,6 +43,9 @@ class AttendanceServiceTest {
     @Mock
     private AttendanceRecordService recordService;
 
+    @Mock
+    private SettlementService settlementService;
+
     @InjectMocks
     private AttendanceService attendanceService;
 
@@ -63,6 +67,7 @@ class AttendanceServiceTest {
         assertThat(response.processedAt()).isEqualTo(NOW);
         verify(recordService).checkIn(WORKER_ID, JOB_POST_ID);
         verify(recordService, never()).checkOut(WORKER_ID, JOB_POST_ID);
+        verify(settlementService, never()).settle(any());
     }
 
     @Test
@@ -84,6 +89,25 @@ class AttendanceServiceTest {
         assertThat(response.processedAt()).isEqualTo(NOW);
         verify(recordService).checkOut(WORKER_ID, JOB_POST_ID);
         verify(recordService, never()).checkIn(WORKER_ID, JOB_POST_ID);
+        verify(settlementService).settle(record);
+    }
+
+    @Test
+    @DisplayName("attendance - CHECK_OUT이어도 상태가 COMPLETED가 아니면 정산하지 않는다")
+    void attendance_checkOutButNotCompleted_doesNotSettle() {
+        JobPost jobPost = AttendanceFixtures.jobPost(JOB_POST_ID, EMPLOYER_ID);
+        AttendanceCode attendanceCode = AttendanceFixtures.attendanceCode(2L, jobPost, CodeType.CHECK_OUT, "CHECKOUTCODE");
+        Member worker = AttendanceFixtures.member(WORKER_ID);
+        // 퇴근 처리가 이뤄지지 않아 IN_PROGRESS로 남은 기록
+        AttendanceRecord record = AttendanceFixtures.attendanceRecord(1L, jobPost, worker);
+        record.checkIn(NOW.minusSeconds(3600));
+        given(codeService.getByCode("CHECKOUTCODE")).willReturn(attendanceCode);
+        given(recordService.checkOut(WORKER_ID, JOB_POST_ID)).willReturn(record);
+
+        AttendanceResultResponse response = attendanceService.attendance(WORKER_ID, "CHECKOUTCODE");
+
+        assertThat(response.status()).isEqualTo(AttendanceStatus.IN_PROGRESS);
+        verify(settlementService, never()).settle(any());
     }
 
     @Test
