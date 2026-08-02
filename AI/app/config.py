@@ -13,14 +13,14 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    spring_api_url: str = "http://localhost:8080"
     gpu_concurrency: int = Field(default=2, ge=1)
+    ai_internal_api_key: str = ""
     gms_api_key: str = ""
     gms_base_url: str = "https://gms.ssafy.io/gmsapi/api.openai.com/v1"
 
 
 settings = Settings()
-SPRING_API_URL = settings.spring_api_url
 GPU_CONCURRENCY = settings.gpu_concurrency
+AI_INTERNAL_API_KEY = settings.ai_internal_api_key
 GMS_API_KEY = settings.gms_api_key
 GMS_BASE_URL = settings.gms_base_url

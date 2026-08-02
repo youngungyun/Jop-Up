@@ -2,7 +2,7 @@ import json
 from types import SimpleNamespace
 
 from app import agent
-from app.schemas import AgentContext, SearchDraft
+from app.schemas import AgentContext, AgentDistrict, SearchDraft
 
 
 class FakeCompletions:
@@ -32,14 +32,23 @@ def test_get_current_kst_uses_korea_timezone():
 
 def test_start_agent_uses_interest_district_and_experience():
     response = agent.start_agent(AgentContext(
-        sigungu_code="29200",
-        interest_districts=["광주 북구"],
+        interest_districts=[AgentDistrict(district_name="광주 북구", sigungu_code="29200")],
         experience_keywords=["주방 보조"],
     ))
 
     assert response.search_draft.sigungu_code == "29200"
     assert response.missing_fields == ["jobKeywords", "workTime"]
     assert "주방 보조" in response.reply
+
+
+def test_start_agent_lists_multiple_interest_districts():
+    response = agent.start_agent(AgentContext(interest_districts=[
+        AgentDistrict(district_name="광주광역시 북구", sigungu_code="29170"),
+        AgentDistrict(district_name="광주광역시 광산구", sigungu_code="29200"),
+    ]))
+
+    assert "광주광역시 북구" in response.next_question
+    assert response.search_draft.sigungu_code is None
 
 
 def test_agent_returns_search_ready_when_required_conditions_are_collected(monkeypatch):
@@ -51,7 +60,7 @@ def test_agent_returns_search_ready_when_required_conditions_are_collected(monke
     response = agent.run_agent(
         "평일 오전에 식당 일을 하고 싶어요. 3일 안에 시작할 수 있으면 좋겠어요.",
         SearchDraft(district_name="광주 북구", sigungu_code="29200"),
-        AgentContext(sigungu_code="29200"),
+        AgentContext(interest_districts=[AgentDistrict(district_name="광주 북구", sigungu_code="29200")]),
     )
 
     assert response.ready_to_search is True

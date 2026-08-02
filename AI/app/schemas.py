@@ -3,13 +3,21 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 
-class AgentContext(BaseModel):
-    """Spring이 인증된 사용자 정보를 바탕으로 전달하는 최소 컨텍스트다."""
+class AgentDistrict(BaseModel):
+    """관심 지역명과 공고 조회에 사용할 시군구 코드를 함께 보관한다."""
 
     model_config = ConfigDict(populate_by_name=True)
 
-    sigungu_code: str | None = Field(default=None, alias="sigunguCode", pattern=r"^\d{5}$")
-    interest_districts: list[str] = Field(default_factory=list, alias="interestDistricts", max_length=10)
+    district_name: str = Field(alias="districtName", min_length=1, max_length=100)
+    sigungu_code: str = Field(alias="sigunguCode", pattern=r"^\d{5}$")
+
+
+class AgentContext(BaseModel):
+    """Spring이 인증된 사용자 프로필에서 조립해 전달하는 최소 컨텍스트다."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    interest_districts: list[AgentDistrict] = Field(default_factory=list, alias="interestDistricts", max_length=10)
     experience_keywords: list[str] = Field(default_factory=list, alias="experienceKeywords", max_length=20)
     certification_names: list[str] = Field(default_factory=list, alias="certificationNames", max_length=30)
     preferred_work_times: list[str] = Field(default_factory=list, alias="preferredWorkTimes", max_length=20)
@@ -49,6 +57,16 @@ class MessageRequest(BaseModel):
         description="사용자가 현재 질문에 답한 내용입니다.",
         examples=["평일 오전에 식당에서 일하고 싶어요."],
     )
+
+
+class AgentStartRequest(AgentContext):
+    """Spring이 에이전트 시작 시 전달하는 사용자 컨텍스트다."""
+
+
+class InternalMessageRequest(MessageRequest):
+    """Spring이 FastAPI 내부 에이전트 API에 전달하는 대화 요청이다."""
+
+    context: AgentContext
     search_draft: SearchDraft = Field(
         default_factory=SearchDraft,
         alias="searchDraft",

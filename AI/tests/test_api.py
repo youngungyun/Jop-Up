@@ -6,10 +6,7 @@ from app.schemas import AgentContext, MessageResponse, SearchDraft
 
 
 def test_message_returns_llm_reply(monkeypatch):
-    async def fake_fetch_agent_context(_token):
-        return AgentContext()
-
-    monkeypatch.setattr(api, "fetch_agent_context", fake_fetch_agent_context)
+    monkeypatch.setattr(api, "AI_INTERNAL_API_KEY", "test-key")
     monkeypatch.setattr(
         api,
         "run_agent",
@@ -24,12 +21,13 @@ def test_message_returns_llm_reply(monkeypatch):
     )
 
     response = TestClient(app).post(
-        "/api/agent/messages",
+        "/api/internal/agent/messages",
         json={
             "message": "광주 북구에서 일자리를 찾아줘",
             "searchDraft": {"sigunguCode": "29200"},
+            "context": {},
         },
-        headers={"Authorization": "Bearer test-token"},
+        headers={"X-AI-Service-Key": "test-key"},
     )
 
     assert response.status_code == 200
@@ -37,16 +35,13 @@ def test_message_returns_llm_reply(monkeypatch):
 
 
 def test_agent_start_uses_spring_profile(monkeypatch):
-    async def fake_fetch_agent_context(_token):
-        return AgentContext(experience_keywords=["주방 보조"])
+    monkeypatch.setattr(api, "AI_INTERNAL_API_KEY", "test-key")
 
-    monkeypatch.setattr(
-        api,
-        "fetch_agent_context",
-        fake_fetch_agent_context,
+    response = TestClient(app).post(
+        "/api/internal/agent/start",
+        json={"experienceKeywords": ["주방 보조"]},
+        headers={"X-AI-Service-Key": "test-key"},
     )
-
-    response = TestClient(app).post("/api/agent/start", headers={"Authorization": "Bearer test-token"})
 
     assert response.status_code == 200
     assert response.json()["nextQuestion"] == "어느 지역에서 일하고 싶으세요?"

@@ -21,6 +21,7 @@ SYSTEM_PROMPT = """당신은 시니어를 돕는 JobUp 일자리 조건 수집 �
 사용자 메시지에서 검색 조건만 추출하세요. 공고를 조회하거나 공고를 추천하지 마세요.
 이전 검색 초안에 있는 값은 사용자가 변경하지 않는 한 유지하세요.
 시군구 코드는 제공된 값만 유지하고, 지역 이름만으로 새로운 코드를 만들지 마세요.
+여러 관심 지역이 제공된 경우에는 그중 하나의 지역명을 정확히 사용하세요.
 상대 날짜(예: 3일 이내)는 현재 한국 시각을 기준으로 workStartWithinDays에 숫자로 기록하세요.
 반드시 아래 JSON 객체만 반환하세요.
 {
@@ -44,12 +45,13 @@ QUESTION_BY_FIELD = {
 
 def start_agent(context: AgentContext) -> MessageResponse:
     """에이전트 진입 시 프로필 컨텍스트를 반영한 첫 질문을 반환한다."""
+    selected_district = context.interest_districts[0] if len(context.interest_districts) == 1 else None
     draft = SearchDraft(
-        district_name=context.interest_districts[0] if context.interest_districts else None,
-        sigungu_code=context.sigungu_code,
+        district_name=selected_district.district_name if selected_district else None,
+        sigungu_code=selected_district.sigungu_code if selected_district else None,
     )
     missing_fields = _missing_fields(draft)
-    next_question = QUESTION_BY_FIELD[missing_fields[0]]
+    next_question = _next_question(missing_fields, context)
     experience_hint = (
         f"이전에 {context.experience_keywords[0]} 경험이 있으시군요. "
         if context.experience_keywords
@@ -75,7 +77,7 @@ def run_agent(message: str, draft: SearchDraft, context: AgentContext) -> Messag
     developer_message = (
         f"{SYSTEM_PROMPT}\n\n"
         f"현재 한국 시각: {current_time}\n"
-        f"프로필 관심 지역: {json.dumps(context.interest_districts, ensure_ascii=False)}\n"
+        f"프로필 관심 지역: {context.model_dump_json(by_alias=True, include={'interest_districts'})}\n"
         f"프로필 경력 키워드: {json.dumps(context.experience_keywords, ensure_ascii=False)}\n"
         f"보유 자격증: {json.dumps(context.certification_names, ensure_ascii=False)}\n"
         f"선호 근무 시간: {json.dumps(context.preferred_work_times, ensure_ascii=False)}\n"
@@ -100,11 +102,10 @@ def run_agent(message: str, draft: SearchDraft, context: AgentContext) -> Messag
         raise RuntimeError("조건을 정리하지 못했습니다.") from error
 
     updated_draft = _merge_draft(draft, extraction.search_draft)
-    # 시군구 코드는 사용자 컨텍스트의 값만 신뢰한다.
-    updated_draft.sigungu_code = context.sigungu_code or draft.sigungu_code
+    _apply_known_district_code(updated_draft, context)
     missing_fields = _missing_fields(updated_draft)
     ready_to_search = not missing_fields
-    next_question = None if ready_to_search else QUESTION_BY_FIELD[missing_fields[0]]
+    next_question = None if ready_to_search else _next_question(missing_fields, context)
     reply = extraction.acknowledgement
     if ready_to_search:
         reply = f"{reply} 조건을 바탕으로 공고 목록을 보여드릴게요."
@@ -144,3 +145,25 @@ def _merge_draft(previous: SearchDraft, extracted: SearchDraft) -> SearchDraft:
         work_start_within_days=extracted.work_start_within_days or previous.work_start_within_days,
         preferred_conditions=extracted.preferred_conditions or previous.preferred_conditions,
     )
+
+
+def _next_question(missing_fields: list[str], context: AgentContext) -> str:
+    """여러 관심 지역이 있으면 선택 가능한 지역명을 함께 안내한다."""
+    if missing_fields[0] == "district" and len(context.interest_districts) > 1:
+        names = ", ".join(district.district_name for district in context.interest_districts)
+        return f"등록하신 관심 지역 중 어디에서 일하고 싶으세요? ({names})"
+    return QUESTION_BY_FIELD[missing_fields[0]]
+
+
+def _apply_known_district_code(draft: SearchDraft, context: AgentContext) -> None:
+    """관심 지역명과 일치하는 경우에만 제공된 시군구 코드를 검색 초안에 반영한다."""
+    if len(context.interest_districts) == 1:
+        district = context.interest_districts[0]
+        if draft.district_name == district.district_name:
+            draft.sigungu_code = district.sigungu_code
+        return
+
+    for district in context.interest_districts:
+        if draft.district_name == district.district_name:
+            draft.sigungu_code = district.sigungu_code
+            return
