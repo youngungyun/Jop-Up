@@ -51,6 +51,16 @@ public interface JobPostRepository extends JpaRepository<JobPost, Long> {
             """)
     int tryOccupySeat(@Param("jobPostId") Long jobPostId);
 
+    /** 자리 반납 (취소 시 대기열이 없을 때만 호출) — tryOccupySeat의 거울. 0 밑으로 못 내려가게 조건 가드. */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            UPDATE JobPost jp
+               SET jp.filledCount = jp.filledCount - 1
+             WHERE jp.id = :jobPostId
+               AND jp.filledCount > 0
+            """)
+    int releaseSeat(@Param("jobPostId") Long jobPostId);
+
     /**
      * 모집 마감기한이 지난 OPEN 공고를 일괄 마감한다(자동 마감).
      * <p>

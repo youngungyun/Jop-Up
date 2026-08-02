@@ -5,6 +5,7 @@ import com.ssafy.jobup.domain.application.dto.ApplicationResponse;
 import com.ssafy.jobup.domain.application.entity.Application;
 import com.ssafy.jobup.domain.application.entity.ApplicationStatus;
 import com.ssafy.jobup.domain.application.exception.ApplyNotAllowedException;
+import com.ssafy.jobup.domain.application.exception.OfferNotAcceptableException;
 import com.ssafy.jobup.domain.application.repository.ApplicationRepository;
 import com.ssafy.jobup.domain.jobpost.entity.JobPost;
 import com.ssafy.jobup.domain.jobpost.entity.JobPostStatus;
@@ -23,6 +24,7 @@ public class ApplicationService {
 
     private final ApplicationRepository applicationRepository;
     private final JobPostRepository jobPostRepository;
+    private final SuccessionService successionService;
 
     @Transactional
     public ApplicationResponse apply(ApplicationCreateRequest req) {
@@ -67,6 +69,56 @@ public class ApplicationService {
 
         // ⑤ 응답 — 대기면 대기번호(내 앞 WAITING 수 + 1) 계산
         return toResponse(application);
+    }
+
+    /** 신청 취소 (F15). 확정·제안 중이던 자리는 승계 릴레이로 넘긴다. 이미 취소면 멱등. */
+    @Transactional
+    public ApplicationResponse cancelApplication(Long applicationId) {
+        LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.MICROS);
+        Application application = applicationRepository.findById(applicationId)
+                .orElseThrow(() -> new NoSuchElementException("신청을 찾을 수 없습니다. id=" + applicationId));
+        if (application.getStatus() == ApplicationStatus.CANCELED) {
+            return toResponse(application);
+        }
+        ApplicationStatus before = application.getStatus();
+        application.cancel();
+        // TODO: 신뢰 시스템에 취소 통지 (임박 취소 페널티 판정은 그쪽 책임 — 시그니처 협의 예정)
+        if (before == ApplicationStatus.CONFIRMED || before == ApplicationStatus.OFFERED) {
+            // 자리(예약 포함)를 쥔 채 취소 → 릴레이로 이관. cancel() 변경분은 릴레이 내 벌크의 flush가 먼저 밀어냄
+            successionService.relayVacancy(application.getJobPostId(), now);
+        }
+        return toResponse(application);
+    }
+
+    /** 승계 제안 수락. 만료 스케줄러와의 레이스는 조건부 UPDATE가 판정. 이미 확정이면 멱등. */
+    @Transactional
+    public ApplicationResponse acceptOffer(Long applicationId) {
+        LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.MICROS);
+        int accepted = applicationRepository.tryAcceptOffer(applicationId, now);
+        Application application = applicationRepository.findById(applicationId)
+                .orElseThrow(() -> new NoSuchElementException("신청을 찾을 수 없습니다. id=" + applicationId));
+        if (accepted == 0 && application.getStatus() != ApplicationStatus.CONFIRMED) {
+            throw new OfferNotAcceptableException();
+        }
+        return toResponse(application);
+    }
+
+    /** 승계 제안 거절 → 대기 종료(결정 A) + 릴레이 계속. 이미 취소면 멱등. */
+    @Transactional
+    public void rejectOffer(Long applicationId) {
+        LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.MICROS);
+        int rejected = applicationRepository.tryRejectOffer(applicationId);
+        if (rejected == 1) {
+            Application application = applicationRepository.findById(applicationId).orElseThrow();
+            successionService.relayVacancy(application.getJobPostId(), now);
+            return;
+        }
+        Application application = applicationRepository.findById(applicationId)
+                .orElseThrow(() -> new NoSuchElementException("신청을 찾을 수 없습니다. id=" + applicationId));
+        if (application.getStatus() != ApplicationStatus.CANCELED) {
+            // OFFERED가 아니었음 (이미 만료돼 WAITING으로 갔거나 확정됨)
+            throw new OfferNotAcceptableException();
+        }
     }
 
     private ApplicationResponse toResponse(Application application) {
