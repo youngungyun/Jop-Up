@@ -48,6 +48,10 @@ public class Application {
     @Column(name = "applied_at", nullable = false)
     private LocalDateTime appliedAt;
 
+    // 승계 제안 수락 마감시각 — OFFERED일 때만 값 존재
+    @Column(name = "offer_expires_at")
+    private LocalDateTime offerExpiresAt;
+
     @Builder
     private Application(Long jobPostId, Long memberId, ApplicationStatus status, LocalDateTime appliedAt) {
         this.jobPostId = jobPostId;
@@ -71,9 +75,29 @@ public class Application {
         this.appliedAt = now;
     }
 
-    /** 승계 수락 등으로 대기 → 확정 (F17에서 사용 예정). */
-    public void confirm() {
+    /** 승계 제안 (F17) — 대기 선두에게. 자리는 릴레이에 예약된 상태(filled_count 유지). */
+    public void offer(LocalDateTime expiresAt) {
+        changeStatusTo(ApplicationStatus.OFFERED);
+        this.offerExpiresAt = expiresAt;
+    }
+
+    /** 제안 수락 — 예약석 착석 (filled_count 변동 없음). */
+    public void acceptOffer() {
         changeStatusTo(ApplicationStatus.CONFIRMED);
+        this.offerExpiresAt = null;
+    }
+
+    /** 제안 거절 — 본인 의사이므로 대기 종료 (결정 A). */
+    public void rejectOffer() {
+        changeStatusTo(ApplicationStatus.CANCELED);
+        this.offerExpiresAt = null;
+    }
+
+    /** 제안 만료(무응답) — 대기열 맨 뒤로 (applied_at 리셋, 결정 A). */
+    public void expireOffer(LocalDateTime now) {
+        changeStatusTo(ApplicationStatus.WAITING);
+        this.appliedAt = now;
+        this.offerExpiresAt = null;
     }
 
     // JobPost.changeStatusTo와 같은 관용구 — 같은 상태 재요청은 멱등, 불가 전이는 거부.
