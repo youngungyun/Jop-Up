@@ -20,7 +20,7 @@ public class EmployerSurveyController {
 
     private final EmployerSurveyService employerSurveyService;
 
-    @Operation(summary = "근로자 설문 제출(액세스 토큰 필요)")
+    @Operation(summary = "고용주 설문 제출(액세스 토큰 필요)")
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "정상 등록")
     })
