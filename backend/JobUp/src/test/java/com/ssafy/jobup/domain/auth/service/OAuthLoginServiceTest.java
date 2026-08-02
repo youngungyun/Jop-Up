@@ -2,7 +2,6 @@ package com.ssafy.jobup.domain.auth.service;
 
 import com.ssafy.jobup.domain.auth.dto.response.LoginResponse;
 import com.ssafy.jobup.domain.auth.exception.MemberNotFoundException;
-import com.ssafy.jobup.domain.auth.exception.RoleMismatchException;
 import com.ssafy.jobup.domain.auth.jwt.AuthTokens;
 import com.ssafy.jobup.domain.auth.oauth.exception.InvalidTokenException;
 import com.ssafy.jobup.domain.auth.oauth.extractor.ProviderUserInfo;
@@ -47,7 +46,7 @@ class OAuthLoginServiceTest {
         given(accountResolver.resolve(PROVIDER, TOKEN))
                 .willThrow(new InvalidTokenException(TOKEN));
 
-        assertThatThrownBy(() -> loginService.login(loginRequest(MemberRole.WORKER)))
+        assertThatThrownBy(() -> loginService.login(loginRequest()))
                 .isInstanceOf(InvalidTokenException.class);
     }
 
@@ -56,32 +55,22 @@ class OAuthLoginServiceTest {
     void login_memberNotFound_throwsException() {
         given(accountResolver.resolve(PROVIDER, TOKEN)).willReturn(notSignedUp());
 
-        assertThatThrownBy(() -> loginService.login(loginRequest(MemberRole.WORKER)))
+        assertThatThrownBy(() -> loginService.login(loginRequest()))
                 .isInstanceOf(MemberNotFoundException.class);
 
         verify(authTokenIssuer, never()).issueFor(any());
     }
 
     @Test
-    @DisplayName("존재하는 회원이지만 요청한 role과 실제 role이 다르면 RoleMismatchException 발생")
-    void login_roleMismatch_throwsException() {
-        given(accountResolver.resolve(PROVIDER, TOKEN)).willReturn(signedUpAs(MemberRole.WORKER));
-
-        assertThatThrownBy(() -> loginService.login(loginRequest(MemberRole.EMPLOYER)))
-                .isInstanceOf(RoleMismatchException.class);
-
-        verify(authTokenIssuer, never()).issueFor(any());
-    }
-
-    @Test
-    @DisplayName("존재하는 회원이고 role이 일치하면 토큰을 발급한다")
+    @DisplayName("존재하는 회원이면 회원의 role과 함께 토큰을 발급한다")
     void login_success_returnsTokens() {
         given(accountResolver.resolve(PROVIDER, TOKEN)).willReturn(signedUpAs(MemberRole.WORKER));
         given(authTokenIssuer.issueFor(any(Member.class)))
                 .willReturn(new AuthTokens("access-token", "refresh-token"));
 
-        LoginResponse response = loginService.login(loginRequest(MemberRole.WORKER));
+        LoginResponse response = loginService.login(loginRequest());
 
+        assertThat(response.role()).isEqualTo(MemberRole.WORKER);
         assertThat(response.tokens().accessToken()).isEqualTo("access-token");
         assertThat(response.tokens().refreshToken()).isEqualTo("refresh-token");
     }

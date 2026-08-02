@@ -1,83 +1,91 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
 const voiceListeningWaveKey = ValueKey<String>('voice-listening-wave');
 
-/// 음성 입력 상태를 버튼 안의 살아 있는 파형으로 보여준다.
+/// 파형 막대 개수. 오른쪽 끝이 방금 들어온 소리다.
+const _barCount = 13;
+
+/// 음성 입력 상태를 버튼 안에서 보여준다.
 ///
-/// 실제 녹음 시작·종료 상태는 부모가 관리하고, 이 위젯은 [isListening]에 맞춰
-/// 시각 피드백만 담당한다. 반복 모션은 짧은 진입 모션 뒤 시작해서 위젯 테스트의
-/// settle과 충돌하지 않으며, 접근성 설정에서 애니메이션을 끄면 정지 파형을 쓴다.
+/// 듣는 중에는 실제 마이크 입력 세기([amplitudes])를 받아 파형을 그린다. 말을
+/// 하면 막대가 솟고 멈추면 가라앉아, 마이크가 잡히고 있는지 눈으로 알 수 있다.
+///
+/// 움직이는 것은 파형뿐이다. 글자까지 흔들면 읽기 어렵고, 특히 눈이 불편한
+/// 사용자에게는 글자가 떨리는 것으로만 보인다.
 class VoiceRecordButton extends StatefulWidget {
   const VoiceRecordButton({
     super.key,
     required this.isListening,
     this.isProcessing = false,
+    this.amplitudes,
     required this.onPressed,
   });
 
   final bool isListening;
   final bool isProcessing;
+
+  /// 마이크 입력 세기(0~1). 듣는 중에만 구독한다.
+  final Stream<double>? amplitudes;
+
   final VoidCallback? onPressed;
 
   @override
   State<VoiceRecordButton> createState() => _VoiceRecordButtonState();
 }
 
-class _VoiceRecordButtonState extends State<VoiceRecordButton>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-  Timer? _repeatTimer;
-  bool? _reducedMotion;
+class _VoiceRecordButtonState extends State<VoiceRecordButton> {
+  StreamSubscription<double>? _subscription;
+  List<double> _levels = List<double>.filled(_barCount, 0);
+  bool _reducedMotion = false;
 
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 360),
-    );
+    _syncSubscription();
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final reducedMotion =
-        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
-    if (_reducedMotion != reducedMotion) {
-      _reducedMotion = reducedMotion;
-      _syncAnimation();
-    }
+    _reducedMotion = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
   }
 
   @override
   void didUpdateWidget(covariant VoiceRecordButton oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.isListening != widget.isListening) {
-      _syncAnimation();
+    if (oldWidget.isListening != widget.isListening ||
+        oldWidget.amplitudes != widget.amplitudes) {
+      _syncSubscription();
     }
   }
 
   @override
   void dispose() {
-    _repeatTimer?.cancel();
-    _controller.dispose();
+    _subscription?.cancel();
     super.dispose();
   }
 
-  void _syncAnimation() {
-    _repeatTimer?.cancel();
-    _controller
-      ..stop()
-      ..reset();
-    if (!widget.isListening || _reducedMotion != false) return;
+  void _syncSubscription() {
+    _subscription?.cancel();
+    _subscription = null;
 
-    _controller.forward();
-    _repeatTimer = Timer(const Duration(milliseconds: 420), () {
-      if (!mounted || !widget.isListening || _reducedMotion != false) return;
-      _controller.repeat(period: const Duration(milliseconds: 920));
+    if (!widget.isListening) {
+      _levels = List<double>.filled(_barCount, 0);
+      return;
+    }
+
+    final amplitudes = widget.amplitudes;
+    if (amplitudes == null) return;
+    _subscription = amplitudes.listen(_pushLevel);
+  }
+
+  /// 새 세기를 오른쪽 끝에 밀어 넣는다. 왼쪽으로 흘러가며 지나간 소리가 된다.
+  void _pushLevel(double level) {
+    if (!mounted) return;
+    setState(() {
+      _levels = [..._levels.skip(1), level.clamp(0.0, 1.0)];
     });
   }
 
@@ -85,6 +93,7 @@ class _VoiceRecordButtonState extends State<VoiceRecordButton>
   Widget build(BuildContext context) {
     final isListening = widget.isListening;
     final isProcessing = widget.isProcessing;
+
     return Semantics(
       button: true,
       label: isProcessing
@@ -94,6 +103,10 @@ class _VoiceRecordButtonState extends State<VoiceRecordButton>
           : '음성 듣기 시작',
       child: FilledButton(
         onPressed: widget.onPressed,
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(0, 68),
+          textStyle: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+        ),
         child: AnimatedSwitcher(
           duration: const Duration(milliseconds: 180),
           child: isProcessing
@@ -102,47 +115,43 @@ class _VoiceRecordButtonState extends State<VoiceRecordButton>
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     SizedBox.square(
-                      dimension: 18,
+                      dimension: 22,
                       child: CircularProgressIndicator(
-                        strokeWidth: 2,
+                        strokeWidth: 2.5,
                         color: Colors.white,
                       ),
                     ),
-                    SizedBox(width: 9),
-                    Text('음성을 글로 바꾸고 있어요…'),
+                    SizedBox(width: 12),
+                    Flexible(child: Text('음성을 글로 바꾸고 있어요…')),
                   ],
                 )
               : isListening
-              ? AnimatedBuilder(
-                  animation: _controller,
-                  builder: (context, _) {
-                    final progress = _reducedMotion == true
-                        ? 0.35
-                        : _controller.value;
-                    final pulse = 1 + math.sin(progress * math.pi * 2) * 0.035;
-                    return Transform.scale(
-                      key: voiceListeningWaveKey,
-                      scale: pulse,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          CustomPaint(
-                            size: const Size(34, 22),
-                            painter: _VoiceWavePainter(progress: progress),
-                          ),
-                          const SizedBox(width: 9),
-                          const Text('듣고 있어요…'),
-                        ],
+              ? Row(
+                  key: const ValueKey<String>('voice-record-listening'),
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // 파형만 다시 그린다. 글자는 이 밖에 있어 흔들리지 않는다.
+                    RepaintBoundary(
+                      child: CustomPaint(
+                        key: voiceListeningWaveKey,
+                        size: const Size(64, 32),
+                        painter: VoiceWavePainter(
+                          levels: _reducedMotion
+                              ? List<double>.filled(_barCount, 0.35)
+                              : _levels,
+                        ),
                       ),
-                    );
-                  },
+                    ),
+                    const SizedBox(width: 12),
+                    const Text('듣고 있어요…'),
+                  ],
                 )
               : const Row(
                   key: ValueKey<String>('voice-record-idle'),
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.mic),
-                    SizedBox(width: 8),
+                    Icon(Icons.mic, size: 26),
+                    SizedBox(width: 10),
                     Text('눌러서 말하기'),
                   ],
                 ),
@@ -152,30 +161,29 @@ class _VoiceRecordButtonState extends State<VoiceRecordButton>
   }
 }
 
-class _VoiceWavePainter extends CustomPainter {
-  const _VoiceWavePainter({required this.progress});
+/// 최근 입력 세기를 막대로 그린다. 오른쪽 끝이 가장 최근이다.
+class VoiceWavePainter extends CustomPainter {
+  const VoiceWavePainter({required this.levels});
 
-  final double progress;
+  final List<double> levels;
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (levels.isEmpty) return;
+
     final paint = Paint()
       ..color = Colors.white
       ..strokeCap = StrokeCap.round
-      ..strokeWidth = 3;
-    const barCount = 7;
-    final gap = size.width / (barCount - 1);
+      ..strokeWidth = 3.5;
 
-    for (var index = 0; index < barCount; index++) {
-      final primary = math.sin(progress * math.pi * 2 + index * math.pi * 0.58);
-      final secondary = math.sin(
-        progress * math.pi * 4.2 - index * math.pi * 0.31,
-      );
-      final energy = (primary * 0.68 + secondary * 0.32).abs();
-      final centerWeight = 1 - ((index - 3).abs() / 7);
-      final height = 4 + energy * 12 * centerWeight;
+    final gap = levels.length > 1 ? size.width / (levels.length - 1) : 0.0;
+    final centerY = size.height / 2;
+    // 소리가 없어도 납작한 점은 남긴다. 완전히 비면 고장 난 것처럼 보인다.
+    const minHeight = 4.0;
+
+    for (var index = 0; index < levels.length; index++) {
+      final height = minHeight + levels[index] * (size.height - minHeight);
       final x = index * gap;
-      final centerY = size.height / 2;
       canvas.drawLine(
         Offset(x, centerY - height / 2),
         Offset(x, centerY + height / 2),
@@ -185,6 +193,14 @@ class _VoiceWavePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _VoiceWavePainter oldDelegate) =>
-      oldDelegate.progress != progress;
+  bool shouldRepaint(covariant VoiceWavePainter oldDelegate) =>
+      !_sameLevels(oldDelegate.levels, levels);
+
+  static bool _sameLevels(List<double> a, List<double> b) {
+    if (a.length != b.length) return false;
+    for (var index = 0; index < a.length; index++) {
+      if (a[index] != b[index]) return false;
+    }
+    return true;
+  }
 }

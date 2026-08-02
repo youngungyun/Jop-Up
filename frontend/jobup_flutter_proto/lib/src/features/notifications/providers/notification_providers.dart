@@ -1,0 +1,294 @@
+import 'dart:async';
+
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../app/app_providers.dart';
+import '../../../app/app_tab_controller.dart';
+import '../data/notification_device_service.dart';
+import '../data/notification_repository.dart';
+import '../data/notification_sse_client.dart';
+import '../models/app_notification.dart';
+
+final firebaseMessagingAvailableProvider = Provider<bool>(
+  (ref) => false,
+  name: 'firebaseMessagingAvailableProvider',
+);
+
+final notificationRepositoryProvider = Provider<NotificationRepository>((ref) {
+  final config = ref.watch(appConfigProvider);
+  if (config.useMockAuth || !config.enableNotifications) {
+    return MockNotificationRepository();
+  }
+  return HttpNotificationRepository(ref.watch(apiClientProvider));
+}, name: 'notificationRepositoryProvider');
+
+final notificationsProvider =
+    AsyncNotifierProvider<NotificationsController, NotificationInbox>(
+      NotificationsController.new,
+      name: 'notificationsProvider',
+    );
+
+final foregroundNotificationProvider =
+    NotifierProvider<ForegroundNotificationController, AppNotification?>(
+      ForegroundNotificationController.new,
+      name: 'foregroundNotificationProvider',
+    );
+
+class ForegroundNotificationController extends Notifier<AppNotification?> {
+  Timer? _dismissTimer;
+  int? _lastNotificationId;
+  DateTime? _lastPresentedAt;
+
+  @override
+  AppNotification? build() {
+    ref.onDispose(() => _dismissTimer?.cancel());
+    return null;
+  }
+
+  void show(AppNotification notification) {
+    final now = DateTime.now();
+    final isDuplicate =
+        _lastNotificationId == notification.id &&
+        _lastPresentedAt != null &&
+        now.difference(_lastPresentedAt!) < const Duration(seconds: 10);
+    if (isDuplicate) return;
+
+    _lastNotificationId = notification.id;
+    _lastPresentedAt = now;
+    _dismissTimer?.cancel();
+    state = notification;
+    _dismissTimer = Timer(const Duration(seconds: 8), dismiss);
+  }
+
+  void dismiss() {
+    _dismissTimer?.cancel();
+    _dismissTimer = null;
+    state = null;
+  }
+}
+
+class NotificationsController extends AsyncNotifier<NotificationInbox> {
+  @override
+  Future<NotificationInbox> build() {
+    return ref.watch(notificationRepositoryProvider).getNotifications();
+  }
+
+  Future<void> refresh() async {
+    state = await AsyncValue.guard(
+      ref.read(notificationRepositoryProvider).getNotifications,
+    );
+  }
+
+  void receive(AppNotification notification) {
+    state = state.whenData((inbox) {
+      final previous = inbox.notifications
+          .where((item) => item.id == notification.id)
+          .firstOrNull;
+      final withoutDuplicate = inbox.notifications
+          .where((item) => item.id != notification.id)
+          .toList();
+      final addsUnread =
+          !notification.isRead && (previous == null || previous.isRead);
+      return NotificationInbox(
+        notifications: [notification, ...withoutDuplicate],
+        unreadCount: addsUnread ? inbox.unreadCount + 1 : inbox.unreadCount,
+      );
+    });
+  }
+
+  Future<void> markRead(int notificationId) async {
+    await ref.read(notificationRepositoryProvider).markRead(notificationId);
+    state = state.whenData((inbox) {
+      final wasUnread = inbox.notifications.any(
+        (item) => item.id == notificationId && !item.isRead,
+      );
+      return NotificationInbox(
+        notifications: inbox.notifications
+            .map(
+              (item) => item.id == notificationId
+                  ? item.copyWith(isRead: true)
+                  : item,
+            )
+            .toList(),
+        unreadCount: wasUnread
+            ? (inbox.unreadCount - 1).clamp(0, inbox.unreadCount)
+            : inbox.unreadCount,
+      );
+    });
+  }
+
+  Future<void> markAllRead() async {
+    await ref.read(notificationRepositoryProvider).markAllRead();
+    state = state.whenData(
+      (inbox) => NotificationInbox(
+        notifications: inbox.notifications
+            .map((item) => item.copyWith(isRead: true))
+            .toList(),
+        unreadCount: 0,
+      ),
+    );
+  }
+}
+
+final notificationDeviceServiceProvider = Provider<NotificationDeviceService>((
+  ref,
+) {
+  final firebaseAvailable = ref.watch(firebaseMessagingAvailableProvider);
+  return NotificationDeviceService(
+    ref.watch(apiClientProvider),
+    firebaseAvailable ? FirebaseMessaging.instance : null,
+  );
+}, name: 'notificationDeviceServiceProvider');
+
+final notificationSseClientProvider = Provider<NotificationSseClient>((ref) {
+  final config = ref.watch(appConfigProvider);
+  final storage = ref.watch(authTokenStorageProvider);
+  final client = NotificationSseClient(
+    baseUri: config.apiBaseUri,
+    accessTokenProvider: storage.readAccessToken,
+  );
+  ref.onDispose(client.stop);
+  return client;
+}, name: 'notificationSseClientProvider');
+
+final notificationArrivalHandlerProvider = Provider<NotificationEventHandler>((
+  ref,
+) {
+  // [FE 연동 가이드]
+  // SSE와 포그라운드 FCM이 공통으로 진입하는 지점이다. 새 알림 UI나 진동,
+  // 소리 정책을 바꿀 때는 채널별 코드를 수정하지 말고 이 핸들러에서 처리한다.
+  // 같은 notificationId는 ForegroundNotificationController가 짧은 시간 동안
+  // 중복 표시하지 않도록 방어한다.
+  return (notification) {
+    ref.read(notificationsProvider.notifier).receive(notification);
+    if (ref.read(appTabProvider) != AppTab.notifications) {
+      ref.read(foregroundNotificationProvider.notifier).show(notification);
+    }
+  };
+}, name: 'notificationArrivalHandlerProvider');
+
+final notificationRuntimeProvider = Provider<NotificationRuntime>((ref) {
+  final runtime = NotificationRuntime(
+    enabled: ref.watch(appConfigProvider).enableNotifications,
+    deviceService: ref.watch(notificationDeviceServiceProvider),
+    sseClient: ref.watch(notificationSseClientProvider),
+    onRefresh: ref.read(notificationsProvider.notifier).refresh,
+    onNotification: ref.watch(notificationArrivalHandlerProvider),
+    onNotificationOpened: () =>
+        ref.read(appTabProvider.notifier).select(AppTab.notifications),
+  );
+  ref.onDispose(runtime.dispose);
+  return runtime;
+}, name: 'notificationRuntimeProvider');
+
+class NotificationRuntime {
+  NotificationRuntime({
+    required this.enabled,
+    required this.deviceService,
+    required this.sseClient,
+    required this.onRefresh,
+    required this.onNotification,
+    required this.onNotificationOpened,
+  });
+
+  final bool enabled;
+  final NotificationDeviceService deviceService;
+  final NotificationSseClient sseClient;
+  final Future<void> Function() onRefresh;
+  final NotificationEventHandler onNotification;
+  final void Function() onNotificationOpened;
+
+  StreamSubscription<String>? _tokenSubscription;
+  StreamSubscription<RemoteMessage>? _foregroundSubscription;
+  StreamSubscription<RemoteMessage>? _openedSubscription;
+  int? _memberId;
+
+  Future<void> start(int memberId) async {
+    if (!enabled) return;
+    if (_memberId == memberId) return;
+    stop();
+    _memberId = memberId;
+
+    try {
+      await deviceService.registerCurrentToken(memberId);
+    } catch (_) {
+      // Token registration is retried on refresh and next app startup.
+    }
+    await onRefresh();
+    sseClient.start(onNotification);
+
+    _tokenSubscription = deviceService.onTokenRefresh.listen((token) async {
+      try {
+        await deviceService.registerToken(memberId, token);
+      } catch (_) {
+        // A later token refresh or app restart retries registration.
+      }
+    });
+    _foregroundSubscription = deviceService.onForegroundMessage.listen((
+      message,
+    ) {
+      final notification = _fromRemoteMessage(message);
+      if (notification != null) {
+        onNotification(notification);
+      } else {
+        unawaited(onRefresh());
+      }
+    });
+    _openedSubscription = deviceService.onMessageOpenedApp.listen((_) {
+      // [FE 연동 가이드]
+      // 백그라운드 시스템 알림을 눌렀을 때 실행된다. 공고 상세 딥링크가
+      // 확정되면 RemoteMessage.data의 type/jobPostId를 파싱해 여기서 라우팅한다.
+      onNotificationOpened();
+    });
+    final initialMessage = await deviceService.getInitialMessage();
+    if (initialMessage != null) {
+      // [FE 연동 가이드]
+      // 종료 상태에서 시스템 알림을 눌러 앱이 시작된 경우다. 위 클릭 처리와
+      // 동일한 라우팅 규칙을 사용해야 두 상태의 사용자 경험이 일치한다.
+      onNotificationOpened();
+    }
+  }
+
+  Future<void> requestPermissionAndRegister() async {
+    final memberId = _memberId;
+    if (memberId == null) return;
+    if (await deviceService.requestPermission()) {
+      await deviceService.registerCurrentToken(memberId);
+    }
+  }
+
+  void stop() {
+    _memberId = null;
+    sseClient.stop();
+    unawaited(_tokenSubscription?.cancel());
+    unawaited(_foregroundSubscription?.cancel());
+    unawaited(_openedSubscription?.cancel());
+    _tokenSubscription = null;
+    _foregroundSubscription = null;
+    _openedSubscription = null;
+  }
+
+  void dispose() => stop();
+
+  AppNotification? _fromRemoteMessage(RemoteMessage message) {
+    final data = message.data;
+    final id = int.tryParse(data['notificationId'] ?? '');
+    if (id == null) return null;
+
+    final title = data['title'] ?? message.notification?.title ?? '';
+    final body = data['body'] ?? message.notification?.body ?? '';
+    if (title.isEmpty && body.isEmpty) return null;
+
+    return AppNotification(
+      id: id,
+      type: AppNotificationType.fromWire(data['type'] ?? ''),
+      title: title,
+      body: body,
+      jobPostId: int.tryParse(data['jobPostId'] ?? ''),
+      expiresAt: DateTime.tryParse(data['expiresAt'] ?? ''),
+      createdAt: message.sentTime ?? DateTime.now(),
+      isRead: false,
+    );
+  }
+}

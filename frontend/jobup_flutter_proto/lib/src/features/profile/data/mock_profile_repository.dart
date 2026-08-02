@@ -9,15 +9,7 @@ class MockProfileRepository implements ProfileRepository {
   Future<Profile> getProfile() async => _profile;
 
   @override
-  Future<void> updateBasicInfo({
-    required String name,
-    required String phoneNumber,
-  }) async {
-    _profile = _profile.copyWith(name: name, phoneNumber: phoneNumber);
-  }
-
-  @override
-  Future<void> updateIntroduction(String introduction) async {
-    _profile = _profile.copyWith(introduction: introduction);
+  Future<void> updateBasicInfo({required String name}) async {
+    _profile = _profile.copyWith(name: name);
   }
 }

@@ -8,9 +8,11 @@ import '../settlement/providers/settlement_providers.dart';
 import '../address/providers/interest_district_providers.dart';
 import 'models/profile_tutorial_step.dart';
 import 'providers/certificate_providers.dart';
+import 'providers/introduction_providers.dart';
 import 'providers/profile_providers.dart';
 import 'providers/profile_tutorial_providers.dart';
 import 'providers/work_experience_providers.dart';
+import 'providers/work_preference_providers.dart';
 import 'widgets/profile_module.dart';
 import 'widgets/profile_tutorial_overlay.dart';
 
@@ -41,24 +43,49 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   Widget _buildProfileList(BuildContext context) {
     final name = ref.watch(profileProvider).value?.name ?? '내 정보';
 
+    // 세부 항목은 한 줄로 합치지 않고 목록으로 넘긴다. ProfileModule이 항목마다
+    // 줄을 나눠 표시하므로, 등록한 항목이 늘어나도 글이 이어 붙지 않는다.
     final certificates = ref.watch(certificateProvider).value ?? [];
-    final certificateDetail = certificates.isEmpty
-        ? '등록된 자격증이 없어요'
-        : certificates.map((c) => c.name).join(' · ');
+    final certificateDetails = certificates.isEmpty
+        ? const ['등록된 자격증이 없어요']
+        : certificates.map((c) => c.name).toList(growable: false);
 
     final workExperiences = ref.watch(workExperienceProvider).value ?? [];
-    final workExperienceDetail = workExperiences.isEmpty
-        ? '등록된 경력이 없어요'
-        : workExperiences.map((e) => '${e.title} ${e.period}').join(' · ');
+    final workExperienceDetails = workExperiences.isEmpty
+        ? const ['등록된 경력이 없어요']
+        : workExperiences
+              .map((e) => '${e.details} ${e.periodLabel}')
+              .toList(growable: false);
 
-    final introduction = ref.watch(profileProvider).value?.introduction ?? '';
+    final introduction = ref.watch(introductionProvider).value ?? '';
+
+    // 고른 시간대와 근무 조건을 한 카드에 함께 보여 준다. 카탈로그에서 고른
+    // 항목만 추려야 하므로 선택 ID로 카탈로그를 되짚는다.
+    final workPreference = ref.watch(workPreferenceProvider);
+    final workPreferenceDetails = workPreference.when(
+      data: (preference) {
+        final selected = [
+          ...preference.workTimeCatalog.where(
+            (option) => preference.selectedWorkTimeIds.contains(option.id),
+          ),
+          ...preference.workConditionCatalog.where(
+            (option) => preference.selectedWorkConditionIds.contains(option.id),
+          ),
+        ].map((option) => option.details).toList(growable: false);
+
+        return selected.isEmpty ? const ['가능한 시간을 등록해 주세요'] : selected;
+      },
+      loading: () => const ['가능한 시간을 불러오는 중...'],
+      error: (error, stackTrace) => const ['가능한 시간을 확인하지 못했어요'],
+    );
+
     final interestDistricts = ref.watch(interestDistrictListProvider);
-    final interestDistrictDetail = interestDistricts.when(
+    final interestDistrictDetails = interestDistricts.when(
       data: (districts) => districts.isEmpty
-          ? '관심 지역을 등록해 주세요'
-          : districts.map((district) => district.label).join(' · '),
-      loading: () => '관심 지역을 불러오는 중...',
-      error: (error, stackTrace) => '관심 지역을 확인하지 못했어요',
+          ? const ['관심 지역을 등록해 주세요']
+          : districts.map((district) => district.label).toList(growable: false),
+      loading: () => const ['관심 지역을 불러오는 중...'],
+      error: (error, stackTrace) => const ['관심 지역을 확인하지 못했어요'],
     );
 
     // 프로필의 "잡업 머니" 총액은 정산 내역 화면과 같은 provider에서 가져온다 —
@@ -215,31 +242,31 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
           spotlightKey: _tutorialKeys[ProfileTutorialStep.interestDistrict],
           icon: Icons.location_on_outlined,
           title: '관심 지역',
-          detail: interestDistrictDetail,
+          details: interestDistrictDetails,
           incomplete: interestDistricts.value?.isEmpty ?? true,
         ),
         ProfileModule(
           spotlightKey: _tutorialKeys[ProfileTutorialStep.certificate],
           icon: Icons.badge_outlined,
           title: '자격증·면허',
-          detail: certificateDetail,
+          details: certificateDetails,
         ),
         ProfileModule(
           spotlightKey: _tutorialKeys[ProfileTutorialStep.workExperience],
           icon: Icons.work_outline,
           title: '일해 본 경험',
-          detail: workExperienceDetail,
+          details: workExperienceDetails,
         ),
         ProfileModule(
           spotlightKey: _tutorialKeys[ProfileTutorialStep.availability],
           icon: Icons.schedule,
           title: '가능한 시간',
-          detail: '평일 오전 · 포장·정리 선호',
+          details: workPreferenceDetails,
         ),
         ProfileModule(
           icon: Icons.edit_note,
           title: '한 줄 소개',
-          detail: introduction.isEmpty ? '간단한 소개를 추가해 주세요' : introduction,
+          details: [introduction.isEmpty ? '간단한 소개를 추가해 주세요' : introduction],
           incomplete: introduction.isEmpty,
         ),
       ],

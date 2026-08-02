@@ -72,8 +72,9 @@ class AuthControllerIntegrationTest {
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
-                                new LoginRequest(MemberRole.WORKER, OAuthProvider.KAKAO, "fake-id-token"))))
+                                new LoginRequest(OAuthProvider.KAKAO, "fake-id-token"))))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value(MemberRole.WORKER.name()))
                 .andExpect(jsonPath("$.tokens.accessToken").isNotEmpty())
                 .andExpect(jsonPath("$.tokens.refreshToken").isNotEmpty());
     }
@@ -87,23 +88,8 @@ class AuthControllerIntegrationTest {
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
-                                new LoginRequest(MemberRole.WORKER, OAuthProvider.KAKAO, "fake-id-token"))))
+                                new LoginRequest(OAuthProvider.KAKAO, "fake-id-token"))))
                 .andExpect(status().isNotFound());
-    }
-
-    @Test
-    @DisplayName("이미 가입된 회원이 다른 role로 로그인을 시도하면 409를 반환한다")
-    void oAuthLogin_roleMismatch_returns409() throws Exception {
-        given(extractorManager.extract(OAuthProvider.KAKAO, "fake-id-token"))
-                .willReturn(new ProviderUserInfo("provider_user_id", "test@example.com"));
-
-        saveExistingMemberWithOAuthAccount(OAuthProvider.KAKAO, "provider_user_id", "test@example.com", MemberRole.WORKER);
-
-        mockMvc.perform(post("/api/auth/login")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(
-                                new LoginRequest(MemberRole.EMPLOYER, OAuthProvider.KAKAO, "fake-id-token"))))
-                .andExpect(status().isConflict());
     }
 
     @Test
@@ -181,7 +167,7 @@ class AuthControllerIntegrationTest {
         String loginResponseBody = mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
-                                new LoginRequest(MemberRole.WORKER, OAuthProvider.KAKAO, "fake-id-token"))))
+                                new LoginRequest(OAuthProvider.KAKAO, "fake-id-token"))))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 

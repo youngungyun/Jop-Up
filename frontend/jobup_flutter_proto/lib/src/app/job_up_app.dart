@@ -1,13 +1,30 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/theme/app_theme.dart';
+import '../features/auth/auth_session.dart';
+import '../features/notifications/providers/notification_providers.dart';
 import 'app_router.dart';
 
-class JobUpApp extends StatelessWidget {
+class JobUpApp extends ConsumerWidget {
   const JobUpApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    ref.listen<AuthSession>(authSessionProvider, (previous, next) {
+      final runtime = ref.read(notificationRuntimeProvider);
+      if (next.isSignedIn && next.memberId != null) {
+        // [FE 연동 가이드]
+        // 로그인 성공 또는 저장된 세션 복원 시 FCM 토큰 등록, 알림 목록 조회,
+        // SSE 연결을 한 번에 시작한다. 인증 화면 흐름을 변경해도 signedIn 상태와
+        // memberId만 정상 갱신하면 알림 런타임은 자동으로 시작된다.
+        unawaited(runtime.start(next.memberId!));
+      } else if (previous?.isSignedIn ?? false) {
+        runtime.stop();
+      }
+    });
     return MaterialApp(
       title: '잡업 Job Up',
       debugShowCheckedModeBanner: false,
@@ -76,7 +93,19 @@ class JobUpApp extends StatelessWidget {
         ),
         chipTheme: const ChipThemeData(
           padding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-          labelStyle: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+          // 글자색을 비워 두면 기본값이 밝은 색이라 칩 배경과 겹쳐 글씨가
+          // 보이지 않는다. 선택 여부와 관계없이 배경이 흰색·연한 파랑이므로
+          // 두 경우 모두 진한 잉크색으로 고정한다.
+          labelStyle: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: ink,
+          ),
+          secondaryLabelStyle: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: ink,
+          ),
         ),
         filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(

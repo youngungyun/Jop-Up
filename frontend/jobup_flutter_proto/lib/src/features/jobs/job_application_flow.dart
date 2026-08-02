@@ -47,6 +47,12 @@ class _VoiceSheetContentState extends ConsumerState<_VoiceSheetContent> {
   String? _transcript;
   String? _errorMessage;
 
+  /// 듣는 동안 파형에 흘려보낼 마이크 입력 세기.
+  ///
+  /// 녹음을 시작할 때 한 번만 잡아 둔다. build마다 새로 만들면 구독이 끊겼다
+  /// 붙기를 반복해 파형이 끊긴다.
+  Stream<double>? _amplitudes;
+
   @override
   void dispose() {
     if (_isListening) {
@@ -73,7 +79,10 @@ class _VoiceSheetContentState extends ConsumerState<_VoiceSheetContent> {
             style: Theme.of(context).textTheme.headlineMedium,
           ),
           const SizedBox(height: 8),
-          const Text('편하게 말씀하거나, 아래 문장을 눌러도 돼요.'),
+          const Text(
+            '편하게 말씀하거나, 아래 문장을 눌러도 돼요.',
+            style: TextStyle(fontSize: 17, height: 1.4),
+          ),
           const SizedBox(height: 8),
           Center(child: VoiceAssistantMascot(state: _assistantState)),
           if (kDebugMode) ...[
@@ -101,7 +110,11 @@ class _VoiceSheetContentState extends ConsumerState<_VoiceSheetContent> {
                       Expanded(
                         child: Text(
                           transcript,
-                          style: const TextStyle(fontWeight: FontWeight.w700),
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            height: 1.4,
+                          ),
                         ),
                       ),
                     ],
@@ -119,7 +132,9 @@ class _VoiceSheetContentState extends ConsumerState<_VoiceSheetContent> {
                 key: voiceErrorKey,
                 style: const TextStyle(
                   color: Color(0xFF9C2F20),
-                  fontWeight: FontWeight.w700,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  height: 1.4,
                 ),
               ),
             ),
@@ -139,6 +154,13 @@ class _VoiceSheetContentState extends ConsumerState<_VoiceSheetContent> {
                         Navigator.pop(context);
                         widget.applyFilter();
                       },
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 60),
+                  textStyle: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: Text(text),
@@ -147,16 +169,22 @@ class _VoiceSheetContentState extends ConsumerState<_VoiceSheetContent> {
             ),
           ),
           const SizedBox(height: 8),
-          VoiceRecordButton(
-            isListening: _isListening,
-            isProcessing: _isProcessing,
-            onPressed: _isProcessing ? null : _toggleRecording,
+          // 주 버튼은 폭을 다 쓴다. 아래 문장 버튼들이 전폭인데 이것만 짧으면
+          // 가장 중요한 버튼이 되레 작아 보이고, 누를 자리도 좁아진다.
+          SizedBox(
+            width: double.infinity,
+            child: VoiceRecordButton(
+              isListening: _isListening,
+              isProcessing: _isProcessing,
+              amplitudes: _amplitudes,
+              onPressed: _isProcessing ? null : _toggleRecording,
+            ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           const Center(
             child: Text(
               '말씀하신 내용은 일자리를 찾는 데만 사용해요.',
-              style: TextStyle(fontSize: 12, color: muted),
+              style: TextStyle(fontSize: 14, color: muted),
             ),
           ),
         ],
@@ -183,6 +211,8 @@ class _VoiceSheetContentState extends ConsumerState<_VoiceSheetContent> {
       setState(() {
         _isListening = true;
         _assistantState = VoiceAssistantState.listening;
+        // 여러 번 구독해도 각자 값을 받도록 브로드캐스트로 감싼다.
+        _amplitudes = recorder.amplitudes.asBroadcastStream();
       });
     } catch (error) {
       if (!mounted) return;
@@ -198,6 +228,7 @@ class _VoiceSheetContentState extends ConsumerState<_VoiceSheetContent> {
       _isProcessing = true;
       _assistantState = VoiceAssistantState.searching;
       _errorMessage = null;
+      _amplitudes = null;
     });
     try {
       final audio = await ref.read(voiceRecorderProvider).stop();
@@ -218,6 +249,7 @@ class _VoiceSheetContentState extends ConsumerState<_VoiceSheetContent> {
   void _showRecordingError(Object error) {
     setState(() {
       _isListening = false;
+      _amplitudes = null;
       _assistantState = VoiceAssistantState.apology;
       _errorMessage = switch (error) {
         MicrophonePermissionDeniedException() =>
