@@ -5,9 +5,9 @@ import com.ssafy.jobup.domain.jobpost.entity.JobPost;
 import com.ssafy.jobup.domain.member.entity.Member;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.Instant;
 
@@ -39,7 +39,8 @@ public class Settlement {
     @JoinColumn(name = "job_post_id", nullable = false)
     private JobPost jobPost;
 
-    public Settlement(
+    @Builder
+    private Settlement(
             Instant settledAt,
             AttendanceRecord attendanceRecord,
             Member worker,

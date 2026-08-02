@@ -4,6 +4,7 @@ import com.ssafy.jobup.domain.member.entity.Member;
 import com.ssafy.jobup.global.entity.BaseEntity;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
@@ -24,7 +25,8 @@ public class Wallet extends BaseEntity {
     @Column(nullable = false)
     private Long balance;
 
-    public Wallet(Member member) {
+    @Builder
+    private Wallet(Member member) {
         this.member = member;
         this.balance = 0L;
         member.assignWallet(this);

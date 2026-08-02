@@ -37,6 +37,8 @@ public class SecurityConfig {
                         auth.requestMatchers("/api/profile/me/**").authenticated()
                             .requestMatchers("/api/member/me/**").authenticated()
                             .requestMatchers(HttpMethod.GET, "/api/job-posts/*/code").hasAuthority("EMPLOYER")
+                            .requestMatchers(HttpMethod.GET, "/api/wallet/me", "/api/settlement/me").hasAuthority("WORKER")
+                            .requestMatchers(HttpMethod.POST, "/api/attendance").hasAuthority("WORKER")
                             .anyRequest().permitAll())
                 .addFilterBefore(new JwtAuthenticationFilter(accessTokenVerifier, entryPoint),
                         UsernamePasswordAuthenticationFilter.class)
