@@ -11,6 +11,13 @@ Parameters:
   BackendSecretArn:
     Type: String
     Description: Secrets Manager secret with DB and backend application values.
+  FirebaseServiceAccountSecretArn:
+    Type: String
+    Default: ''
+    Description: Optional Secrets Manager secret whose full value is the Firebase service account JSON.
+  FirebaseProjectId:
+    Type: String
+    Default: jobup-dev-19f99
   DatadogApiKeySecretArn:
     Type: String
     Description: Secrets Manager secret containing the Datadog API key.
@@ -46,6 +53,9 @@ Parameters:
     Default: 1
     MinValue: 0
     MaxValue: 4
+
+Conditions:
+  HasFirebaseServiceAccount: !Not [!Equals [!Ref FirebaseServiceAccountSecretArn, '']]
 
 Resources:
   BackendRepository:
@@ -185,6 +195,9 @@ Resources:
       SecurityGroups:
         - !Ref AlbSecurityGroup
       Subnets: !Ref PublicSubnetIds
+      LoadBalancerAttributes:
+        - Key: idle_timeout.timeout_seconds
+          Value: '120'
 
   BackendTargetGroup:
     Type: AWS::ElasticLoadBalancingV2::TargetGroup
@@ -241,6 +254,10 @@ Resources:
                 Resource:
                   - !Ref BackendSecretArn
                   - !Ref DatadogApiKeySecretArn
+                  - !If
+                    - HasFirebaseServiceAccount
+                    - !Ref FirebaseServiceAccountSecretArn
+                    - !Ref AWS::NoValue
 
   TaskRole:
     Type: AWS::IAM::Role
@@ -318,6 +335,12 @@ Resources:
               Value: 'true'
             - Name: DD_PROFILING_ENABLED
               Value: 'false'
+            - Name: FIREBASE_ENABLED
+              Value: !If [HasFirebaseServiceAccount, 'true', 'false']
+            - Name: FIREBASE_PROJECT_ID
+              Value: !Ref FirebaseProjectId
+            - Name: SSE_HEARTBEAT_MILLIS
+              Value: '25000'
           Secrets:
             - Name: SPRING_DATASOURCE_USERNAME
               ValueFrom: !Sub '${BackendSecretArn}:SPRING_DATASOURCE_USERNAME::'
@@ -329,6 +352,11 @@ Resources:
               ValueFrom: !Sub '${BackendSecretArn}:JUSO_CONFIRM_KEY::'
             - Name: JWT_SECRET
               ValueFrom: !Sub '${BackendSecretArn}:JWT_SECRET::'
+            - !If
+              - HasFirebaseServiceAccount
+              - Name: FIREBASE_SERVICE_ACCOUNT_JSON
+                ValueFrom: !Ref FirebaseServiceAccountSecretArn
+              - !Ref AWS::NoValue
           LogConfiguration:
             LogDriver: awslogs
             Options:

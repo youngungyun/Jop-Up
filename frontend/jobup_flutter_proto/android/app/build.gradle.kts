@@ -6,6 +6,11 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Keep local/mock builds available until the Firebase Android configuration is supplied.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 val oauthLocalProperties = Properties().apply {
     val file = rootProject.file("local.properties")
     if (file.exists()) {

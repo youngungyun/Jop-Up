@@ -14,7 +14,6 @@ void main() {
     final today = DateTime.now();
     final tomorrow = today.add(const Duration(days: 1));
 
-    // 오늘이 일요일이면 내일은 다음 주 칸이므로 주 이동까지 처리하는 헬퍼를 쓴다.
     await debugStep(tester, '내일 날짜 선택', () async {
       await goToScheduleDate(tester, tomorrow);
     });
@@ -23,7 +22,7 @@ void main() {
     expect(find.text('송정동 반찬가게 포장 보조'), findsNothing);
 
     await debugStep(tester, '오늘로 복귀', () async {
-      await goToScheduleDate(tester, today);
+      await goToScheduleDate(tester, today, fromDate: tomorrow);
     });
 
     expect(find.text('송정동 반찬가게 포장 보조'), findsOneWidget);

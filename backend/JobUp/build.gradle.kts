@@ -28,6 +28,9 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-jdbc")
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
 
+    // Firebase Cloud Messaging server-side delivery
+    implementation("com.google.firebase:firebase-admin:9.10.0")
+
     // API 문서 자동화 + Swagger UI (Spring Boot 4 / Spring 7 지원은 springdoc 3.x)
     implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.0.3")
 
