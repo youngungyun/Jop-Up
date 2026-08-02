@@ -13,6 +13,7 @@ import com.ssafy.jobup.domain.auth.oauth.extractor.ProviderUserInfo;
 import com.ssafy.jobup.domain.member.entity.Member;
 import com.ssafy.jobup.domain.member.entity.MemberRole;
 import com.ssafy.jobup.domain.member.repository.MemberRepository;
+import com.ssafy.jobup.domain.trust.service.TrustScoreService;
 import com.ssafy.jobup.domain.wallet.service.WalletService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -54,6 +55,9 @@ class OAuthSignupServiceTest {
 
     @Mock
     private WalletService walletService;
+
+    @Mock
+    private TrustScoreService trustScoreService;
 
     @InjectMocks
     private OAuthSignupService signupService;
@@ -164,6 +168,31 @@ class OAuthSignupServiceTest {
         signupService.signup(request);
 
         verify(walletService, never()).createWallet(any());
+    }
+
+    @Test
+    @DisplayName("signup - WORKER로 가입하면 신뢰 점수를 함께 생성한다")
+    void signup_workerRole_createsTrustScore() {
+        var request = new SignupRequest("signup-token", MemberRole.WORKER, "홍길동");
+        givenSignupSucceeds(MemberRole.WORKER);
+
+        signupService.signup(request);
+
+        ArgumentCaptor<Member> captor = ArgumentCaptor.forClass(Member.class);
+        verify(trustScoreService).createScore(captor.capture());
+        assertThat(captor.getValue().getId()).isEqualTo(1L);
+        assertThat(captor.getValue().getRole()).isEqualTo(MemberRole.WORKER);
+    }
+
+    @Test
+    @DisplayName("signup - EMPLOYER로 가입하면 신뢰 점수를 만들지 않는다")
+    void signup_employerRole_doesNotCreateTrustScore() {
+        var request = new SignupRequest("signup-token", MemberRole.EMPLOYER, "김사장");
+        givenSignupSucceeds(MemberRole.EMPLOYER);
+
+        signupService.signup(request);
+
+        verify(trustScoreService, never()).createScore(any());
     }
 
     private void givenSignupSucceeds(MemberRole role) {

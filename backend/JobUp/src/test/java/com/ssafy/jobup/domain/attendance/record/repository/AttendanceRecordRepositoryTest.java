@@ -1,7 +1,6 @@
 package com.ssafy.jobup.domain.attendance.record.repository;
 
 import com.ssafy.jobup.domain.attendance.record.entity.AttendanceRecord;
-import com.ssafy.jobup.domain.attendance.record.entity.AttendanceStatus;
 import com.ssafy.jobup.domain.jobpost.entity.JobPost;
 import com.ssafy.jobup.domain.member.entity.Member;
 import com.ssafy.jobup.domain.member.entity.MemberRole;
@@ -31,59 +30,47 @@ class AttendanceRecordRepositoryTest {
     private AttendanceRecordRepository recordRepository;
 
     @Test
-    @DisplayName("markNoShowForExpired - NOT_STARTED이고 workStartAt이 threshold보다 이르면 NO_SHOW로 바꾼다")
-    void markNoShowForExpired_notStartedBeforeThreshold_marksNoShow() {
+    @DisplayName("findExpiredNotStarted - NOT_STARTED이고 workStartAt이 threshold보다 이르면 노쇼 대상으로 조회된다")
+    void findExpiredNotStarted_notStartedBeforeThreshold_isFound() {
         Long recordId = persistRecord(THRESHOLD.minusHours(2));
 
-        int marked = recordRepository.markNoShowForExpired(THRESHOLD);
-        em.clear();
+        var targets = recordRepository.findExpiredNotStarted(THRESHOLD);
 
-        assertThat(marked).isEqualTo(1);
-        assertThat(recordRepository.findById(recordId).orElseThrow().getStatus())
-                .isEqualTo(AttendanceStatus.NO_SHOW);
+        assertThat(targets).extracting(AttendanceRecord::getId).containsExactly(recordId);
     }
 
     @Test
-    @DisplayName("markNoShowForExpired - workStartAt이 threshold보다 늦으면 그대로 둔다")
-    void markNoShowForExpired_notStartedAfterThreshold_doesNotChange() {
-        Long recordId = persistRecord(THRESHOLD.plusHours(2));
+    @DisplayName("findExpiredNotStarted - workStartAt이 threshold보다 늦으면 조회되지 않는다")
+    void findExpiredNotStarted_notStartedAfterThreshold_isNotFound() {
+        persistRecord(THRESHOLD.plusHours(2));
 
-        int marked = recordRepository.markNoShowForExpired(THRESHOLD);
-        em.clear();
+        var targets = recordRepository.findExpiredNotStarted(THRESHOLD);
 
-        assertThat(marked).isEqualTo(0);
-        assertThat(recordRepository.findById(recordId).orElseThrow().getStatus())
-                .isEqualTo(AttendanceStatus.NOT_STARTED);
+        assertThat(targets).isEmpty();
     }
 
     @Test
-    @DisplayName("markNoShowForExpired - workStartAt이 threshold와 정확히 같으면 그대로 둔다 (경계 미포함, < 사용)")
-    void markNoShowForExpired_exactlyAtThreshold_doesNotChange() {
-        Long recordId = persistRecord(THRESHOLD);
+    @DisplayName("findExpiredNotStarted - workStartAt이 threshold와 정확히 같으면 조회되지 않는다 (경계 미포함, < 사용)")
+    void findExpiredNotStarted_exactlyAtThreshold_isNotFound() {
+        persistRecord(THRESHOLD);
 
-        int marked = recordRepository.markNoShowForExpired(THRESHOLD);
-        em.clear();
+        var targets = recordRepository.findExpiredNotStarted(THRESHOLD);
 
-        assertThat(marked).isEqualTo(0);
-        assertThat(recordRepository.findById(recordId).orElseThrow().getStatus())
-                .isEqualTo(AttendanceStatus.NOT_STARTED);
+        assertThat(targets).isEmpty();
     }
 
     @Test
-    @DisplayName("markNoShowForExpired - NOT_STARTED가 아니면 workStartAt이 지났어도 건드리지 않는다")
-    void markNoShowForExpired_alreadyInProgress_doesNotChange() {
+    @DisplayName("findExpiredNotStarted - NOT_STARTED가 아니면 workStartAt이 지났어도 조회되지 않는다")
+    void findExpiredNotStarted_alreadyInProgress_isNotFound() {
         Long recordId = persistRecord(THRESHOLD.minusHours(2));
         AttendanceRecord record = recordRepository.findById(recordId).orElseThrow();
         record.checkIn(Instant.now());
         em.flush();
         em.clear();
 
-        int marked = recordRepository.markNoShowForExpired(THRESHOLD);
-        em.clear();
+        var targets = recordRepository.findExpiredNotStarted(THRESHOLD);
 
-        assertThat(marked).isEqualTo(0);
-        assertThat(recordRepository.findById(recordId).orElseThrow().getStatus())
-                .isEqualTo(AttendanceStatus.IN_PROGRESS);
+        assertThat(targets).isEmpty();
     }
 
     private Long persistRecord(LocalDateTime workStartAt) {

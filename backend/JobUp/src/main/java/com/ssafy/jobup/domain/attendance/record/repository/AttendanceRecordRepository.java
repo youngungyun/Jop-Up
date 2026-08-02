@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 public interface AttendanceRecordRepository extends JpaRepository<AttendanceRecord, Long> {
@@ -16,13 +17,14 @@ public interface AttendanceRecordRepository extends JpaRepository<AttendanceReco
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<AttendanceRecord> findByWorkerIdAndJobPostId(Long workerId, Long jobPostId);
 
-    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query(
     """
-    UPDATE AttendanceRecord ar
-        SET ar.status = NO_SHOW
-    WHERE ar.status = NOT_STARTED
-    AND ar.jobPost.workStartAt < :threshold
-    """)
-    int markNoShowForExpired(@Param("threshold") LocalDateTime threshold);
+    SELECT ar
+        FROM AttendanceRecord ar
+        WHERE ar.status = NOT_STARTED
+        AND ar.jobPost.workStartAt < :threshold
+    """
+    )
+    List<AttendanceRecord> findExpiredNotStarted(@Param("threshold") LocalDateTime threshold);
 }
