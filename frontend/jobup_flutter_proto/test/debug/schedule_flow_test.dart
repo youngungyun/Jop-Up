@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:jobup_flutter_proto/src/features/schedule/schedule_page.dart';
 
 import 'debug_test_harness.dart';
 
@@ -16,14 +15,14 @@ void main() {
     final tomorrow = today.add(const Duration(days: 1));
 
     await debugStep(tester, '내일 날짜 선택', () async {
-      await tester.tap(find.byKey(scheduleDayKey(tomorrow)));
+      await goToScheduleDate(tester, tomorrow);
     });
 
     expect(find.text('수완동 마트 진열 보조'), findsOneWidget);
     expect(find.text('송정동 반찬가게 포장 보조'), findsNothing);
 
     await debugStep(tester, '오늘로 복귀', () async {
-      await tester.tap(find.byKey(scheduleDayKey(today)));
+      await goToScheduleDate(tester, today, fromDate: tomorrow);
     });
 
     expect(find.text('송정동 반찬가게 포장 보조'), findsOneWidget);
