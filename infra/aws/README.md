@@ -39,3 +39,32 @@ Create the CD job in a restricted folder and pin its SCM branch to `*/dev`.
 
 Never place AWS access keys, database passwords, signing passwords, or OAuth
 keys in this repository.
+
+## Notification runtime
+
+The notification backend uses one additional Secrets Manager secret whose
+entire value is the Firebase Admin service-account JSON. Pass that secret ARN
+as `FirebaseServiceAccountSecretArn` when updating the CloudFormation stack.
+When the parameter is empty, FCM stays disabled while notification history and
+SSE continue to work.
+
+The template configures an ALB idle timeout of 120 seconds and the backend sends
+an SSE heartbeat every 25 seconds. Do not log the service-account JSON or FCM
+device tokens.
+
+The CD pipeline uses the existing `jobup-firebase-service-account` and
+`jobup-firebase-app-id` credentials to generate Android `google-services.json`
+inside the Jenkins workspace before the release APK is built. The generated
+file and the Firebase Admin key are never committed.
+
+Runtime notification endpoints:
+
+- `POST /api/device-tokens`, `DELETE /api/device-tokens`
+- `GET /api/notifications`
+- `PATCH /api/notifications/{notificationId}/read`
+- `PATCH /api/notifications/read-all`
+- `GET /api/notifications/stream` (`Authorization: Bearer`, SSE)
+
+Release builds enable notification delivery by default. A local debug build can
+connect to the real notification APIs with
+`--dart-define=ENABLE_NOTIFICATIONS=true`.
