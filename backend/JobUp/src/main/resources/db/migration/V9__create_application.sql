@@ -10,7 +10,7 @@ CREATE TABLE application (
                              job_post_id BIGINT      NOT NULL COMMENT 'FK -> job_post.id',
                              member_id   BIGINT      NOT NULL COMMENT 'FK -> member.id, 신청한 근로자',
                              status      VARCHAR(20) NOT NULL COMMENT 'CONFIRMED(확정) / WAITING(대기) / CANCELED(취소)',
-                             applied_at  DATETIME    NOT NULL COMMENT '신청 시각(서버 기준) — 선착순·대기 순번의 유일한 기준. 재신청(재활성화) 시 갱신됨',
+                             applied_at  DATETIME(6) NOT NULL COMMENT '신청 시각(서버 기준, 마이크로초) — 선착순·대기 순번의 유일한 기준. 재신청(재활성화) 시 갱신됨',
                              PRIMARY KEY (id),
                              CONSTRAINT fk_application_job_post
                                  FOREIGN KEY (job_post_id) REFERENCES job_post (id),
