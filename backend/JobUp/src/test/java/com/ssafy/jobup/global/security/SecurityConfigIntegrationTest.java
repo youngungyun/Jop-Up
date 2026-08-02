@@ -42,6 +42,7 @@ class SecurityConfigIntegrationTest {
     private static final Long MEMBER_ID = 1L;
     private static final String ME_ENDPOINT = "/api/profile/me/introduction";
     private static final String PUBLIC_ENDPOINT = "/api/profile/1/introduction";
+    private static final String NOTIFICATION_ENDPOINT = "/api/notifications";
 
     @Autowired
     private MockMvc mockMvc;
@@ -141,6 +142,24 @@ class SecurityConfigIntegrationTest {
     void catalogEndpoint_noToken_isOk() throws Exception {
         mockMvc.perform(get("/api/work-time"))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("알림 API - 토큰이 없으면 401을 반환한다")
+    void notificationEndpoint_noToken_returnsUnauthorized() throws Exception {
+        mockMvc.perform(get(NOTIFICATION_ENDPOINT))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("알림 API - 유효한 액세스 토큰이면 본인 알림을 조회한다")
+    void notificationEndpoint_validToken_isOk() throws Exception {
+        String token = accessTokenProvider.create(MEMBER_ID, MemberRole.WORKER);
+
+        mockMvc.perform(get(NOTIFICATION_ENDPOINT)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.unreadCount").isNumber());
     }
 
     /**
