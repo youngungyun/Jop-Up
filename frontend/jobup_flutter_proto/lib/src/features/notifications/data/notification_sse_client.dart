@@ -1,0 +1,123 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+
+import '../models/app_notification.dart';
+
+typedef NotificationEventHandler = void Function(AppNotification notification);
+
+class NotificationSseClient {
+  NotificationSseClient({
+    required this.baseUri,
+    required this.accessTokenProvider,
+  });
+
+  final Uri baseUri;
+  final Future<String?> Function() accessTokenProvider;
+
+  HttpClient? _client;
+  bool _running = false;
+  int? _lastEventId;
+
+  void start(NotificationEventHandler onNotification) {
+    // [FE 연동 가이드]
+    // 일반 ApiClient는 응답 전체를 읽고 연결을 종료하므로 SSE에 재사용하지 않는다.
+    // 이 전용 클라이언트는 로그인 동안 연결을 유지하고, 끊기면 최대 30초의
+    // 지수 백오프로 재연결한다.
+    stop();
+    _running = true;
+    unawaited(_connectLoop(onNotification));
+  }
+
+  void stop() {
+    _running = false;
+    _client?.close(force: true);
+    _client = null;
+  }
+
+  Future<void> _connectLoop(NotificationEventHandler onNotification) async {
+    var retry = const Duration(seconds: 1);
+    while (_running) {
+      try {
+        await _connectOnce(onNotification);
+        retry = const Duration(seconds: 1);
+      } catch (error) {
+        if (_running) {
+          debugPrint('Notification SSE disconnected: $error');
+        }
+      }
+      if (!_running) return;
+      await Future<void>.delayed(retry);
+      final seconds = (retry.inSeconds * 2).clamp(1, 30);
+      retry = Duration(seconds: seconds);
+    }
+  }
+
+  Future<void> _connectOnce(NotificationEventHandler onNotification) async {
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 10)
+      ..idleTimeout = const Duration(seconds: 45);
+    _client = client;
+
+    final uri = _resolve('/api/notifications/stream');
+    final request = await client.getUrl(uri);
+    request.headers.set(HttpHeaders.acceptHeader, 'text/event-stream');
+    request.headers.set(HttpHeaders.cacheControlHeader, 'no-cache');
+    final token = await accessTokenProvider();
+    if (token == null || token.isEmpty) {
+      throw StateError('SSE access token is unavailable.');
+    }
+    request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
+    if (_lastEventId != null) {
+      // [FE 연동 가이드]
+      // 마지막으로 처리한 notificationId를 보내면 서버가 연결 중 놓친 알림만
+      // 다시 전송한다. 화면에서 중복을 제거할 때도 notificationId를 기준으로 한다.
+      request.headers.set('Last-Event-ID', _lastEventId.toString());
+    }
+
+    final response = await request.close();
+    if (response.statusCode != HttpStatus.ok) {
+      await response.drain<void>();
+      throw HttpException(
+        'SSE server returned ${response.statusCode}.',
+        uri: uri,
+      );
+    }
+
+    String? eventName;
+    String? eventId;
+    final dataLines = <String>[];
+    await for (final line
+        in response.transform(utf8.decoder).transform(const LineSplitter())) {
+      if (!_running) return;
+      if (line.isEmpty) {
+        if (eventName == 'notification' && dataLines.isNotEmpty) {
+          final json = jsonDecode(dataLines.join('\n')) as Map<String, Object?>;
+          final notification = AppNotification.fromJson(json);
+          _lastEventId = int.tryParse(eventId ?? '') ?? notification.id;
+          onNotification(notification);
+        }
+        eventName = null;
+        eventId = null;
+        dataLines.clear();
+      } else if (line.startsWith('event:')) {
+        eventName = line.substring(6).trim();
+      } else if (line.startsWith('id:')) {
+        eventId = line.substring(3).trim();
+      } else if (line.startsWith('data:')) {
+        dataLines.add(line.substring(5).trimLeft());
+      }
+    }
+  }
+
+  Uri _resolve(String path) {
+    final normalizedBase = baseUri.toString().endsWith('/')
+        ? baseUri
+        : Uri.parse('${baseUri.toString()}/');
+    return normalizedBase.resolve(
+      path.startsWith('/') ? path.substring(1) : path,
+    );
+  }
+}

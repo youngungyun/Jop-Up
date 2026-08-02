@@ -36,6 +36,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth ->
                         auth.requestMatchers("/api/profile/me/**").authenticated()
                             .requestMatchers("/api/member/me/**").authenticated()
+                            .requestMatchers("/api/device-tokens/**").authenticated()
+                            .requestMatchers("/api/notifications/**").authenticated()
                             .requestMatchers(HttpMethod.GET, "/api/job-posts/*/code").hasAuthority("EMPLOYER")
                             .anyRequest().permitAll())
                 .addFilterBefore(new JwtAuthenticationFilter(accessTokenVerifier, entryPoint),
