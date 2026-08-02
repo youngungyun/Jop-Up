@@ -3,15 +3,25 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/app_providers.dart';
+import '../../auth/auth_session.dart';
+import '../data/http_job_application_repository.dart';
 import '../data/job_application_repository.dart';
-import '../data/mock_job_application_repository.dart';
 import '../models/job.dart';
 import '../models/job_application.dart';
 
-final jobApplicationRepositoryProvider = Provider<JobApplicationRepository>(
-  (ref) => const MockJobApplicationRepository(),
-  name: 'jobApplicationRepositoryProvider',
-);
+final jobApplicationRepositoryProvider = Provider<JobApplicationRepository>((ref) {
+  final memberId = ref.watch(
+    authSessionProvider.select((session) => session.memberId),
+  );
+  if (memberId == null) {
+    throw StateError('로그인한 회원 정보를 확인할 수 없습니다.');
+  }
+  return HttpJobApplicationRepository(
+    apiClient: ref.watch(apiClientProvider),
+    memberId: memberId,
+  );
+}, name: 'jobApplicationRepositoryProvider');
 
 final jobApplicationProvider =
     AsyncNotifierProvider.autoDispose<

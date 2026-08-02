@@ -1,13 +1,23 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../data/mock_waitlist_preview_repository.dart';
+import '../../../app/app_providers.dart';
+import '../../auth/auth_session.dart';
+import '../data/http_waitlist_preview_repository.dart';
 import '../data/waitlist_preview_repository.dart';
 import '../models/waitlist_preview.dart';
 
-final waitlistPreviewRepositoryProvider = Provider<WaitlistPreviewRepository>(
-  (ref) => MockWaitlistPreviewRepository(),
-  name: 'waitlistPreviewRepositoryProvider',
-);
+final waitlistPreviewRepositoryProvider = Provider<WaitlistPreviewRepository>((ref) {
+  final memberId = ref.watch(
+    authSessionProvider.select((session) => session.memberId),
+  );
+  if (memberId == null) {
+    throw StateError('로그인한 회원 정보를 확인할 수 없습니다.');
+  }
+  return HttpWaitlistPreviewRepository(
+    apiClient: ref.watch(apiClientProvider),
+    memberId: memberId,
+  );
+}, name: 'waitlistPreviewRepositoryProvider');
 
 /// 대기 중인 신청 전부. 근무일이 빠른 순으로 정렬해서 내려준다.
 ///

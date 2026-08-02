@@ -1,16 +1,25 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/app_providers.dart';
+import '../../auth/auth_session.dart';
 import '../../settlement/models/settlement.dart';
 import '../../settlement/providers/settlement_providers.dart';
-import '../data/mock_schedule_repository.dart';
+import '../data/http_schedule_repository.dart';
 import '../data/schedule_repository.dart';
 import '../models/schedule.dart';
 
-// 백엔드 API 준비되면 이 줄만 HttpScheduleRepository로 교체하면 된다.
-final scheduleRepositoryProvider = Provider<ScheduleRepository>(
-  (ref) => const MockScheduleRepository(),
-  name: 'scheduleRepositoryProvider',
-);
+final scheduleRepositoryProvider = Provider<ScheduleRepository>((ref) {
+  final memberId = ref.watch(
+    authSessionProvider.select((session) => session.memberId),
+  );
+  if (memberId == null) {
+    throw StateError('로그인한 회원 정보를 확인할 수 없습니다.');
+  }
+  return HttpScheduleRepository(
+    apiClient: ref.watch(apiClientProvider),
+    memberId: memberId,
+  );
+}, name: 'scheduleRepositoryProvider');
 
 final confirmedSchedulesProvider =
     AsyncNotifierProvider<ConfirmedSchedulesController, List<Schedule>>(

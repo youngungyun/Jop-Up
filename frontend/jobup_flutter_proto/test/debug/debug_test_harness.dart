@@ -7,8 +7,14 @@ import 'package:jobup_flutter_proto/src/features/address/providers/address_provi
 import 'package:jobup_flutter_proto/src/features/auth/auth_session.dart';
 import 'package:jobup_flutter_proto/src/features/employer/data/mock_job_posting_repository.dart';
 import 'package:jobup_flutter_proto/src/features/employer/providers/employer_job_posting_providers.dart';
+import 'package:jobup_flutter_proto/src/features/jobs/data/mock_job_application_repository.dart';
 import 'package:jobup_flutter_proto/src/features/jobs/data/mock_job_repository.dart';
+import 'package:jobup_flutter_proto/src/features/jobs/data/mock_waitlist_preview_repository.dart';
+import 'package:jobup_flutter_proto/src/features/jobs/providers/job_application_providers.dart';
 import 'package:jobup_flutter_proto/src/features/jobs/providers/job_providers.dart';
+import 'package:jobup_flutter_proto/src/features/jobs/providers/waitlist_preview_providers.dart';
+import 'package:jobup_flutter_proto/src/features/schedule/data/mock_schedule_repository.dart';
+import 'package:jobup_flutter_proto/src/features/schedule/providers/schedule_providers.dart';
 import 'package:jobup_flutter_proto/src/features/schedule/schedule_page.dart';
 
 /// 디버그용 위젯 테스트에서 공통으로 사용하는 앱 부팅 도우미입니다.
@@ -43,6 +49,15 @@ Future<void> pumpDebugApp(
         ),
       ),
       jobRepositoryProvider.overrideWithValue(const MockJobRepository()),
+      jobApplicationRepositoryProvider.overrideWithValue(
+        const MockJobApplicationRepository(),
+      ),
+      waitlistPreviewRepositoryProvider.overrideWithValue(
+        MockWaitlistPreviewRepository(),
+      ),
+      scheduleRepositoryProvider.overrideWithValue(
+        const MockScheduleRepository(),
+      ),
     ],
     child: app,
   );
@@ -82,6 +97,15 @@ Future<void> pumpDebugAppAsEmployer(
       ),
       addressRepositoryProvider.overrideWithValue(
         const MockAddressRepository(),
+      ),
+      jobApplicationRepositoryProvider.overrideWithValue(
+        const MockJobApplicationRepository(),
+      ),
+      waitlistPreviewRepositoryProvider.overrideWithValue(
+        MockWaitlistPreviewRepository(),
+      ),
+      scheduleRepositoryProvider.overrideWithValue(
+        const MockScheduleRepository(),
       ),
     ],
     child: app,

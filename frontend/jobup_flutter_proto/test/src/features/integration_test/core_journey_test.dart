@@ -11,8 +11,10 @@ import 'package:jobup_flutter_proto/src/features/address/models/interest_distric
 import 'package:jobup_flutter_proto/src/features/address/providers/district_providers.dart';
 import 'package:jobup_flutter_proto/src/features/address/providers/interest_district_providers.dart';
 import 'package:jobup_flutter_proto/src/features/auth/login_page.dart';
+import 'package:jobup_flutter_proto/src/features/jobs/data/mock_job_application_repository.dart';
 import 'package:jobup_flutter_proto/src/features/jobs/data/mock_job_repository.dart';
 import 'package:jobup_flutter_proto/src/features/jobs/home_page.dart';
+import 'package:jobup_flutter_proto/src/features/jobs/providers/job_application_providers.dart';
 import 'package:jobup_flutter_proto/src/features/jobs/providers/job_providers.dart';
 
 void main() {
@@ -21,6 +23,9 @@ void main() {
     return ProviderScope(
       overrides: [
         jobRepositoryProvider.overrideWithValue(const MockJobRepository()),
+        jobApplicationRepositoryProvider.overrideWithValue(
+          const MockJobApplicationRepository(),
+        ),
         districtRepositoryProvider.overrideWithValue(
           const MockDistrictRepository(),
         ),
