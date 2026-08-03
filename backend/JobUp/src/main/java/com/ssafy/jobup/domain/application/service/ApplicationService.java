@@ -13,6 +13,7 @@ import com.ssafy.jobup.domain.attendance.record.service.AttendanceRecordService;
 import com.ssafy.jobup.domain.jobpost.entity.JobPost;
 import com.ssafy.jobup.domain.jobpost.entity.JobPostStatus;
 import com.ssafy.jobup.domain.jobpost.repository.JobPostRepository;
+import com.ssafy.jobup.domain.notification.NotificationSender;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,6 +31,7 @@ public class ApplicationService {
     private final JobPostRepository jobPostRepository;
     private final SuccessionService successionService;
     private final AttendanceRecordService recordService;
+    private final NotificationSender notificationSender;
 
     @Transactional
     public ApplicationResponse apply(ApplicationCreateRequest req) {
@@ -96,6 +98,15 @@ public class ApplicationService {
         if (before == ApplicationStatus.CONFIRMED || before == ApplicationStatus.OFFERED) {
             // 자리(예약 포함)를 쥔 채 취소 → 릴레이로 이관. cancel() 변경분은 릴레이 내 벌크의 flush가 먼저 밀어냄
             successionService.relayVacancy(application.getJobPostId(), now);
+        } else if (before == ApplicationStatus.WAITING) {
+            // 대기 중 이탈 — 뒤에 섰던 대기자들의 순번이 당겨짐. 화면 갱신 신호(휘발성)
+            List<Long> waitingIds = applicationRepository
+                    .findByJobPostIdAndStatusIn(
+                            application.getJobPostId(), List.of(ApplicationStatus.WAITING))
+                    .stream().map(Application::getMemberId).toList();
+            if (!waitingIds.isEmpty()) {
+                notificationSender.notifyQueueChanged(waitingIds, application.getJobPostId());
+            }
         }
         // 근무 기록 엔티티 삭제
         recordService.deleteAttendanceRecord(application.getMemberId(), application.getJobPostId());

@@ -57,6 +57,16 @@ public class NotificationDispatchListener {
     )
     public void dispatch(NotificationDispatchEvent event) {
         try {
+            // 대기열 갱신 신호는 알림이 아니다 — 저장·FCM 없이 SSE로만 즉시 흘려보낸다.
+            if (event.type() == NotificationType.QUEUE_UPDATE) {
+                event.memberIds().stream()
+                        .filter(Objects::nonNull)
+                        .distinct()
+                        .forEach(memberId ->
+                                notificationSseService.sendQueueUpdate(memberId, event.jobPostId()));
+                return;
+            }
+
             // 문구에 필요한 공고 정보는 알림 시점에 조회해 도메인이 표시 문구를 알지 않게 한다.
             JobPost jobPost = jobPostRepository.findById(event.jobPostId()).orElse(null);
             if (jobPost == null) {
@@ -127,6 +137,9 @@ public class NotificationDispatchListener {
                     "아직 인원이 부족해요",
                     "‘" + jobPostTitle + "’ 공고의 모집 인원을 확인해 주세요."
             );
+            // dispatch 초입에서 SSE 전용 경로로 빠지므로 여기 도달할 수 없다.
+            case QUEUE_UPDATE -> throw new IllegalStateException(
+                    "QUEUE_UPDATE는 저장·문구 생성 대상이 아니다.");
         };
     }
 
