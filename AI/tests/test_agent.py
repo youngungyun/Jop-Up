@@ -67,3 +67,14 @@ def test_agent_returns_search_ready_when_required_conditions_are_collected(monke
     assert response.next_action == "SHOW_JOB_RESULTS"
     assert response.search_draft.work_start_within_days == 3
     assert "현재 한국 시각" in completions.calls[0]["messages"][0]["content"]
+
+
+def test_unrestricted_answer_satisfies_only_its_question():
+    draft = agent._merge_draft(
+        SearchDraft(district_name="광주 북구", sigungu_code="29200", work_time="오전"),
+        SearchDraft(unrestricted_fields=["jobKeywords"]),
+    )
+
+    assert draft.job_keywords == []
+    assert draft.unrestricted_fields == ["jobKeywords"]
+    assert agent._missing_fields(draft) == []

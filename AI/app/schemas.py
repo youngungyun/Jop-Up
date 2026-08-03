@@ -35,6 +35,10 @@ class SearchDraft(BaseModel):
     work_time: str | None = Field(default=None, alias="workTime", max_length=100)
     work_start_within_days: int | None = Field(default=None, alias="workStartWithinDays", ge=1, le=365)
     preferred_conditions: list[str] = Field(default_factory=list, alias="preferredConditions", max_length=10)
+    unrestricted_fields: list[Literal["district", "jobKeywords", "workTime"]] = Field(
+        default_factory=list,
+        alias="unrestrictedFields",
+    )
 
 
 class SearchDraftExtraction(BaseModel):
@@ -71,6 +75,12 @@ class InternalMessageRequest(MessageRequest):
         default_factory=SearchDraft,
         alias="searchDraft",
         description="직전 응답에서 받은 검색 조건 초안입니다.",
+    )
+    last_question: str | None = Field(
+        default=None,
+        alias="lastQuestion",
+        max_length=200,
+        description="직전 응답에서 사용자에게 보여준 질문입니다.",
     )
 
 

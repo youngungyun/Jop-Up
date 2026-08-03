@@ -21,8 +21,10 @@ SYSTEM_PROMPT = """당신은 시니어를 돕는 JobUp 일자리 조건 수집 �
 사용자 메시지에서 검색 조건만 추출하세요. 공고를 조회하거나 공고를 추천하지 마세요.
 이전 검색 초안에 있는 값은 사용자가 변경하지 않는 한 유지하세요.
 시군구 코드는 제공된 값만 유지하고, 지역 이름만으로 새로운 코드를 만들지 마세요.
-여러 관심 지역이 제공된 경우에는 그중 하나의 지역명을 정확히 사용하세요.
-상대 날짜(예: 3일 이내)는 현재 한국 시각을 기준으로 workStartWithinDays에 숫자로 기록하세요.
+여러 관심 지역이 제공된 경우에는 관심 지역들의 지역명을 정확히 사용하세요.
+상대 날짜(예: 3일 이내)는 현재 한국 시각을 기준으로 workStartWithinDays에 YYYY-MM-DD 형식으로 기록하세요.
+사용자 메시지는 보통 아래 "직전 질문"에 대한 답변입니다. 한 단어짜리 답변이나 애매한 표현은 직전 질문이 어떤 필드를 물었는지에 맞춰 해석하세요.
+사용자가 직전 질문에 대해 "괜찮아", "아무거나", "상관없어", "무관"처럼 제한이 없다고 답하면, 그 질문의 필드는 조건 없음으로 처리하세요. 해당 값은 null 또는 빈 배열로 두고, searchDraft.unrestrictedFields에 해당 필드명(district, jobKeywords, workTime)을 넣으세요. 조건 없음은 미입력이 아니므로 같은 질문을 다시 하지 마세요.
 반드시 아래 JSON 객체만 반환하세요.
 {
   "acknowledgement": "사용자 답변을 짧게 확인하는 문장",
@@ -31,15 +33,16 @@ SYSTEM_PROMPT = """당신은 시니어를 돕는 JobUp 일자리 조건 수집 �
     "sigunguCode": "제공된 시군구 코드 또는 null",
     "jobKeywords": ["업무 키워드"],
     "workTime": "가능 시간 설명 또는 null",
-    "workStartWithinDays": 3,
-    "preferredConditions": ["선호 조건"]
+    "workStartWithinDays": "YYYY-MM-DD 형식의 날짜 또는 null",
+    "preferredConditions": ["선호 조건"],
+    "unrestrictedFields": ["조건 없이 검색할 필드명"]
   }
 }"""
 
 QUESTION_BY_FIELD = {
     "district": "어느 지역에서 일하고 싶으세요?",
     "jobKeywords": "어떤 일을 찾고 계세요? 예를 들어 식당, 카페, 매장 정리처럼 말씀해 주세요.",
-    "workTime": "언제 근무할 수 있으세요? 예를 들어 평일 오전, 주말 오후처럼 말씀해 주세요.",
+    "workTime": "언제 근무할 수 있으세요? 예를 들어 3일 이내 점심 이후, 가능한 빨리 오전 처럼 말씀해 주세요.",
 }
 
 
@@ -67,7 +70,12 @@ def start_agent(context: AgentContext) -> MessageResponse:
     )
 
 
-def run_agent(message: str, draft: SearchDraft, context: AgentContext) -> MessageResponse:
+def run_agent(
+    message: str,
+    draft: SearchDraft,
+    context: AgentContext,
+    last_question: str | None = None,
+) -> MessageResponse:
     """사용자 답변에서 검색 조건을 추출하고 다음 고정 질문을 결정한다."""
     if not GMS_API_KEY:
         raise RuntimeError("GMS API 키가 설정되지 않았습니다.")
@@ -77,6 +85,7 @@ def run_agent(message: str, draft: SearchDraft, context: AgentContext) -> Messag
     developer_message = (
         f"{SYSTEM_PROMPT}\n\n"
         f"현재 한국 시각: {current_time}\n"
+        f"직전 질문: {last_question or '없음 (첫 질문에 대한 답변)'}\n"
         f"프로필 관심 지역: {context.model_dump_json(by_alias=True, include={'interest_districts'})}\n"
         f"프로필 경력 키워드: {json.dumps(context.experience_keywords, ensure_ascii=False)}\n"
         f"보유 자격증: {json.dumps(context.certification_names, ensure_ascii=False)}\n"
@@ -85,21 +94,7 @@ def run_agent(message: str, draft: SearchDraft, context: AgentContext) -> Messag
         f"이전 검색 초안: {draft.model_dump_json(by_alias=True)}"
     )
 
-    try:
-        completion = client.chat.completions.create(
-            model="gpt-4o-mini",
-            response_format={"type": "json_object"},
-            messages=[
-                {"role": "developer", "content": developer_message},
-                {"role": "user", "content": message},
-            ],
-        )
-        content = completion.choices[0].message.content
-        if not content:
-            raise RuntimeError("LLM이 빈 응답을 반환했습니다.")
-        extraction = SearchDraftExtraction.model_validate_json(content)
-    except (OpenAIError, ValidationError) as error:
-        raise RuntimeError("조건을 정리하지 못했습니다.") from error
+    extraction = _extract_search_draft(client, developer_message, message)
 
     updated_draft = _merge_draft(draft, extraction.search_draft)
     _apply_known_district_code(updated_draft, context)
@@ -122,21 +117,55 @@ def run_agent(message: str, draft: SearchDraft, context: AgentContext) -> Messag
     )
 
 
+def _extract_search_draft(client: OpenAI, developer_message: str, message: str) -> SearchDraftExtraction:
+    """LLM을 호출해 JSON을 추출한다. 형식이 어긋나면 교정을 요청해 한 번만 다시 시도한다."""
+    messages: list[dict[str, str]] = [
+        {"role": "developer", "content": developer_message},
+        {"role": "user", "content": message},
+    ]
+    last_error: Exception | None = None
+    for attempt in range(2):
+        try:
+            completion = client.chat.completions.create(
+                model="gpt-4o-mini",
+                response_format={"type": "json_object"},
+                messages=messages,
+            )
+            content = completion.choices[0].message.content
+            if not content:
+                raise RuntimeError("LLM이 빈 응답을 반환했습니다.")
+            return SearchDraftExtraction.model_validate_json(content)
+        except (OpenAIError, ValidationError, RuntimeError) as error:
+            last_error = error
+            if attempt == 0:
+                messages.append({
+                    "role": "user",
+                    "content": f"방금 응답이 지정된 JSON 스키마를 만족하지 않았습니다 ({error}). 스키마에 맞는 JSON 객체만 다시 반환하세요.",
+                })
+    raise RuntimeError("조건을 정리하지 못했습니다.") from last_error
+
+
 def _missing_fields(draft: SearchDraft) -> list[str]:
     """공고 목록으로 이동하기 전 반드시 받아야 할 조건을 반환한다."""
     missing_fields = []
-    if not draft.district_name and not draft.sigungu_code:
+    if not draft.district_name and not draft.sigungu_code and "district" not in draft.unrestricted_fields:
         missing_fields.append("district")
-    if not draft.job_keywords:
+    if not draft.job_keywords and "jobKeywords" not in draft.unrestricted_fields:
         missing_fields.append("jobKeywords")
-    if not draft.work_time:
+    if not draft.work_time and "workTime" not in draft.unrestricted_fields:
         missing_fields.append("workTime")
     return missing_fields
 
 
 def _merge_draft(previous: SearchDraft, extracted: SearchDraft) -> SearchDraft:
     """새 답변에서 얻은 값만 이전 검색 초안에 반영한다."""
-    # ponytail: 조건 해제 대화는 아직 지원하지 않는다. 저장 기능을 추가할 때 명시적 해제 값을 도입한다.
+    unrestricted_fields = set(previous.unrestricted_fields) | set(extracted.unrestricted_fields)
+    if extracted.district_name or extracted.sigungu_code:
+        unrestricted_fields.discard("district")
+    if extracted.job_keywords:
+        unrestricted_fields.discard("jobKeywords")
+    if extracted.work_time:
+        unrestricted_fields.discard("workTime")
     return SearchDraft(
         district_name=extracted.district_name or previous.district_name,
         sigungu_code=extracted.sigungu_code or previous.sigungu_code,
@@ -144,6 +173,7 @@ def _merge_draft(previous: SearchDraft, extracted: SearchDraft) -> SearchDraft:
         work_time=extracted.work_time or previous.work_time,
         work_start_within_days=extracted.work_start_within_days or previous.work_start_within_days,
         preferred_conditions=extracted.preferred_conditions or previous.preferred_conditions,
+        unrestricted_fields=sorted(unrestricted_fields),
     )
 
 

@@ -9,6 +9,7 @@ public record AgentSearchDraft(
         List<String> jobKeywords,
         String workTime,
         Integer workStartWithinDays,
-        List<String> preferredConditions
+        List<String> preferredConditions,
+        List<String> unrestrictedFields
 ) {
 }

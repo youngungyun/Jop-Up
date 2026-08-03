@@ -4,6 +4,7 @@ package com.ssafy.jobup.domain.ai.dto;
 public record FastApiAgentMessageRequest(
         AgentContextRequest context,
         String message,
-        AgentSearchDraft searchDraft
+        AgentSearchDraft searchDraft,
+        String lastQuestion
 ) {
 }

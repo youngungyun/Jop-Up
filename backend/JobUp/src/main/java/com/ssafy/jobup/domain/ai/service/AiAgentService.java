@@ -45,13 +45,14 @@ public class AiAgentService {
     }
 
     public AgentMessageResponse start(Long memberId) {
-        return request("/internal/agent/start", buildContext(memberId));
+        return request("/api/internal/agent/start", buildContext(memberId));
     }
 
     public AgentMessageResponse message(Long memberId, AgentMessageRequest request) {
         return request(
-                "/internal/agent/messages",
-                new FastApiAgentMessageRequest(buildContext(memberId), request.message(), request.searchDraft())
+                "/api/internal/agent/messages",
+                new FastApiAgentMessageRequest(
+                        buildContext(memberId), request.message(), request.searchDraft(), request.lastQuestion())
         );
     }
 

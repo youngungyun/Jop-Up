@@ -64,6 +64,7 @@ async def create_message(request: InternalMessageRequest, service_key: str | Non
             request.message,
             request.search_draft,
             request.context,
+            request.last_question,
         )
     except RuntimeError as error:
         raise HTTPException(status_code=503, detail="AI 응답을 준비하지 못했습니다.") from error
