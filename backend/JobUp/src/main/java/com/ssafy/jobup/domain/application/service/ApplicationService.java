@@ -94,7 +94,7 @@ public class ApplicationService {
         }
         ApplicationStatus before = application.getStatus();
         application.cancel();
-        // TODO: 신뢰 시스템에 취소 통지 (임박 취소 페널티 판정은 그쪽 책임 — 시그니처 협의 예정)
+        // 신뢰 시스템 취소 통지(임박 취소 페널티)는 범위에서 제외하기로 결정 (26.08.03, 담당 부재)
         if (before == ApplicationStatus.CONFIRMED || before == ApplicationStatus.OFFERED) {
             // 자리(예약 포함)를 쥔 채 취소 → 릴레이로 이관. cancel() 변경분은 릴레이 내 벌크의 flush가 먼저 밀어냄
             successionService.relayVacancy(application.getJobPostId(), now);
