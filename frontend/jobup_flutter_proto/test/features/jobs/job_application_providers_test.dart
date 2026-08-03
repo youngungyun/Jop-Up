@@ -9,6 +9,9 @@ import 'package:jobup_flutter_proto/src/features/jobs/models/job_application.dar
 import 'package:jobup_flutter_proto/src/features/jobs/providers/job_application_providers.dart';
 
 void main() {
+  // 신청 성공 시 post-frame 캐시 무효화가 SchedulerBinding을 쓰므로 초기화 필요
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   test('신청 중 중복 요청을 보내지 않는다', () async {
     final repository = _DelayedApplicationRepository();
     final container = ProviderContainer(

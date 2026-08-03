@@ -102,7 +102,8 @@ class JobPosting {
     this.requiredQualification,
     this.minTrustScore,
     this.confirmedApplicants = const [],
-  });
+    int? confirmedCount,
+  }) : _confirmedCount = confirmedCount;
 
   final String id;
   final String title;
@@ -118,7 +119,10 @@ class JobPosting {
   final int? minTrustScore;
   final List<ConfirmedApplicant> confirmedApplicants;
 
-  int get confirmedCount => confirmedApplicants.length;
+  /// 서버가 준 확정 인원 수. 명단 API가 없어 목록은 비어도 수는 정확해야 한다.
+  final int? _confirmedCount;
+
+  int get confirmedCount => _confirmedCount ?? confirmedApplicants.length;
 
   String get payLabel => '${payType.label} ${_withComma(payAmount)}원';
 
@@ -143,6 +147,7 @@ class JobPosting {
     requiredQualification: requiredQualification,
     minTrustScore: minTrustScore,
     confirmedApplicants: confirmedApplicants ?? this.confirmedApplicants,
+    confirmedCount: _confirmedCount,
   );
 }
 

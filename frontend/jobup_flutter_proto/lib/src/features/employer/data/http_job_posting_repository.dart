@@ -113,6 +113,8 @@ class HttpJobPostingRepository implements JobPostingRepository {
       capacity: (json['recruitCount'] as num?)?.toInt() ?? 0,
       status: _toStatus(json['status'] as String?),
       confirmedApplicants: const [],
+      // 명단은 아직 서버 API가 없지만, 확정 수는 서버 값으로 정확히 표시한다
+      confirmedCount: (json['filledCount'] as num?)?.toInt(),
     );
   }
 
