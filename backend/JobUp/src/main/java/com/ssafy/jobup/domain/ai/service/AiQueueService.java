@@ -1,8 +1,5 @@
 package com.ssafy.jobup.domain.ai.service;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ssafy.jobup.domain.ai.entity.AiJob;
 import com.ssafy.jobup.domain.ai.entity.AiJobStatus;
 import com.ssafy.jobup.domain.ai.exception.AiServiceFailedException;
@@ -22,6 +19,9 @@ import software.amazon.awssdk.services.s3.model.ServerSideEncryption;
 import software.amazon.awssdk.services.sqs.SqsClient;
 import software.amazon.awssdk.services.sqs.model.Message;
 import software.amazon.awssdk.services.sqs.model.SendMessageRequest;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.time.Duration;
@@ -99,7 +99,7 @@ public class AiQueueService {
             AiJobType type,
             String inputKey,
             String filename,
-            String contentType) throws JsonProcessingException {
+            String contentType) throws JacksonException {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("jobId", jobId);
         payload.put("type", type.name());
@@ -116,7 +116,7 @@ public class AiQueueService {
     }
 
     private <T> T awaitResult(String jobId, Class<T> responseType)
-            throws InterruptedException, JsonProcessingException {
+            throws InterruptedException, JacksonException {
         long deadline = System.nanoTime() + Duration.ofSeconds(requestTimeoutSeconds).toNanos();
         while (System.nanoTime() < deadline) {
             AiJob job = aiJobRepository.findById(jobId)
@@ -133,7 +133,7 @@ public class AiQueueService {
     }
 
     @Transactional
-    public void acceptResult(Message message) throws JsonProcessingException {
+    public void acceptResult(Message message) throws JacksonException {
         JsonNode body = objectMapper.readTree(message.body());
         String jobId = requiredText(body, "jobId");
         AiJob job = aiJobRepository.findById(jobId)

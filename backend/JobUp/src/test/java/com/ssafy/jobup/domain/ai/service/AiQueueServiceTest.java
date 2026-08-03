@@ -1,6 +1,5 @@
 package com.ssafy.jobup.domain.ai.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ssafy.jobup.domain.ai.entity.AiJob;
 import com.ssafy.jobup.domain.ai.entity.AiJobStatus;
 import com.ssafy.jobup.domain.ai.repository.AiJobRepository;
@@ -8,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.sqs.SqsClient;
 import software.amazon.awssdk.services.sqs.model.Message;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.Optional;
 
