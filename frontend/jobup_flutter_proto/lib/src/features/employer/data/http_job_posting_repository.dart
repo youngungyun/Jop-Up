@@ -134,6 +134,8 @@ class HttpJobPostingRepository implements JobPostingRepository {
       sido: json['sido'] as String?,
       sigungu: json['sigungu'] as String?,
       confirmedApplicants: const [],
+      // 명단은 아직 서버 API가 없지만, 확정 수는 서버 값으로 정확히 표시한다
+      confirmedCount: (json['filledCount'] as num?)?.toInt(),
     );
   }
 

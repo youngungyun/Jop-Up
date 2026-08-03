@@ -744,10 +744,19 @@ class _ApplicationResultPageState
                   onPressed: !_revealed
                       ? null
                       : () {
-                          ref.read(jobApplicationProvider.notifier).reset();
+                          final controller = ref.read(
+                            jobApplicationProvider.notifier,
+                          );
+                          controller.reset();
                           Navigator.of(
                             context,
                           ).popUntil((route) => route.isFirst);
+                          // 화면 전환이 끝난 뒤 목록·일정 캐시를 갱신한다.
+                          // (전환 프레임 중에 무효화하면 빌드 도중 리빌드 요청이 된다)
+                          Future<void>.delayed(
+                            const Duration(milliseconds: 400),
+                            controller.invalidateAffectedViews,
+                          );
                         },
                   child: const Text('홈으로 돌아가기'),
                 ),

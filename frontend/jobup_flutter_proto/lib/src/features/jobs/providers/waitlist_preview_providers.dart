@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/app_providers.dart';
 import '../../auth/auth_session.dart';
+import '../../schedule/providers/schedule_providers.dart';
 import '../data/http_waitlist_preview_repository.dart';
 import '../data/waitlist_preview_repository.dart';
 import '../models/waitlist_preview.dart';
@@ -99,6 +100,12 @@ class WaitlistPreviewsController extends AsyncNotifier<List<WaitlistPreview>> {
           .removeByApplicationId(id);
       state = AsyncData(
         List.unmodifiable(current.where((preview) => preview.id != id)),
+      );
+      // 수락 = 확정 — 일정 탭이 낡은 캐시를 보지 않게 무효화 (프레임 끝난 뒤로 미룸)
+      final container = ref.container;
+      Future<void>.delayed(
+        Duration.zero,
+        () => container.invalidate(confirmedSchedulesProvider),
       );
       return true;
     } catch (error, stackTrace) {

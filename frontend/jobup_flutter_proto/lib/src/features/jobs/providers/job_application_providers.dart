@@ -5,11 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/app_providers.dart';
 import '../../auth/auth_session.dart';
+import '../../schedule/providers/schedule_providers.dart';
 import '../data/http_job_application_repository.dart';
 import '../data/job_application_repository.dart';
 import '../models/job.dart';
 import '../models/job_application.dart';
 import 'active_job_applications_provider.dart';
+import 'job_providers.dart';
 import 'waitlist_preview_providers.dart';
 
 export 'active_job_applications_provider.dart';
@@ -121,5 +123,13 @@ class JobApplicationController extends AsyncNotifier<JobApplicationOutcome?> {
           .read(activeJobApplicationsProvider.notifier)
           .record(jobId: jobId, applicationId: applicationId);
     }
+  }
+
+  /// 신청·취소로 바뀐 서버 상태를 화면에 반영한다(잔여 인원·일정·대기 목록).
+  /// 빌드 중 무효화를 피하려고 화면 전환 같은 사용자 조작 시점에 호출한다.
+  void invalidateAffectedViews() {
+    ref.invalidate(jobListProvider);
+    ref.invalidate(confirmedSchedulesProvider);
+    ref.invalidate(waitlistPreviewsProvider);
   }
 }
