@@ -119,7 +119,7 @@ public class AiQueueService {
             throws InterruptedException, JacksonException {
         long deadline = System.nanoTime() + Duration.ofSeconds(requestTimeoutSeconds).toNanos();
         while (System.nanoTime() < deadline) {
-            AiJob job = aiJobRepository.findById(jobId)
+            AiJobRepository.AiJobSnapshot job = aiJobRepository.findSnapshotById(jobId)
                     .orElseThrow(() -> new AiServiceFailedException("AI 작업 상태를 찾을 수 없습니다."));
             if (job.getStatus() == AiJobStatus.SUCCEEDED) {
                 return objectMapper.readValue(job.getResultJson(), responseType);
