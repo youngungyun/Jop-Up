@@ -72,7 +72,11 @@ class SchedulePage extends ConsumerWidget {
     AsyncValue<List<Schedule>> calendarState,
   ) {
     return RefreshIndicator(
-      onRefresh: () => ref.read(confirmedSchedulesProvider.notifier).refresh(),
+      // 이 화면엔 일정과 대기 띠가 함께 있으므로 당기면 둘 다 갱신한다.
+      onRefresh: () => Future.wait([
+        ref.read(confirmedSchedulesProvider.notifier).refresh(),
+        ref.read(waitlistPreviewsProvider.notifier).refresh(),
+      ]),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.symmetric(vertical: AppSizing.pageTop),
