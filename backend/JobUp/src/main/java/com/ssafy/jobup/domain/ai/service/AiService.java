@@ -5,6 +5,8 @@ import com.ssafy.jobup.domain.ai.dto.SttResponse;
 import com.ssafy.jobup.domain.ai.exception.AiServiceFailedException;
 import com.ssafy.jobup.domain.ai.exception.InvalidAiFileException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -40,18 +42,34 @@ public class AiService {
     );
 
     private final RestClient restClient;
+    private final AiQueueService aiQueueService;
+
+    @Autowired
+    public AiService(
+            @Qualifier("aiRestClient") RestClient restClient,
+            ObjectProvider<AiQueueService> aiQueueServiceProvider) {
+        this.restClient = restClient;
+        this.aiQueueService = aiQueueServiceProvider.getIfAvailable();
+    }
 
     public AiService(@Qualifier("aiRestClient") RestClient restClient) {
         this.restClient = restClient;
+        this.aiQueueService = null;
     }
 
     public OcrResponse recognizeCertificate(MultipartFile file) {
         validateFile(file, MAX_OCR_FILE_SIZE, OCR_TYPES, OCR_SUFFIXES, "OCR");
+        if (aiQueueService != null) {
+            return aiQueueService.process(file, AiJobType.OCR, OcrResponse.class);
+        }
         return forwardFile("/api/ocr", file, OcrResponse.class, "OCR");
     }
 
     public SttResponse recognizeSpeech(MultipartFile file) {
         validateFile(file, MAX_STT_FILE_SIZE, STT_TYPES, STT_SUFFIXES, "STT");
+        if (aiQueueService != null) {
+            return aiQueueService.process(file, AiJobType.STT, SttResponse.class);
+        }
         return forwardFile("/api/stt", file, SttResponse.class, "STT");
     }
 

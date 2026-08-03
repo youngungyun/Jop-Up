@@ -101,6 +101,35 @@ The response must be `200` with
 `Content-Type: application/vnd.android.package-archive`. A direct S3 object URL
 must remain inaccessible.
 
+## Local GPU AI worker
+
+AI infrastructure is intentionally isolated in the `jobup-dev-ai` stack so an
+AI rollout cannot create or replace unrelated ECS or mobile resources.
+`ai-local-worker.yml` creates a private one-day S3 input bucket, SQS job/result
+queues with dead-letter queues, the AI worker ECR repository, and narrowly
+scoped policies for the backend, Jenkins, and the local worker.
+
+Deploy it before enabling the backend queue path:
+
+```bash
+aws cloudformation deploy \
+  --region ap-northeast-2 \
+  --stack-name jobup-dev-ai \
+  --template-file infra/aws/ai-local-worker.yml \
+  --capabilities CAPABILITY_NAMED_IAM
+```
+
+The backend stack parameters `AiArtifactBucketName`, `AiJobQueueUrl`, and
+`AiResultQueueUrl` must be populated from the AI stack outputs. Keep
+`AiQueueEnabled=false` until the local worker is running and consuming the job
+queue. The local PC requires no inbound firewall or router port; it uses only
+outbound HTTPS to AWS.
+
+Create an access key only for the `AiWorkerUserName` output and store it in a
+local AWS CLI profile named `jobup-ai-worker`. Never use an account root key or
+commit the generated key. See `AI/README_DEPLOY.md` for the Docker startup
+procedure.
+
 ## Notification runtime
 
 The notification backend uses one additional Secrets Manager secret whose
