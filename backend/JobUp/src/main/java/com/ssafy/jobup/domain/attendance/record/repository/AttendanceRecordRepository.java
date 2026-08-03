@@ -41,4 +41,8 @@ public interface AttendanceRecordRepository extends JpaRepository<AttendanceReco
     int deleteByWorkerIdAndJobPostIdAndStatus(Long workerId, Long jobPostId, AttendanceStatus status);
 
     boolean existsByWorkerIdAndJobPostId(Long workerId, Long jobPostId);
+
+    int countByWorkerId(Long workerId);
+
+    int countByWorkerIdAndStatus(Long workerId, AttendanceStatus status);
 }
