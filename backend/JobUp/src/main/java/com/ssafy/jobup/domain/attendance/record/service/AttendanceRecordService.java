@@ -3,6 +3,7 @@ package com.ssafy.jobup.domain.attendance.record.service;
 import com.ssafy.jobup.domain.attendance.AttendanceTimeValidator;
 import com.ssafy.jobup.domain.attendance.exception.AttendanceRecordNotFoundException;
 import com.ssafy.jobup.domain.attendance.record.entity.AttendanceRecord;
+import com.ssafy.jobup.domain.attendance.record.dto.response.WorkCountSummaryResponse;
 import com.ssafy.jobup.domain.attendance.record.entity.AttendanceStatus;
 import com.ssafy.jobup.domain.attendance.record.repository.AttendanceRecordRepository;
 import com.ssafy.jobup.domain.jobpost.repository.JobPostRepository;
@@ -58,22 +59,20 @@ public class AttendanceRecordService {
     }
 
     /**
-     * 총 근무 횟수 조회(노쇼 포함)
-     * @param workerId
-     * @return
+     * 근무 횟수 요약 조회.
+     * <p>
+     * 완료 비율은 내려주지 않는다. 두 카운트만 있으면 클라이언트가 계산할 수 있고,
+     * 표시 형식(반올림 여부, 이력 0건일 때의 문구)은 화면마다 다르기 때문이다.
+     *
+     * @param workerId 조회할 근로자 ID
+     * @return 총 근무 횟수(노쇼 포함)와 COMPLETED 상태인 근무 횟수
      */
     @Transactional(readOnly = true)
-    public Integer getTotalWorkCount(Long workerId) {
-        return recordRepository.countByWorkerId(workerId);
-    }
-
-    @Transactional(readOnly = true)
-    public Integer getCompletedWorkRatio(Long workerId, Integer totalCount) {
-        if (totalCount == 0) {
-            return 0;
-        }
-        int completedCount = recordRepository.countByWorkerIdAndStatus(workerId, AttendanceStatus.COMPLETED);
-        return (completedCount / totalCount) * 100;
+    public WorkCountSummaryResponse getWorkCountSummary(Long workerId) {
+        return new WorkCountSummaryResponse(
+                recordRepository.countByWorkerId(workerId),
+                recordRepository.countByWorkerIdAndStatus(workerId, AttendanceStatus.COMPLETED)
+        );
     }
 
     /**

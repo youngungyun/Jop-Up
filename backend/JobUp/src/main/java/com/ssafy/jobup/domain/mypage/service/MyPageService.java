@@ -1,8 +1,8 @@
 package com.ssafy.jobup.domain.mypage.service;
 
+import com.ssafy.jobup.domain.attendance.record.dto.response.WorkCountSummaryResponse;
 import com.ssafy.jobup.domain.attendance.record.service.AttendanceRecordService;
 import com.ssafy.jobup.domain.interestdistrict.dto.InterestDistrictResponse;
-import com.ssafy.jobup.domain.interestdistrict.entity.InterestDistrict;
 import com.ssafy.jobup.domain.interestdistrict.service.InterestDistrictService;
 import com.ssafy.jobup.domain.member.service.MemberService;
 import com.ssafy.jobup.domain.mypage.dto.response.MyPageResponse;
@@ -41,8 +41,7 @@ public class MyPageService {
     @Transactional(readOnly = true)
     public MyPageResponse getMyInfo(Long memberId) {
         String name = memberService.getMyInfo(memberId).name();
-        Integer workCount = attendanceRecordService.getTotalWorkCount(memberId);
-        Integer workCompletedRatio = attendanceRecordService.getCompletedWorkRatio(memberId, workCount);
+        WorkCountSummaryResponse workCountSummary = attendanceRecordService.getWorkCountSummary(memberId);
         Integer trustScore = trustScoreService.getMyTrustScore(memberId).trustScore();
         Long balance = walletService.getMyBalance(memberId).balance();
         List<InterestDistrictResponse> interestDistrictList = interestDistrictService.getAll(memberId);
@@ -54,8 +53,7 @@ public class MyPageService {
 
         return MyPageResponse.builder()
                 .name(name)
-                .workCount(workCount)
-                .workCompleteRatio(workCompletedRatio)
+                .workCountSummary(workCountSummary)
                 .trustScore(trustScore)
                 .balance(balance)
                 .interestDistrictList(interestDistrictList)

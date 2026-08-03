@@ -1,5 +1,6 @@
 package com.ssafy.jobup.domain.mypage.dto.response;
 
+import com.ssafy.jobup.domain.attendance.record.dto.response.WorkCountSummaryResponse;
 import com.ssafy.jobup.domain.interestdistrict.dto.InterestDistrictResponse;
 import com.ssafy.jobup.domain.profile.certification.dto.response.CertificationResponse;
 import com.ssafy.jobup.domain.profile.experience.dto.response.ExperienceResponse;
@@ -10,15 +11,13 @@ import lombok.Builder;
 
 import java.util.List;
 
-@Schema(description = "내 정보 페이지 통합 요청 DTO")
+@Schema(description = "내 정보 페이지 통합 응답 DTO")
 @Builder
 public record MyPageResponse(
         @Schema(description = "멤버 이름")
         String name,
-        @Schema(description = "근무 횟수")
-        Integer workCount,
-        @Schema(description = "근무 완료 비율")
-        Integer workCompleteRatio,
+        @Schema(description = "근무 횟수 요약")
+        WorkCountSummaryResponse workCountSummary,
         @Schema(description = "신뢰 점수")
         Integer trustScore,
         @Schema(description = "잔액")
