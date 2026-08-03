@@ -2,6 +2,7 @@ package com.ssafy.jobup.domain.member.service;
 
 import com.ssafy.jobup.domain.auth.exception.MemberNotFoundException;
 import com.ssafy.jobup.domain.member.dto.request.UpdateMemberInfoRequest;
+import com.ssafy.jobup.domain.member.dto.response.MemberResponse;
 import com.ssafy.jobup.domain.member.entity.Member;
 import com.ssafy.jobup.domain.member.entity.MemberRole;
 import com.ssafy.jobup.domain.member.entity.MemberStatus;
@@ -30,6 +31,26 @@ class MemberServiceTest {
 
     @InjectMocks
     private MemberService memberService;
+
+    @Test
+    @DisplayName("getMyInfo - 존재하는 회원이면 회원 정보를 반환한다")
+    void getMyInfo_existingMember_returnsMemberResponse() {
+        Member member = createMember(MEMBER_ID, "홍길동");
+        given(memberRepository.findById(MEMBER_ID)).willReturn(Optional.of(member));
+
+        MemberResponse response = memberService.getMyInfo(MEMBER_ID);
+
+        assertThat(response.name()).isEqualTo("홍길동");
+    }
+
+    @Test
+    @DisplayName("getMyInfo - 존재하지 않는 회원이면 MemberNotFoundException 을 던진다")
+    void getMyInfo_noSuchMember_throwsMemberNotFoundException() {
+        given(memberRepository.findById(MEMBER_ID)).willReturn(Optional.empty());
+
+        assertThatThrownBy(() -> memberService.getMyInfo(MEMBER_ID))
+                .isInstanceOf(MemberNotFoundException.class);
+    }
 
     @Test
     @DisplayName("updateMemberInfo - 존재하는 회원이면 이름을 변경한다")
