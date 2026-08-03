@@ -1,5 +1,6 @@
 package com.ssafy.jobup.domain.jobpost.service;
 
+import com.ssafy.jobup.domain.application.service.ApplicationService;
 import com.ssafy.jobup.domain.attendance.code.service.AttendanceCodeService;
 import com.ssafy.jobup.domain.jobpost.dto.JobPostCreateRequest;
 import com.ssafy.jobup.domain.jobpost.dto.JobPostResponse;
@@ -8,6 +9,7 @@ import com.ssafy.jobup.domain.jobpost.entity.JobPost;
 import com.ssafy.jobup.domain.jobpost.entity.JobPostStatus;
 import com.ssafy.jobup.domain.interestdistrict.service.InterestDistrictService;
 import com.ssafy.jobup.domain.jobpost.repository.JobPostRepository;
+import com.ssafy.jobup.domain.notification.NotificationSender;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,6 +32,8 @@ public class JobPostService {
 
     // 출퇴근 코드 자동 생성을 위해 추가
     private final AttendanceCodeService attendanceCodeService;
+    private final ApplicationService applicationService;
+    private final NotificationSender notificationSender;
 
     @Transactional
     public Long create(JobPostCreateRequest req) {
@@ -113,6 +117,11 @@ public class JobPostService {
     @Transactional
     public void cancel(Long id) {
         findOrThrow(id).cancel(LocalDateTime.now());
+        // 근무 자체가 소멸 → 살아있는 신청 일괄 취소 + 그 회원들에게 취소 알림 (계약 이벤트 ②)
+        List<Long> affectedMemberIds = applicationService.cancelAllForJobPost(id);
+        if (!affectedMemberIds.isEmpty()) {
+            notificationSender.notifyJobPostCanceled(affectedMemberIds, id);
+        }
     }
 
     private JobPost findOrThrow(Long id) {

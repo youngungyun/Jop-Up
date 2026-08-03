@@ -14,9 +14,13 @@ import 'package:jobup_flutter_proto/src/features/jobs/data/waitlist_preview_repo
 import 'package:jobup_flutter_proto/src/features/jobs/providers/job_application_providers.dart';
 import 'package:jobup_flutter_proto/src/features/jobs/providers/job_providers.dart';
 import 'package:jobup_flutter_proto/src/features/jobs/providers/waitlist_preview_providers.dart';
+import 'package:jobup_flutter_proto/src/features/profile/data/mock_member_metrics_repository.dart';
+import 'package:jobup_flutter_proto/src/features/profile/providers/member_metrics_providers.dart';
 import 'package:jobup_flutter_proto/src/features/schedule/data/mock_schedule_repository.dart';
 import 'package:jobup_flutter_proto/src/features/schedule/providers/schedule_providers.dart';
 import 'package:jobup_flutter_proto/src/features/schedule/schedule_page.dart';
+import 'package:jobup_flutter_proto/src/features/settlement/data/mock_settlement_repository.dart';
+import 'package:jobup_flutter_proto/src/features/settlement/providers/settlement_providers.dart';
 
 /// 디버그용 위젯 테스트에서 공통으로 사용하는 앱 부팅 도우미입니다.
 ///
@@ -59,6 +63,12 @@ Future<void> pumpDebugApp(
       ),
       scheduleRepositoryProvider.overrideWithValue(
         const MockScheduleRepository(),
+      ),
+      settlementRepositoryProvider.overrideWithValue(
+        const MockSettlementRepository(),
+      ),
+      memberMetricsRepositoryProvider.overrideWithValue(
+        const MockMemberMetricsRepository(),
       ),
     ],
     child: app,
@@ -108,6 +118,12 @@ Future<void> pumpDebugAppAsEmployer(
       ),
       scheduleRepositoryProvider.overrideWithValue(
         const MockScheduleRepository(),
+      ),
+      settlementRepositoryProvider.overrideWithValue(
+        const MockSettlementRepository(),
+      ),
+      memberMetricsRepositoryProvider.overrideWithValue(
+        const MockMemberMetricsRepository(),
       ),
     ],
     child: app,

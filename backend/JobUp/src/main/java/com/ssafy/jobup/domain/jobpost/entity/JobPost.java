@@ -79,6 +79,10 @@ public class JobPost {
     @Column(nullable = false, length = 20)
     private JobPostStatus status;
 
+    // 미충원 경고 발송 시각 — NULL이면 미발송. 스케줄러의 중복 발송 방지 기록
+    @Column(name = "unfilled_warned_at")
+    private LocalDateTime unfilledWarnedAt;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
@@ -131,6 +135,11 @@ public class JobPost {
         this.sigungu = sigungu;
         this.recruitCount = recruitCount;
         this.applicationDeadline = applicationDeadline;
+    }
+
+    /** 미충원 경고 발송 기록 — 공고당 1회만 나가게 하는 잠금. */
+    public void markUnfilledWarned(LocalDateTime now) {
+        this.unfilledWarnedAt = now;
     }
 
     // 공고 마감. 구인자가 직접 부르는 게 아니라, 모집 마감기한이 지나면 시스템이 전환한다.
