@@ -3,6 +3,7 @@ package com.ssafy.jobup.domain.attendance.record.service;
 import com.ssafy.jobup.domain.attendance.AttendanceTimeValidator;
 import com.ssafy.jobup.domain.attendance.exception.AttendanceRecordNotFoundException;
 import com.ssafy.jobup.domain.attendance.record.entity.AttendanceRecord;
+import com.ssafy.jobup.domain.attendance.record.entity.AttendanceStatus;
 import com.ssafy.jobup.domain.attendance.record.repository.AttendanceRecordRepository;
 import com.ssafy.jobup.domain.jobpost.repository.JobPostRepository;
 import com.ssafy.jobup.domain.member.repository.MemberRepository;
@@ -54,6 +55,22 @@ public class AttendanceRecordService {
     @Transactional
     public void deleteAttendanceRecord(Long workerId, Long jobPostId) {
         recordRepository.deleteByWorkerIdAndJobPostIdAndStatus(workerId, jobPostId, NOT_STARTED);
+    }
+
+    /**
+     * 총 근무 횟수 조회(노쇼 포함)
+     * @param workerId
+     * @return
+     */
+    @Transactional(readOnly = true)
+    public Integer getTotalWorkCount(Long workerId) {
+        return recordRepository.countByWorkerId(workerId);
+    }
+
+    @Transactional(readOnly = true)
+    public Integer getCompletedWorkRatio(Long workerId, Integer totalCount) {
+        int completedCount = recordRepository.countByWorkerIdAndStatus(workerId, AttendanceStatus.COMPLETED);
+        return (completedCount / totalCount) * 100;
     }
 
     /**
