@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/app_tab_controller.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/common_widgets.dart';
+import '../jobs/providers/waitlist_preview_providers.dart';
 import 'models/app_notification.dart';
 import 'providers/notification_providers.dart';
 
@@ -114,11 +115,38 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
     ref.read(notificationsProvider.notifier).dismiss(notificationId);
   }
 
+  /// 같은 공고의 '공고 취소' 알림이 함께 있으면 이 제안은 무효 — 별도 상태 없이
+  /// 알림함 자체에서 파생 계산하므로 재조회·재시작 후에도 판정이 유지된다.
+  bool _isOfferRevoked(AppNotification notification) {
+    if (notification.jobPostId == null) return false;
+    final items =
+        ref.watch(notificationsProvider).value?.notifications ?? const [];
+    return items.any(
+      (item) =>
+          item.type == AppNotificationType.jobPostCanceled &&
+          item.jobPostId == notification.jobPostId,
+    );
+  }
+
+  /// 다른 표면(일정 탭 초록 띠)에서 수락·거절한 기록 — 공고 id로 조회.
+  WaitlistResponse? _sharedResponse(AppNotification notification) {
+    final jobPostId = notification.jobPostId;
+    if (jobPostId == null) return null;
+    return switch (ref.watch(offerResponsesProvider)['$jobPostId']) {
+      OfferResponse.accepted => WaitlistResponse.accepted,
+      OfferResponse.declined => WaitlistResponse.declined,
+      null => null,
+    };
+  }
+
   Widget _notificationCard(AppNotification notification) {
     if (notification.type == AppNotificationType.successionOffer) {
       return _SuccessionOfferCard(
         notification: notification,
-        response: _waitlistResponses[notification.id],
+        revoked: _isOfferRevoked(notification),
+        response:
+            _waitlistResponses[notification.id] ??
+            _sharedResponse(notification),
         isResponding: ref
             .watch(successionOfferActionProvider)
             .contains(notification.id),
@@ -233,6 +261,7 @@ class _Header extends StatelessWidget {
 class _SuccessionOfferCard extends StatefulWidget {
   const _SuccessionOfferCard({
     required this.notification,
+    required this.revoked,
     required this.response,
     required this.isResponding,
     required this.onRespond,
@@ -242,6 +271,7 @@ class _SuccessionOfferCard extends StatefulWidget {
   });
 
   final AppNotification notification;
+  final bool revoked;
   final WaitlistResponse? response;
   final bool isResponding;
   final Future<void> Function(WaitlistResponse) onRespond;
@@ -297,7 +327,9 @@ class _SuccessionOfferCardState extends State<_SuccessionOfferCard> {
     final surface = accepted ? _acceptedSurface : _pendingSurface;
     final accent = accepted ? _acceptedAccent : _pendingAccent;
     final remaining = notification.expiresAt?.difference(DateTime.now());
-    final remainingText = expired
+    final remainingText = widget.revoked
+        ? '구인자가 해당 공고를 취소했습니다.'
+        : expired
         ? '신청 시간이 지났어요'
         : remaining != null
         ? '${remaining.inMinutes + 1}분 뒤 신청 마감됩니다'
@@ -365,7 +397,7 @@ class _SuccessionOfferCardState extends State<_SuccessionOfferCard> {
                   children: [
                     Expanded(
                       child: OutlinedButton(
-                        onPressed: widget.isResponding
+                        onPressed: widget.isResponding || widget.revoked
                             ? null
                             : () => widget.onRespond(WaitlistResponse.declined),
                         child: const Text('거절하기'),
@@ -374,7 +406,7 @@ class _SuccessionOfferCardState extends State<_SuccessionOfferCard> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: FilledButton(
-                        onPressed: widget.isResponding
+                        onPressed: widget.isResponding || widget.revoked
                             ? null
                             : () => widget.onRespond(WaitlistResponse.accepted),
                         child: Text(widget.isResponding ? '신청 중...' : '신청하기'),

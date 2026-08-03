@@ -278,6 +278,19 @@ final notificationArrivalHandlerProvider = Provider<NotificationEventHandler>((
   return (notification) {
     ref.read(notificationsProvider.notifier).receive(notification);
     ref.read(foregroundNotificationProvider.notifier).show(notification);
+    // 알림은 서버발 데이터 변경의 신호이기도 하다 — 영향받는 화면 캐시를 무효화해
+    // 새로고침 없이 최신 상태가 보이게 한다. (SSE는 유실될 수 있으므로 가속 장치일 뿐,
+    // 화면 진입 시 재조회가 정확성의 최후 보루라는 전제는 유지)
+    switch (notification.type) {
+      case AppNotificationType.jobPostCanceled:
+        ref.invalidate(confirmedSchedulesProvider);
+        ref.invalidate(waitlistPreviewsProvider);
+      case AppNotificationType.successionOffer:
+        ref.invalidate(waitlistPreviewsProvider);
+      case AppNotificationType.unfilledWarning:
+      case AppNotificationType.unknown:
+        break;
+    }
   };
 }, name: 'notificationArrivalHandlerProvider');
 
@@ -288,6 +301,8 @@ final notificationRuntimeProvider = Provider<NotificationRuntime>((ref) {
     sseClient: ref.watch(notificationSseClientProvider),
     onRefresh: ref.read(notificationsProvider.notifier).refresh,
     onNotification: ref.watch(notificationArrivalHandlerProvider),
+    // 대기열 변동 신호 — 순번은 서버가 계산하므로 대기 목록만 다시 받아온다.
+    onQueueUpdate: (jobPostId) => ref.invalidate(waitlistPreviewsProvider),
     onNotificationOpened: () =>
         ref.read(appTabProvider.notifier).select(AppTab.notifications),
   );
@@ -302,6 +317,7 @@ class NotificationRuntime {
     required this.sseClient,
     required this.onRefresh,
     required this.onNotification,
+    required this.onQueueUpdate,
     required this.onNotificationOpened,
   });
 
@@ -310,6 +326,7 @@ class NotificationRuntime {
   final NotificationSseClient sseClient;
   final Future<void> Function() onRefresh;
   final NotificationEventHandler onNotification;
+  final QueueUpdateHandler onQueueUpdate;
   final void Function() onNotificationOpened;
 
   StreamSubscription<String>? _tokenSubscription;
@@ -334,7 +351,7 @@ class NotificationRuntime {
       // 최초 목록 조회가 실패해도 SSE와 FCM 수신을 시작한다. 이후 실시간
       // 알림 또는 사용자의 새로고침으로 목록 상태를 복구할 수 있다.
     }
-    sseClient.start(onNotification);
+    sseClient.start(onNotification, onQueueUpdate: onQueueUpdate);
 
     _tokenSubscription = deviceService.onTokenRefresh.listen((token) async {
       try {

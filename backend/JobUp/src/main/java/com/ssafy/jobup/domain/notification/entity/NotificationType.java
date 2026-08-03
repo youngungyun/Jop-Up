@@ -10,5 +10,10 @@ public enum NotificationType {
     /** 구인자가 공고를 취소하여 확정자와 대기자에게 영향을 알리는 알림 */
     JOB_POST_CANCELED,
     /** 마감이 임박했으나 정원이 부족하여 구인자에게 보내는 경고 */
-    UNFILLED_WARNING
+    UNFILLED_WARNING,
+    /**
+     * 대기열 변동(이탈·승격)으로 남은 대기자들의 순번이 바뀌었음을 알리는 신호.
+     * 알림이 아니라 화면 갱신 트리거이므로 DB 저장·FCM 없이 SSE로만 나간다.
+     */
+    QUEUE_UPDATE
 }
