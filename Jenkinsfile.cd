@@ -240,15 +240,18 @@ pipeline {
             }
             agent any
             steps {
-                unstash 'signed-android-apk'
-                withCredentials([
-                    usernamePassword(
-                        credentialsId: 'jobup-aws-deployer',
-                        usernameVariable: 'AWS_ACCESS_KEY_ID',
-                        passwordVariable: 'AWS_SECRET_ACCESS_KEY',
-                    ),
-                ]) {
-                    sh '''
+                // Avoid extracting over the root-owned APK left by the Flutter Docker agent.
+                dir('apk-publish') {
+                    deleteDir()
+                    unstash 'signed-android-apk'
+                    withCredentials([
+                        usernamePassword(
+                            credentialsId: 'jobup-aws-deployer',
+                            usernameVariable: 'AWS_ACCESS_KEY_ID',
+                            passwordVariable: 'AWS_SECRET_ACCESS_KEY',
+                        ),
+                    ]) {
+                        sh '''
                         set +x
                         set -eu
 
@@ -318,7 +321,8 @@ pipeline {
 
                         echo "Latest APK download URL: $LATEST_URL"
                         echo "Versioned APK download URL: $RELEASE_URL"
-                    '''
+                        '''
+                    }
                 }
             }
         }
