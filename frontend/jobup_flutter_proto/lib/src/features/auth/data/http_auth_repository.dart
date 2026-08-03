@@ -31,11 +31,7 @@ class HttpAuthRepository implements AuthRepository {
     try {
       final response = await apiClient.post(
         path,
-        body: {
-          'role': _roleName(role),
-          'provider': _providerName(provider),
-          'token': providerToken,
-        },
+        body: {'provider': _providerName(provider), 'token': providerToken},
       );
       _debugAuthResponse(path: path, statusCode: response.statusCode);
       final data = response.data as Map<String, Object?>;

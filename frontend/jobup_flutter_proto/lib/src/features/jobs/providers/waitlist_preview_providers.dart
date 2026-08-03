@@ -6,8 +6,11 @@ import '../../schedule/providers/schedule_providers.dart';
 import '../data/http_waitlist_preview_repository.dart';
 import '../data/waitlist_preview_repository.dart';
 import '../models/waitlist_preview.dart';
+import 'active_job_applications_provider.dart';
 
-final waitlistPreviewRepositoryProvider = Provider<WaitlistPreviewRepository>((ref) {
+final waitlistPreviewRepositoryProvider = Provider<WaitlistPreviewRepository>((
+  ref,
+) {
   final memberId = ref.watch(
     authSessionProvider.select((session) => session.memberId),
   );
@@ -37,6 +40,13 @@ class WaitlistPreviewsController extends AsyncNotifier<List<WaitlistPreview>> {
   Future<List<WaitlistPreview>> build() async {
     final repository = ref.watch(waitlistPreviewRepositoryProvider);
     final previews = await repository.getWaitlistPreviews();
+    final applications = ref.read(activeJobApplicationsProvider.notifier);
+    for (final preview in previews) {
+      final jobPostId = preview.jobPostId;
+      if (jobPostId != null) {
+        applications.record(jobId: jobPostId, applicationId: preview.id);
+      }
+    }
     return _sortedByWorkDate(previews);
   }
 
@@ -56,6 +66,38 @@ class WaitlistPreviewsController extends AsyncNotifier<List<WaitlistPreview>> {
     try {
       final repository = ref.read(waitlistPreviewRepositoryProvider);
       await repository.acceptOffer(id);
+      final jobPostId = target.jobPostId;
+      if (jobPostId != null) {
+        ref
+            .read(activeJobApplicationsProvider.notifier)
+            .record(jobId: jobPostId, applicationId: target.id);
+      }
+      state = AsyncData(
+        List.unmodifiable(current.where((preview) => preview.id != id)),
+      );
+      return true;
+    } catch (error, stackTrace) {
+      state = AsyncError(error, stackTrace);
+      return false;
+    } finally {
+      _isAccepting = false;
+    }
+  }
+
+  Future<bool> rejectOffer(String id) async {
+    final current = state.value;
+    if (_isAccepting || current == null) return false;
+
+    final target = current.where((preview) => preview.id == id).firstOrNull;
+    if (target == null || !target.canAccept) return false;
+
+    _isAccepting = true;
+    try {
+      final repository = ref.read(waitlistPreviewRepositoryProvider);
+      await repository.rejectOffer(id);
+      ref
+          .read(activeJobApplicationsProvider.notifier)
+          .removeByApplicationId(id);
       state = AsyncData(
         List.unmodifiable(current.where((preview) => preview.id != id)),
       );

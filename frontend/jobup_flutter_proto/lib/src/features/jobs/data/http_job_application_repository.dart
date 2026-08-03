@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import '../../../core/network/api_client.dart';
 import '../models/job.dart';
 import '../models/job_application.dart';
@@ -40,9 +42,14 @@ class HttpJobApplicationRepository implements JobApplicationRepository {
         );
       }
       return JobApplicationConfirmed(applicationId: applicationId);
-    } on ApiException catch (e) {
-      // 마감·취소된 공고(409) 등 — 사유를 화면에 그대로 보여준다.
-      return JobApplicationUnavailable(reason: e.message);
+    } on ApiException catch (error) {
+      // 사라진 공고(404), 마감·취소된 공고(409)는 사용자가 다른 공고를
+      // 선택해야 하는 업무 결과다. 통신 장애·5xx는 재시도할 수 있도록 상위로 올린다.
+      if (error.statusCode == HttpStatus.notFound ||
+          error.statusCode == HttpStatus.conflict) {
+        return JobApplicationUnavailable(reason: error.message);
+      }
+      rethrow;
     }
   }
 

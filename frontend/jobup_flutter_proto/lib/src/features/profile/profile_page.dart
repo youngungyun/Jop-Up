@@ -82,7 +82,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     final interestDistricts = ref.watch(interestDistrictListProvider);
     final interestDistrictDetails = interestDistricts.when(
       data: (districts) => districts.isEmpty
-          ? const ['관심 지역을 등록해 주세요']
+          ? const ['관심 지역을 등록하세요']
           : districts.map((district) => district.label).toList(growable: false),
       loading: () => const ['관심 지역을 불러오는 중...'],
       error: (error, stackTrace) => const ['관심 지역을 확인하지 못했어요'],
@@ -133,7 +133,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                     '$name님',
                     style: Theme.of(context).textTheme.headlineMedium,
                   ),
-                  const Text('광주광역시 광산구 · 본인 확인 완료'),
+                  const Text('광주광역시 광산구\n본인 확인 완료'),
                 ],
               ),
             ),
@@ -166,17 +166,14 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  '나의 신뢰도',
-                  style: TextStyle(color: blue, fontWeight: FontWeight.w800),
-                ),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Expanded(
-                      child: Text(
-                        '약속을 잘 지키고 있어요',
-                        style: Theme.of(context).textTheme.titleLarge,
+                    const Text(
+                      '나의 신뢰도',
+                      style: TextStyle(
+                        color: blue,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                     const Text(
@@ -188,6 +185,10 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                       ),
                     ),
                   ],
+                ),
+                Text(
+                  '약속을 잘 지키고 있어요',
+                  style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 8),
                 const LinearProgressIndicator(

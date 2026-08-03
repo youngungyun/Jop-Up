@@ -61,6 +61,27 @@ void main() {
       isA<JobApplicationConfirmed>(),
     );
   });
+
+  test('이미 완료된 공고 신청은 다시 요청하지 않는다', () async {
+    final repository = _RetryApplicationRepository();
+    repository.failFirst = false;
+    final container = ProviderContainer(
+      overrides: [
+        jobApplicationRepositoryProvider.overrideWithValue(repository),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    final controller = container.read(jobApplicationProvider.notifier);
+    await controller.submit(jobs.first);
+    await controller.submit(jobs.first);
+
+    expect(repository.applyCallCount, 1);
+    expect(
+      container.read(activeJobApplicationsProvider)[jobs.first.id],
+      'application-1',
+    );
+  });
 }
 
 class _DelayedApplicationRepository implements JobApplicationRepository {
@@ -81,11 +102,12 @@ class _DelayedApplicationRepository implements JobApplicationRepository {
 
 class _RetryApplicationRepository implements JobApplicationRepository {
   var applyCallCount = 0;
+  var failFirst = true;
 
   @override
   Future<JobApplicationOutcome> apply(Job job) async {
     applyCallCount += 1;
-    if (applyCallCount == 1) throw StateError('신청 실패');
+    if (failFirst && applyCallCount == 1) throw StateError('신청 실패');
     return const JobApplicationConfirmed(applicationId: 'application-1');
   }
 

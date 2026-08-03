@@ -8,4 +8,7 @@ abstract interface class WaitlistPreviewRepository {
 
   /// 자리가 발생해 수락 가능한 대기 신청 한 건을 확정한다.
   Future<void> acceptOffer(String id);
+
+  /// 승계 제안을 거절하고 다음 대기자에게 기회를 넘긴다.
+  Future<void> rejectOffer(String id);
 }

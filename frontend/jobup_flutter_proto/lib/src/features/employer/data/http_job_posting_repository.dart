@@ -52,6 +52,12 @@ class HttpJobPostingRepository implements JobPostingRepository {
   }
 
   @override
+  Future<JobPosting> updateJobPosting(String id, JobPostingDraft draft) async {
+    await apiClient.put('$_basePath/$id', body: _toUpdateBody(draft));
+    return _getById(id);
+  }
+
+  @override
   Future<JobPosting> closeJobPosting(String id) {
     // 조기 마감은 없앴다. 공고 등록 시 정한 모집 마감기한에 서버가 자동으로 마감한다.
     // 화면에서 마감 버튼이 제거되면 이 메서드도 인터페이스에서 함께 걷어낸다.
@@ -100,6 +106,12 @@ class HttpJobPostingRepository implements JobPostingRepository {
     };
   }
 
+  Map<String, Object?> _toUpdateBody(JobPostingDraft draft) {
+    final body = _toCreateBody(draft);
+    body.remove('employerId');
+    return body;
+  }
+
   JobPosting _toJobPosting(Map<String, Object?> json) {
     return JobPosting(
       id: '${json['id']}',
@@ -112,6 +124,15 @@ class HttpJobPostingRepository implements JobPostingRepository {
       payAmount: (json['pay'] as num?)?.toInt() ?? 0,
       capacity: (json['recruitCount'] as num?)?.toInt() ?? 0,
       status: _toStatus(json['status'] as String?),
+      applicationDeadline: json['applicationDeadline'] == null
+          ? null
+          : DateTime.parse(json['applicationDeadline'] as String),
+      addressBase: json['addressBase'] as String?,
+      addressDetail: json['addressDetail'] as String?,
+      bcode: json['bcode'] as String?,
+      sigunguCode: json['sigunguCode'] as String?,
+      sido: json['sido'] as String?,
+      sigungu: json['sigungu'] as String?,
       confirmedApplicants: const [],
       // 명단은 아직 서버 API가 없지만, 확정 수는 서버 값으로 정확히 표시한다
       confirmedCount: (json['filledCount'] as num?)?.toInt(),

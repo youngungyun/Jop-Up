@@ -46,4 +46,6 @@ class Job {
 
   String get remainingSlotsLabel => '$remainingSlots자리 남음';
   String get recruitStatusLabel => '정원 $recruitCount명 · $remainingSlots자리 남음';
+  bool get isWaitlistOnly => remainingSlots <= 0;
+  String get applicationButtonLabel => isWaitlistOnly ? '대기 신청하기' : '이 일 신청하기';
 }
