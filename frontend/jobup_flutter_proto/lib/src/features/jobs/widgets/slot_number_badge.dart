@@ -181,12 +181,18 @@ class SlotNumberBadgeState extends State<SlotNumberBadge>
                       SizedBox(
                         height: widget.itemExtent,
                         child: Center(
-                          child: Text(
-                            '$number',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: widget.fontSize,
-                              fontWeight: FontWeight.w900,
+                          // 숫자 글꼴은 아래쪽 여백이 조금 더 커서 수학적인
+                          // 중앙에 놓으면 시각적으로 살짝 내려가 보인다.
+                          child: Transform.translate(
+                            offset: Offset(0, -widget.itemExtent * 0.035),
+                            child: Text(
+                              '$number',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: widget.fontSize,
+                                fontWeight: FontWeight.w900,
+                                height: 1,
+                              ),
                             ),
                           ),
                         ),

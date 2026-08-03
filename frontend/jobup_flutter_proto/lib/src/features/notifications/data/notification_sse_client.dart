@@ -37,6 +37,10 @@ class NotificationSseClient {
     _client = null;
   }
 
+  void resetCursor() {
+    _lastEventId = null;
+  }
+
   Future<void> _connectLoop(NotificationEventHandler onNotification) async {
     var retry = const Duration(seconds: 1);
     while (_running) {

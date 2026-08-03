@@ -5,16 +5,11 @@ import 'debug_test_harness.dart';
 
 void main() {
   group('알림 상태 변경', () {
-    testWidgets('모든 알림을 읽음으로 변경한다', (tester) async {
+    testWidgets('알림 탭에 들어가면 기존 알림을 모두 읽음으로 변경한다', (tester) async {
       await pumpDebugApp(tester);
       await openBottomTab(tester, '알림');
 
-      await debugStep(tester, '모든 알림 읽음 처리', () async {
-        await tester.tap(find.widgetWithText(TextButton, '모두 읽음'));
-      });
-
       expect(find.text('새 알림이 없어요.'), findsOneWidget);
-      expect(find.text('모든 알림을 읽음으로 표시했어요.'), findsOneWidget);
     });
 
     testWidgets('대기 일자리 참여를 수락한다', (tester) async {

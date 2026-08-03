@@ -8,15 +8,19 @@ class WaitlistPreview {
     required this.jobTitle,
     required this.position,
     required this.recruitCount,
+    this.jobPostId,
     this.startAt,
     this.endAt,
     this.pay,
     this.status = WaitlistPreviewStatus.waiting,
+    this.offerExpiresAt,
   });
 
   /// 대기 신청 식별자. 여러 건을 동시에 걸어둘 수 있어, 수락·취소가 어느
   /// 신청을 가리키는지 이 값으로 정한다.
   final String id;
+
+  final String? jobPostId;
 
   final String jobTitle;
 
@@ -40,6 +44,8 @@ class WaitlistPreview {
   /// 서버가 알려준 현재 대기 상태.
   final WaitlistPreviewStatus status;
 
+  final DateTime? offerExpiresAt;
+
   /// 확정 인원을 제외한 대기열에서의 내 번호.
   int get waitlistNumber {
     final number = position - recruitCount;
@@ -52,7 +58,13 @@ class WaitlistPreview {
     return count > 0 ? count : 0;
   }
 
-  bool get canAccept => status == WaitlistPreviewStatus.offerAvailable;
+  bool get isOfferExpired =>
+      status == WaitlistPreviewStatus.offerAvailable &&
+      offerExpiresAt != null &&
+      !offerExpiresAt!.isAfter(DateTime.now());
+
+  bool get canAccept =>
+      status == WaitlistPreviewStatus.offerAvailable && !isOfferExpired;
 
   /// 예: "8월 3일 월요일". 근무일을 모르면 null.
   String? get workDateLabel => startAt == null ? null : dateLabel(startAt!);

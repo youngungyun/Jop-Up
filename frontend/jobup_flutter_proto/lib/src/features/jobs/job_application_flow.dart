@@ -182,7 +182,7 @@ class _VoiceSheetContentState extends ConsumerState<_VoiceSheetContent> {
             ),
           ),
           const SizedBox(height: 10),
-          const Center(
+          Center(
             child: Text(
               '말씀하신 내용은 일자리를 찾는 데만 사용해요.',
               style: TextStyle(fontSize: 14, color: muted),
@@ -360,72 +360,90 @@ class _JobDetailSheetState extends ConsumerState<_JobDetailSheet> {
   );
 }
 
-class _JobDetailContent extends StatelessWidget {
+class _JobDetailContent extends ConsumerWidget {
   const _JobDetailContent({required this.job});
 
   final Job job;
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          '신청 전에 확인해요',
-          style: TextStyle(color: blue, fontWeight: FontWeight.w800),
-        ),
-        const SizedBox(height: 5),
-        Text(job.title, style: Theme.of(context).textTheme.headlineMedium),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            Chip(label: Text(job.day)),
-            Chip(
-              avatar: const Icon(Icons.people_outline, size: 18),
-              label: Text(job.remainingSlotsLabel),
-            ),
-          ],
-        ),
-        const SizedBox(height: 18),
-        InfoRow('언제', job.time),
-        InfoRow('어디서', '${job.place}\n${job.district}'),
-        _StackedJobInfo(label: '할 일', value: job.task),
-        InfoRow('받는 돈', '${job.pay}\n퇴근 확인 후 바로 지급'),
-        InfoRow('모집 현황', job.recruitStatusLabel),
-        InfoRow(
-          '신청 조건',
-          job.qualifications.isEmpty
-              ? '신청할 때 서버에서 확인해요'
-              : job.qualifications.join('\n'),
-        ),
-        if (job.employerDisplayName.isNotEmpty)
+  Widget build(BuildContext context, WidgetRef ref) {
+    final alreadyApplied = ref.watch(
+      activeJobApplicationsProvider.select(
+        (applications) => applications.containsKey(job.id),
+      ),
+    );
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            '신청 전에 확인해요',
+            style: TextStyle(color: blue, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 5),
+          Text(job.title, style: Theme.of(context).textTheme.headlineMedium),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              Chip(label: Text(job.day)),
+              Chip(
+                avatar: const Icon(Icons.people_outline, size: 18),
+                label: Text(job.remainingSlotsLabel),
+              ),
+              if (job.isWaitlistOnly)
+                const Chip(
+                  avatar: Icon(Icons.hourglass_top, size: 18),
+                  label: Text('대기 신청 가능'),
+                ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          InfoRow('언제', job.time),
+          InfoRow('어디서', '${job.place}\n${job.district}'),
+          _StackedJobInfo(label: '할 일', value: job.task),
+          InfoRow('받는 돈', '${job.pay}\n퇴근 확인 후 바로 지급'),
+          InfoRow('모집 현황', job.recruitStatusLabel),
           InfoRow(
-            '고용주',
-            job.employerVerified
-                ? '${job.employerDisplayName}\n연락처 인증 완료'
-                : job.employerDisplayName,
+            '신청 조건',
+            job.qualifications.isEmpty
+                ? '신청할 때 서버에서 확인해요'
+                : job.qualifications.join('\n'),
           ),
-        const SizedBox(height: 24),
-        FilledButton(
-          onPressed: () {
-            Navigator.pop(context);
-            showApplyConfirm(context, job);
-          },
-          child: const Text('이 일 신청하기'),
-        ),
-        const SizedBox(height: 8),
-        const Center(
-          child: Text(
-            '마감된 경우에는 대기 순번을 알려드려요.',
-            style: TextStyle(fontSize: 12, color: muted),
+          if (job.employerDisplayName.isNotEmpty)
+            InfoRow(
+              '고용주',
+              job.employerVerified
+                  ? '${job.employerDisplayName}\n연락처 인증 완료'
+                  : job.employerDisplayName,
+            ),
+          const SizedBox(height: 24),
+          FilledButton(
+            onPressed: alreadyApplied
+                ? null
+                : () {
+                    Navigator.pop(context);
+                    showApplyConfirm(context, job);
+                  },
+            child: Text(
+              alreadyApplied ? '이미 신청한 공고예요' : job.applicationButtonLabel,
+            ),
           ),
-        ),
-      ],
-    ),
-  );
+          const SizedBox(height: 8),
+          Center(
+            child: Text(
+              job.isWaitlistOnly
+                  ? '자리가 나면 순서대로 알려드려요.'
+                  : '자리가 모두 차면 대기 순번을 알려드려요.',
+              style: const TextStyle(fontSize: 12, color: muted),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _StackedJobInfo extends StatelessWidget {
@@ -538,7 +556,7 @@ class _ApplicationConfirmation extends ConsumerWidget {
         children: [
           const SizedBox(height: 18),
           Text(
-            '이 일자리를 신청할까요?',
+            job.isWaitlistOnly ? '이 일자리에 대기 신청할까요?' : '이 일자리를 신청할까요?',
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.headlineMedium,
           ),
@@ -565,7 +583,7 @@ class _ApplicationConfirmation extends ConsumerWidget {
           FilledButton(
             onPressed: () =>
                 ref.read(jobApplicationProvider.notifier).submit(job),
-            child: const Text('신청하기'),
+            child: Text(job.isWaitlistOnly ? '대기 신청하기' : '신청하기'),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context),

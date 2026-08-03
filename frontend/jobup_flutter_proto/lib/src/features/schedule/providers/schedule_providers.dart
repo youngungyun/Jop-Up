@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/app_providers.dart';
 import '../../auth/auth_session.dart';
+import '../../jobs/providers/job_application_providers.dart';
 import '../../settlement/models/settlement.dart';
 import '../../settlement/providers/settlement_providers.dart';
 import '../data/http_schedule_repository.dart';
@@ -39,6 +40,45 @@ class ConfirmedSchedulesController extends AsyncNotifier<List<Schedule>> {
   Future<void> refresh() {
     ref.invalidateSelf();
     return future;
+  }
+
+  void remove(String applicationId) {
+    state = state.whenData(
+      (schedules) => List.unmodifiable(
+        schedules.where((schedule) => schedule.id != applicationId),
+      ),
+    );
+  }
+}
+
+final scheduleCancellationProvider =
+    AsyncNotifierProvider<ScheduleCancellationController, Set<String>>(
+      ScheduleCancellationController.new,
+      name: 'scheduleCancellationProvider',
+    );
+
+class ScheduleCancellationController extends AsyncNotifier<Set<String>> {
+  @override
+  Future<Set<String>> build() async => const {};
+
+  Future<bool> cancel(String applicationId) async {
+    final current = state.value ?? const <String>{};
+    if (current.contains(applicationId)) return false;
+
+    state = AsyncData({...current, applicationId});
+    try {
+      await ref.read(jobApplicationRepositoryProvider).cancel(applicationId);
+      ref
+          .read(activeJobApplicationsProvider.notifier)
+          .removeByApplicationId(applicationId);
+      ref.read(confirmedSchedulesProvider.notifier).remove(applicationId);
+      return true;
+    } catch (_) {
+      return false;
+    } finally {
+      final latest = state.value ?? const <String>{};
+      state = AsyncData({...latest}..remove(applicationId));
+    }
   }
 }
 

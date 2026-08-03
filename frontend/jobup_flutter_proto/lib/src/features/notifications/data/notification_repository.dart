@@ -40,7 +40,7 @@ class MockNotificationRepository implements NotificationRepository {
         AppNotification(
           id: 1,
           type: AppNotificationType.successionOffer,
-          title: '빈자리가 났어요',
+          title: '신청 가능해요',
           body: '대기하신 하남동 물류센터 소포 분류에 지금 참여할 수 있어요.',
           jobPostId: 10,
           expiresAt: DateTime.now().add(const Duration(minutes: 12)),

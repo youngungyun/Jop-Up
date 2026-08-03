@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../app/app_providers.dart';
 import '../../app/app_tab_controller.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/common_widgets.dart';
@@ -102,13 +101,39 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
       return _SuccessionOfferCard(
         notification: notification,
         response: _waitlistResponses[notification.id],
-        allowLocalResponse: !ref.watch(appConfigProvider).enableNotifications,
+        isResponding: ref
+            .watch(successionOfferActionProvider)
+            .contains(notification.id),
+        allowLocalResponse: !ref.watch(notificationsEnabledProvider),
         onOpen: () => _openNotification(notification),
-        onRespond: (response) {
-          setState(() => _waitlistResponses[notification.id] = response);
-          unawaited(
-            ref.read(notificationsProvider.notifier).markRead(notification.id),
-          );
+        onRespond: (response) async {
+          if (notification.isExpired) return;
+          final usesLocalResponse = !ref.read(notificationsEnabledProvider);
+          if (usesLocalResponse) {
+            setState(() => _waitlistResponses[notification.id] = response);
+            unawaited(
+              ref
+                  .read(notificationsProvider.notifier)
+                  .markRead(notification.id),
+            );
+            return;
+          }
+
+          final action = ref.read(successionOfferActionProvider.notifier);
+          final completed = response == WaitlistResponse.accepted
+              ? await action.accept(notification)
+              : await action.reject(notification);
+          if (!mounted) return;
+          if (completed) {
+            setState(() => _waitlistResponses[notification.id] = response);
+          } else {
+            showAppSnackBar(
+              context,
+              notification.isExpired
+                  ? '신청 시간이 지났어요.'
+                  : '요청을 처리하지 못했어요. 다시 시도해 주세요.',
+            );
+          }
         },
       );
     }
@@ -185,10 +210,11 @@ class _Header extends StatelessWidget {
   }
 }
 
-class _SuccessionOfferCard extends StatelessWidget {
+class _SuccessionOfferCard extends StatefulWidget {
   const _SuccessionOfferCard({
     required this.notification,
     required this.response,
+    required this.isResponding,
     required this.onRespond,
     required this.allowLocalResponse,
     required this.onOpen,
@@ -196,22 +222,67 @@ class _SuccessionOfferCard extends StatelessWidget {
 
   final AppNotification notification;
   final WaitlistResponse? response;
-  final ValueChanged<WaitlistResponse> onRespond;
+  final bool isResponding;
+  final Future<void> Function(WaitlistResponse) onRespond;
   final bool allowLocalResponse;
   final VoidCallback onOpen;
 
   @override
+  State<_SuccessionOfferCard> createState() => _SuccessionOfferCardState();
+}
+
+class _SuccessionOfferCardState extends State<_SuccessionOfferCard> {
+  Timer? _expiryTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _scheduleExpiryRefresh();
+  }
+
+  @override
+  void didUpdateWidget(covariant _SuccessionOfferCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.notification.expiresAt != widget.notification.expiresAt) {
+      _scheduleExpiryRefresh();
+    }
+  }
+
+  @override
+  void dispose() {
+    _expiryTimer?.cancel();
+    super.dispose();
+  }
+
+  void _scheduleExpiryRefresh() {
+    _expiryTimer?.cancel();
+    final expiresAt = widget.notification.expiresAt;
+    if (expiresAt == null) return;
+    final delay = expiresAt.difference(DateTime.now());
+    if (!delay.isNegative) {
+      _expiryTimer = Timer(delay + const Duration(milliseconds: 10), () {
+        if (mounted) setState(() {});
+      });
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final notification = widget.notification;
+    final response = widget.response;
+    final expired = notification.isExpired;
     final accepted = response == WaitlistResponse.accepted;
     final surface = accepted ? _acceptedSurface : _pendingSurface;
     final accent = accepted ? _acceptedAccent : _pendingAccent;
     final remaining = notification.expiresAt?.difference(DateTime.now());
-    final remainingText = remaining != null && !remaining.isNegative
-        ? '${remaining.inMinutes + 1}분 안에 알려주세요'
+    final remainingText = expired
+        ? '신청 시간이 지났어요'
+        : remaining != null
+        ? '${remaining.inMinutes + 1}분 뒤 신청 마감됩니다'
         : '제안 내용을 확인해 주세요';
 
     return GestureDetector(
-      onTap: onOpen,
+      onTap: widget.onOpen,
       child: Card(
         color: surface,
         child: Padding(
@@ -223,7 +294,11 @@ class _SuccessionOfferCard extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    accepted ? '참여 확정' : '대기 신청',
+                    accepted
+                        ? '참여 확정'
+                        : expired
+                        ? '신청 마감'
+                        : '대기 신청',
                     style: TextStyle(
                       color: accent,
                       fontWeight: FontWeight.w800,
@@ -255,21 +330,25 @@ class _SuccessionOfferCard extends StatelessWidget {
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
-              if (response == null && allowLocalResponse) ...[
+              if (response == null && !expired) ...[
                 const SizedBox(height: 12),
                 Row(
                   children: [
                     Expanded(
                       child: OutlinedButton(
-                        onPressed: () => onRespond(WaitlistResponse.declined),
-                        child: const Text('이번엔 안 할게요'),
+                        onPressed: widget.isResponding
+                            ? null
+                            : () => widget.onRespond(WaitlistResponse.declined),
+                        child: const Text('거절하기'),
                       ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: FilledButton(
-                        onPressed: () => onRespond(WaitlistResponse.accepted),
-                        child: const Text('할게요'),
+                        onPressed: widget.isResponding
+                            ? null
+                            : () => widget.onRespond(WaitlistResponse.accepted),
+                        child: Text(widget.isResponding ? '신청 중...' : '신청하기'),
                       ),
                     ),
                   ],

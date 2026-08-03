@@ -1,3 +1,5 @@
+import '../../../shared/server_time.dart';
+
 enum AppNotificationType {
   successionOffer,
   jobPostCanceled,
@@ -33,7 +35,7 @@ class AppNotification {
       title: json['title'] as String? ?? '',
       body: json['body'] as String? ?? '',
       jobPostId: (json['jobPostId'] as num?)?.toInt(),
-      expiresAt: DateTime.tryParse(json['expiresAt'] as String? ?? ''),
+      expiresAt: parseKoreaLocalDateTime(json['expiresAt']),
       createdAt:
           DateTime.tryParse(json['createdAt'] as String? ?? '') ??
           DateTime.now(),
@@ -49,6 +51,18 @@ class AppNotification {
   final DateTime? expiresAt;
   final DateTime createdAt;
   final bool isRead;
+
+  bool get isExpired =>
+      expiresAt != null && !expiresAt!.isAfter(DateTime.now());
+
+  String? get relatedJobTitle {
+    final opening = body.indexOf('‘');
+    final closing = body.indexOf('’', opening + 1);
+    if (opening >= 0 && closing > opening + 1) {
+      return body.substring(opening + 1, closing);
+    }
+    return null;
+  }
 
   AppNotification copyWith({bool? isRead}) {
     return AppNotification(
