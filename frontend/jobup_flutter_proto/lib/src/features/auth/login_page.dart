@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/app_frame.dart';
+import '../../app/app_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../employer/employer_home_page.dart';
 import '../profile/interest_district_page.dart';
@@ -110,11 +111,15 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                   style: Theme.of(context).textTheme.bodyMedium,
                 ),
                 const SizedBox(height: 28),
-                _RoleSegmentedButton(
-                  role: _role,
-                  onChanged: (role) => setState(() => _role = role),
-                ),
-                const SizedBox(height: 16),
+                if (ref.watch(
+                  appConfigProvider.select((config) => config.useMockAuth),
+                )) ...[
+                  _RoleSegmentedButton(
+                    role: _role,
+                    onChanged: (role) => setState(() => _role = role),
+                  ),
+                  const SizedBox(height: 16),
+                ],
                 _OAuthButton(
                   label: '카카오로 로그인',
                   icon: Icons.chat_bubble_outline,
@@ -142,7 +147,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  '로그인 시 서비스 이용약관에 동의하게 됩니다',
+                  '로그인하면 이용약관에 동의합니다.',
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
@@ -206,7 +211,7 @@ class _SignUpPageState extends ConsumerState<SignUpPage> {
               ),
               const SizedBox(height: 8),
               Text(
-                '사용할 계정을 선택하면 최초 1회 역할과 필수 정보를 등록해요.',
+                '처음 한 번만 역할과 필수 정보를 등록해요.',
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
               const SizedBox(height: 32),

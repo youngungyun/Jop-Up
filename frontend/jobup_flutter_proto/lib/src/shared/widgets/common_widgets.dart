@@ -91,7 +91,7 @@ class SimpleSchedule extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Card(
     child: ListTile(
-      leading:CircleAvatar(
+      leading: CircleAvatar(
         backgroundColor: blueSoft,
         child: Text(
           day,
@@ -117,20 +117,29 @@ class NotificationTile extends StatelessWidget {
     required this.type,
     required this.title,
     required this.text,
+    this.onDismiss,
   });
 
   final IconData icon;
   final String type;
   final String title;
   final String text;
+  final VoidCallback? onDismiss;
 
   @override
   Widget build(BuildContext context) => Card(
     child: ListTile(
-      leading:CircleAvatar(
+      leading: CircleAvatar(
         backgroundColor: blueSoft,
         child: Icon(icon, color: blue),
       ),
+      trailing: onDismiss == null
+          ? null
+          : IconButton(
+              onPressed: onDismiss,
+              icon: const Icon(Icons.close),
+              tooltip: '$title 알림 닫기',
+            ),
       title: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

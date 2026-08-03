@@ -382,62 +382,79 @@ class _RestDay extends StatelessWidget {
 }
 
 /// 아직 하지 않은 확정 근무. 출퇴근 인증으로 이어지는 카드다.
-class _ConfirmedScheduleCard extends StatelessWidget {
+class _ConfirmedScheduleCard extends ConsumerWidget {
   const _ConfirmedScheduleCard({required this.schedule});
 
   final Schedule schedule;
 
   @override
-  Widget build(BuildContext context) => Card(
-    color: blue,
-    child: Padding(
-      padding: const EdgeInsets.all(AppSizing.cardPadding),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            schedule.status.label,
-            style: TextStyle(color: blueSoft, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            schedule.jobTitle,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 20,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-          Text(
-            schedule.timeRangeLabel,
-            style: const TextStyle(color: blueSoft),
-          ),
-          const SizedBox(height: 14),
-          Text(
-            [
-              if (schedule.travelLabel case final travel?) '가는 길  $travel',
-              '받는 돈  ${schedule.payLabel}',
-            ].join('\n'),
-            style: const TextStyle(color: Colors.white, height: 1.7),
-          ),
-          const SizedBox(height: 14),
-          FilledButton.tonal(
-            onPressed: () => _openAttendance(context, AttendanceStage.checkIn),
-            child: const Text('출근 인증하기'),
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton(
-            onPressed: () => _openAttendance(context, AttendanceStage.checkOut),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: Colors.white,
-              side: const BorderSide(color: Colors.white54),
-            ),
-            child: const Text('퇴근 인증하기'),
-          ),
-        ],
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isCancelling = ref.watch(
+      scheduleCancellationProvider.select(
+        (state) => state.value?.contains(schedule.id) ?? false,
       ),
-    ),
-  );
+    );
+    return Card(
+      color: blue,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSizing.cardPadding),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              schedule.status.label,
+              style: TextStyle(color: blueSoft, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              schedule.jobTitle,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 20,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            Text(
+              schedule.timeRangeLabel,
+              style: const TextStyle(color: blueSoft),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              [
+                if (schedule.travelLabel case final travel?) '가는 길  $travel',
+                '받는 돈  ${schedule.payLabel}',
+              ].join('\n'),
+              style: const TextStyle(color: Colors.white, height: 1.7),
+            ),
+            const SizedBox(height: 14),
+            FilledButton.tonal(
+              onPressed: () =>
+                  _openAttendance(context, AttendanceStage.checkIn),
+              child: const Text('출근 인증하기'),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton(
+              onPressed: () =>
+                  _openAttendance(context, AttendanceStage.checkOut),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.white,
+                side: const BorderSide(color: Colors.white54),
+              ),
+              child: const Text('퇴근 인증하기'),
+            ),
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: isCancelling
+                  ? null
+                  : () => _confirmCancellation(context, ref),
+              style: TextButton.styleFrom(foregroundColor: Colors.white),
+              child: Text(isCancelling ? '취소 처리 중...' : '신청 취소'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   void _openAttendance(BuildContext context, AttendanceStage stage) {
     Navigator.of(context).push(
@@ -448,6 +465,36 @@ class _ConfirmedScheduleCard extends StatelessWidget {
           stage: stage,
         ),
       ),
+    );
+  }
+
+  Future<void> _confirmCancellation(BuildContext context, WidgetRef ref) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('신청을 취소할까요?'),
+        content: const Text('근무가 임박했다면 서버 정책에 따라 활동이 제한될 수 있어요.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('계속 참여하기'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('신청 취소'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+
+    final cancelled = await ref
+        .read(scheduleCancellationProvider.notifier)
+        .cancel(schedule.id);
+    if (!context.mounted) return;
+    showAppSnackBar(
+      context,
+      cancelled ? '신청을 취소했어요.' : '신청을 취소하지 못했어요. 다시 시도해 주세요.',
     );
   }
 }
@@ -704,9 +751,7 @@ class _WaitlistSheetBodyState extends ConsumerState<_WaitlistSheetBody> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSizing.pageGutter,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: AppSizing.pageGutter),
           child: SectionTitle(
             kicker: previews.length > 1
                 ? '대기중인 신청 ${previews.length}건'

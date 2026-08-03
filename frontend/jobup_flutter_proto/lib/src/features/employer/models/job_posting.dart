@@ -99,9 +99,17 @@ class JobPosting {
     required this.payAmount,
     required this.capacity,
     required this.status,
+    this.applicationDeadline,
+    this.addressBase,
+    this.addressDetail,
+    this.bcode,
+    this.sigunguCode,
+    this.sido,
+    this.sigungu,
     this.requiredQualification,
     this.minTrustScore,
     this.confirmedApplicants = const [],
+    this._confirmedCount,
   });
 
   final String id;
@@ -114,17 +122,35 @@ class JobPosting {
   final int payAmount;
   final int capacity;
   final JobPostingStatus status;
+  final DateTime? applicationDeadline;
+  final String? addressBase;
+  final String? addressDetail;
+  final String? bcode;
+  final String? sigunguCode;
+  final String? sido;
+  final String? sigungu;
   final String? requiredQualification;
   final int? minTrustScore;
   final List<ConfirmedApplicant> confirmedApplicants;
 
-  int get confirmedCount => confirmedApplicants.length;
+  /// 서버가 준 확정 인원 수. 명단 API가 없어 목록은 비어도 수는 정확해야 한다.
+  final int? _confirmedCount;
+
+  int get confirmedCount => _confirmedCount ?? confirmedApplicants.length;
 
   String get payLabel => '${payType.label} ${_withComma(payAmount)}원';
 
   String get capacityLabel => '$confirmedCount / $capacity명 확정';
 
   String get workTimeRangeLabel => _formatWorkRange(workStartAt, workEndAt);
+
+  bool get canEdit =>
+      status.isRecruiting &&
+      applicationDeadline != null &&
+      addressBase?.isNotEmpty == true &&
+      sigunguCode?.isNotEmpty == true &&
+      sido?.isNotEmpty == true &&
+      sigungu?.isNotEmpty == true;
 
   JobPosting copyWith({
     JobPostingStatus? status,
@@ -140,9 +166,17 @@ class JobPosting {
     payAmount: payAmount,
     capacity: capacity,
     status: status ?? this.status,
+    applicationDeadline: applicationDeadline,
+    addressBase: addressBase,
+    addressDetail: addressDetail,
+    bcode: bcode,
+    sigunguCode: sigunguCode,
+    sido: sido,
+    sigungu: sigungu,
     requiredQualification: requiredQualification,
     minTrustScore: minTrustScore,
     confirmedApplicants: confirmedApplicants ?? this.confirmedApplicants,
+    confirmedCount: _confirmedCount,
   );
 }
 

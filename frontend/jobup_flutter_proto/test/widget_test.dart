@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jobup_flutter_proto/main.dart';
+import 'package:jobup_flutter_proto/src/app/app_providers.dart';
+import 'package:jobup_flutter_proto/src/core/config/app_config.dart';
+import 'package:jobup_flutter_proto/src/features/auth/auth_session.dart';
 import 'package:jobup_flutter_proto/src/features/auth/login_page.dart';
 
 void main() {
@@ -12,6 +15,39 @@ void main() {
     expect(find.text('잡업 JobUp'), findsOneWidget);
     expect(find.text('카카오로 로그인'), findsOneWidget);
     expect(find.text('네이버로 로그인'), findsOneWidget);
+  });
+
+  testWidgets('실연동 로그인 화면에서는 역할 선택을 표시하지 않는다', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appConfigProvider.overrideWithValue(
+            AppConfig(apiBaseUri: Uri.parse('http://127.0.0.1:8080')),
+          ),
+        ],
+        child: const MaterialApp(home: LoginPage()),
+      ),
+    );
+
+    expect(find.byType(SegmentedButton<UserRole>), findsNothing);
+  });
+
+  testWidgets('Mock 로그인 화면에서는 역할 선택을 유지한다', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appConfigProvider.overrideWithValue(
+            AppConfig(
+              apiBaseUri: Uri.parse('http://127.0.0.1:8080'),
+              useMockAuth: true,
+            ),
+          ),
+        ],
+        child: const MaterialApp(home: LoginPage()),
+      ),
+    );
+
+    expect(find.byType(SegmentedButton<UserRole>), findsOneWidget);
   });
 
   testWidgets('Mock 인증은 OAuth 없이 구직자 홈으로 이동한다', (tester) async {

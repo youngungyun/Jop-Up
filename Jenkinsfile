@@ -132,6 +132,38 @@ pipeline {
                         }
                     }
                 }
+
+                stage('Infrastructure Verify') {
+                    when {
+                        beforeAgent true
+                        anyOf {
+                            changeset 'infra/aws/**'
+                            changeset 'Jenkinsfile.cd'
+                            changeset 'Jenkinsfile'
+                            expression { currentBuild.changeSets.isEmpty() }
+                        }
+                    }
+                    agent {
+                        docker {
+                            image 'python:3.12-slim'
+                            args '-u root'
+                        }
+                    }
+                    steps {
+                        script {
+                            if (!validateDeclarativePipeline(path: 'Jenkinsfile.cd')) {
+                                error('Jenkinsfile.cd validation failed')
+                            }
+                        }
+                        sh '''
+                            export PIP_CACHE_DIR="$PWD/.cache/pip"
+                            python --version
+                            python -m pip install 'cfn-lint==1.53.3'
+                            cfn-lint --version
+                            cfn-lint infra/aws/ecs-fargate.yml
+                        '''
+                    }
+                }
             }
         }
 

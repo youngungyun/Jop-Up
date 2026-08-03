@@ -98,6 +98,24 @@ class SettlementServiceTest {
     }
 
     @Test
+    @DisplayName("settle - 이번에 정산했으면 true를 반환한다 (호출자의 신뢰 점수 상승 조건)")
+    void settle_notSettledYet_returnsTrue() {
+        AttendanceRecord record = completedRecord();
+        given(settlementRepository.existsByAttendanceRecordId(RECORD_ID)).willReturn(false);
+
+        assertThat(service().settle(record)).isTrue();
+    }
+
+    @Test
+    @DisplayName("settle - 이미 정산된 기록이면 false를 반환한다 (재스캔 시 신뢰 점수 중복 상승 방지)")
+    void settle_alreadySettled_returnsFalse() {
+        AttendanceRecord record = completedRecord();
+        given(settlementRepository.existsByAttendanceRecordId(RECORD_ID)).willReturn(true);
+
+        assertThat(service().settle(record)).isFalse();
+    }
+
+    @Test
     @DisplayName("settle - 지갑이 없어 잔액 갱신에 실패하면 예외를 전파해 정산 저장까지 롤백시킨다")
     void settle_walletMissing_propagatesWalletNotFoundException() {
         AttendanceRecord record = completedRecord();

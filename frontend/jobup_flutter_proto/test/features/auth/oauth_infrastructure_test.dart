@@ -31,7 +31,7 @@ void main() {
     expect(claims?.role, UserRole.worker);
   });
 
-  test('로그인 요청에 선택한 역할을 포함한다', () async {
+  test('로그인 요청은 provider와 token만 포함한다', () async {
     final apiClient = _RecordingApiClient();
     final repository = HttpAuthRepository(apiClient: apiClient);
 
@@ -43,7 +43,6 @@ void main() {
 
     expect(apiClient.lastPath, '/api/auth/login');
     expect(apiClient.lastBody, {
-      'role': 'EMPLOYER',
       'provider': 'KAKAO',
       'token': 'provider-token',
     });

@@ -7,6 +7,7 @@ import '../../shared/widgets/common_widgets.dart';
 import '../attendance/employer_qr_display_page.dart';
 import '../survey/providers/worker_survey_providers.dart';
 import '../survey/worker_survey_sheet.dart';
+import 'job_posting_form_page.dart';
 import 'models/job_posting.dart';
 import 'providers/employer_job_posting_providers.dart';
 
@@ -42,7 +43,8 @@ class JobPostingDetailPage extends ConsumerWidget {
                 const Text('공고 정보를 불러오지 못했어요.'),
                 const SizedBox(height: 8),
                 OutlinedButton(
-                  onPressed: () => ref.read(employerJobPostingListProvider.notifier).retry(),
+                  onPressed: () =>
+                      ref.read(employerJobPostingListProvider.notifier).retry(),
                   child: const Text('다시 시도'),
                 ),
               ],
@@ -69,7 +71,9 @@ class _DetailBody extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isPending = ref.watch(
-      employerPendingActionIdsProvider.select((ids) => ids.contains(posting.id)),
+      employerPendingActionIdsProvider.select(
+        (ids) => ids.contains(posting.id),
+      ),
     );
     // 서버 취소 규칙과 동일한 기준(근무 시작 전까지만). 최종 판정은 어차피 서버가 한다.
     final workStarted = !DateTime.now().isBefore(posting.workStartAt);
@@ -81,7 +85,10 @@ class _DetailBody extends ConsumerWidget {
         Row(
           children: [
             Expanded(
-              child: Text(posting.title, style: Theme.of(context).textTheme.headlineSmall),
+              child: Text(
+                posting.title,
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
             ),
             StatusChip(posting.status.label),
           ],
@@ -108,7 +115,10 @@ class _DetailBody extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 24),
-        SectionTitle(kicker: '확정자', title: '확정자 명단 (${posting.confirmedCount}명)'),
+        SectionTitle(
+          kicker: '확정자',
+          title: '확정자 명단 (${posting.confirmedCount}명)',
+        ),
         const SizedBox(height: 12),
         if (posting.confirmedApplicants.isEmpty)
           const Padding(
@@ -117,7 +127,10 @@ class _DetailBody extends ConsumerWidget {
           )
         else
           for (final applicant in posting.confirmedApplicants)
-            _ConfirmedApplicantTile(postingId: posting.id, applicant: applicant),
+            _ConfirmedApplicantTile(
+              postingId: posting.id,
+              applicant: applicant,
+            ),
         const SizedBox(height: 16),
         OutlinedButton.icon(
           onPressed: () => Navigator.of(context).push(
@@ -132,6 +145,21 @@ class _DetailBody extends ConsumerWidget {
           label: const Text('출퇴근 QR 표시'),
         ),
         const SizedBox(height: 28),
+        if (posting.canEdit) ...[
+          OutlinedButton.icon(
+            onPressed: isPending
+                ? null
+                : () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) =>
+                          JobPostingFormPage(initialPosting: posting),
+                    ),
+                  ),
+            icon: const Icon(Icons.edit_outlined),
+            label: const Text('공고 수정'),
+          ),
+          const SizedBox(height: 8),
+        ],
         // 마감 버튼은 두지 않는다. 공고 등록 시 정한 모집 마감기한에 서버가 자동으로 마감한다.
         // 취소는 마감된 뒤에도 근무 시작 전까지 가능하다.
         if (!posting.status.isCancelable)
@@ -148,7 +176,10 @@ class _DetailBody extends ConsumerWidget {
                     height: 18,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Text('공고 취소', style: TextStyle(color: Color(0xFFBA1A1A))),
+                : const Text(
+                    '공고 취소',
+                    style: TextStyle(color: Color(0xFFBA1A1A)),
+                  ),
           ),
       ],
     );
@@ -162,7 +193,9 @@ class _DetailBody extends ConsumerWidget {
     );
     if (!confirmed) return;
     try {
-      await ref.read(employerJobPostingListProvider.notifier).cancelJobPosting(posting.id);
+      await ref
+          .read(employerJobPostingListProvider.notifier)
+          .cancelJobPosting(posting.id);
       if (context.mounted) showAppSnackBar(context, '공고를 취소했어요.');
     } on ApiException catch (e) {
       // 화면 조건과 서버 판정이 어긋날 수 있다(띄워둔 사이 시간 경과 등).
@@ -177,7 +210,10 @@ class _DetailBody extends ConsumerWidget {
 }
 
 class _ConfirmedApplicantTile extends ConsumerWidget {
-  const _ConfirmedApplicantTile({required this.postingId, required this.applicant});
+  const _ConfirmedApplicantTile({
+    required this.postingId,
+    required this.applicant,
+  });
 
   final String postingId;
   final ConfirmedApplicant applicant;
@@ -217,7 +253,8 @@ class _ConfirmedApplicantTile extends ConsumerWidget {
             height: 20,
             child: CircularProgressIndicator(strokeWidth: 2),
           ),
-          error: (error, stackTrace) => const Icon(Icons.error_outline, color: muted),
+          error: (error, stackTrace) =>
+              const Icon(Icons.error_outline, color: muted),
         ),
       ),
     );
@@ -235,8 +272,14 @@ Future<bool> _confirmDialog(
       title: Text(title),
       content: Text(message),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('아니요')),
-        FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('네, 진행할게요')),
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('아니요'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: const Text('네, 진행할게요'),
+        ),
       ],
     ),
   );

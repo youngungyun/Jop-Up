@@ -1,13 +1,27 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../data/mock_waitlist_preview_repository.dart';
+import '../../../app/app_providers.dart';
+import '../../auth/auth_session.dart';
+import '../../schedule/providers/schedule_providers.dart';
+import '../data/http_waitlist_preview_repository.dart';
 import '../data/waitlist_preview_repository.dart';
 import '../models/waitlist_preview.dart';
+import 'active_job_applications_provider.dart';
 
-final waitlistPreviewRepositoryProvider = Provider<WaitlistPreviewRepository>(
-  (ref) => MockWaitlistPreviewRepository(),
-  name: 'waitlistPreviewRepositoryProvider',
-);
+final waitlistPreviewRepositoryProvider = Provider<WaitlistPreviewRepository>((
+  ref,
+) {
+  final memberId = ref.watch(
+    authSessionProvider.select((session) => session.memberId),
+  );
+  if (memberId == null) {
+    throw StateError('로그인한 회원 정보를 확인할 수 없습니다.');
+  }
+  return HttpWaitlistPreviewRepository(
+    apiClient: ref.watch(apiClientProvider),
+    memberId: memberId,
+  );
+}, name: 'waitlistPreviewRepositoryProvider');
 
 /// 대기 중인 신청 전부. 근무일이 빠른 순으로 정렬해서 내려준다.
 ///
@@ -26,6 +40,13 @@ class WaitlistPreviewsController extends AsyncNotifier<List<WaitlistPreview>> {
   Future<List<WaitlistPreview>> build() async {
     final repository = ref.watch(waitlistPreviewRepositoryProvider);
     final previews = await repository.getWaitlistPreviews();
+    final applications = ref.read(activeJobApplicationsProvider.notifier);
+    for (final preview in previews) {
+      final jobPostId = preview.jobPostId;
+      if (jobPostId != null) {
+        applications.record(jobId: jobPostId, applicationId: preview.id);
+      }
+    }
     return _sortedByWorkDate(previews);
   }
 
@@ -45,8 +66,46 @@ class WaitlistPreviewsController extends AsyncNotifier<List<WaitlistPreview>> {
     try {
       final repository = ref.read(waitlistPreviewRepositoryProvider);
       await repository.acceptOffer(id);
+      final jobPostId = target.jobPostId;
+      if (jobPostId != null) {
+        ref
+            .read(activeJobApplicationsProvider.notifier)
+            .record(jobId: jobPostId, applicationId: target.id);
+      }
       state = AsyncData(
         List.unmodifiable(current.where((preview) => preview.id != id)),
+      );
+      return true;
+    } catch (error, stackTrace) {
+      state = AsyncError(error, stackTrace);
+      return false;
+    } finally {
+      _isAccepting = false;
+    }
+  }
+
+  Future<bool> rejectOffer(String id) async {
+    final current = state.value;
+    if (_isAccepting || current == null) return false;
+
+    final target = current.where((preview) => preview.id == id).firstOrNull;
+    if (target == null || !target.canAccept) return false;
+
+    _isAccepting = true;
+    try {
+      final repository = ref.read(waitlistPreviewRepositoryProvider);
+      await repository.rejectOffer(id);
+      ref
+          .read(activeJobApplicationsProvider.notifier)
+          .removeByApplicationId(id);
+      state = AsyncData(
+        List.unmodifiable(current.where((preview) => preview.id != id)),
+      );
+      // 수락 = 확정 — 일정 탭이 낡은 캐시를 보지 않게 무효화 (프레임 끝난 뒤로 미룸)
+      final container = ref.container;
+      Future<void>.delayed(
+        Duration.zero,
+        () => container.invalidate(confirmedSchedulesProvider),
       );
       return true;
     } catch (error, stackTrace) {

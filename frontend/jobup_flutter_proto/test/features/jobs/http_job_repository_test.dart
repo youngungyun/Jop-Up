@@ -35,16 +35,35 @@ void main() {
     expect(jobs, hasLength(1));
     expect(jobs.single.district, '광산구');
   });
+
+  test('공고 상세 API 응답을 Job으로 파싱한다', () async {
+    final repository = HttpJobRepository(
+      apiClient: const _JobPostApiClient(
+        expectedPath: '/api/job-posts/2',
+        expectedQuery: {},
+        returnSingleJob: true,
+      ),
+      memberId: 1,
+    );
+
+    final job = await repository.getJob('2');
+
+    expect(job.id, '2');
+    expect(job.title, '물류센터 포장 알바 구합니다');
+    expect(job.remainingSlots, 3);
+  });
 }
 
 class _JobPostApiClient implements ApiClient {
   const _JobPostApiClient({
     this.expectedPath = '/api/job-posts/feed',
     this.expectedQuery = const {'memberId': 1},
+    this.returnSingleJob = false,
   });
 
   final String expectedPath;
   final Map<String, Object?> expectedQuery;
+  final bool returnSingleJob;
 
   @override
   Future<ApiResponse> get(
@@ -53,31 +72,30 @@ class _JobPostApiClient implements ApiClient {
   }) async {
     expect(path, expectedPath);
     expect(query, expectedQuery);
-    return const ApiResponse(
+    const job = {
+      'id': 2,
+      'employerId': 1,
+      'title': '물류센터 포장 알바 구합니다',
+      'description': '박스 포장 및 정리 보조 업무입니다.',
+      'workStartAt': '2026-08-01T09:00:00',
+      'workEndAt': '2026-08-01T13:00:00',
+      'pay': 50000,
+      'addressBase': '광주광역시 광산구 하남산단6번로 20',
+      'addressDetail': '1층',
+      'sido': '광주광역시',
+      'sigungu': '광산구',
+      'sigunguCode': '29200',
+      'recruitCount': 3,
+      'filledCount': 0,
+      'remainingCount': 3,
+      'applicationDeadline': '2026-07-31T23:00:00',
+      'status': 'OPEN',
+      'createdAt': '2026-07-25T23:26:25',
+    };
+    return ApiResponse(
       statusCode: HttpStatus.ok,
-      data: [
-        {
-          'id': 2,
-          'employerId': 1,
-          'title': '물류센터 포장 알바 구합니다',
-          'description': '박스 포장 및 정리 보조 업무입니다.',
-          'workStartAt': '2026-08-01T09:00:00',
-          'workEndAt': '2026-08-01T13:00:00',
-          'pay': 50000,
-          'addressBase': '광주광역시 광산구 하남산단6번로 20',
-          'addressDetail': '1층',
-          'sido': '광주광역시',
-          'sigungu': '광산구',
-          'sigunguCode': '29200',
-          'recruitCount': 3,
-          'filledCount': 0,
-          'remainingCount': 3,
-          'applicationDeadline': '2026-07-31T23:00:00',
-          'status': 'OPEN',
-          'createdAt': '2026-07-25T23:26:25',
-        },
-      ],
-      headers: {},
+      data: returnSingleJob ? job : [job],
+      headers: const {},
     );
   }
 

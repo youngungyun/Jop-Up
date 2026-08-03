@@ -2,14 +2,23 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/app_providers.dart';
+import '../../auth/auth_session.dart';
+import '../data/http_profile_repository.dart';
 import '../data/mock_profile_repository.dart';
 import '../data/profile_repository.dart';
 import '../models/profile.dart';
 
-final profileRepositoryProvider = Provider<ProfileRepository>(
-  (ref) => MockProfileRepository(),
-  name: 'profileRepositoryProvider',
-);
+final profileRepositoryProvider = Provider<ProfileRepository>((ref) {
+  final config = ref.watch(appConfigProvider);
+  if (config.useMockAuth) return MockProfileRepository();
+
+  final session = ref.watch(authSessionProvider);
+  return HttpProfileRepository(
+    apiClient: ref.watch(apiClientProvider),
+    initialProfile: Profile(name: session.name ?? '', phoneNumber: ''),
+  );
+}, name: 'profileRepositoryProvider');
 
 final profileProvider = AsyncNotifierProvider<ProfileController, Profile>(
   ProfileController.new,

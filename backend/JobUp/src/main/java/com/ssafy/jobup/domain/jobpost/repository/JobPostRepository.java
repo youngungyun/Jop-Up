@@ -34,6 +34,34 @@ public interface JobPostRepository extends JpaRepository<JobPost, Long> {
     List<JobPost> findByEmployerIdOrderByCreatedAtDesc(Long employerId);
 
     /**
+     * 자리 하나 점유 시도 — 선착순 신청(F13)의 심장.
+     * <p>
+     * 잔여 확인(WHERE)과 점유(SET)를 한 문장에 봉인해 확인-행동 틈을 없앤다.
+     * 동시에 몰려도 DB 행 잠금이 줄을 세우고, 대기자는 앞사람이 만든 최신 값으로
+     * 조건을 재평가하므로 정원 초과 확정(NF1)이 원천 불가능하다.
+     *
+     * @return 1 = 자리 획득(확정), 0 = 정원 참(대기열로)
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            UPDATE JobPost jp
+               SET jp.filledCount = jp.filledCount + 1
+             WHERE jp.id = :jobPostId
+               AND jp.filledCount < jp.recruitCount
+            """)
+    int tryOccupySeat(@Param("jobPostId") Long jobPostId);
+
+    /** 자리 반납 (취소 시 대기열이 없을 때만 호출) — tryOccupySeat의 거울. 0 밑으로 못 내려가게 조건 가드. */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            UPDATE JobPost jp
+               SET jp.filledCount = jp.filledCount - 1
+             WHERE jp.id = :jobPostId
+               AND jp.filledCount > 0
+            """)
+    int releaseSeat(@Param("jobPostId") Long jobPostId);
+
+    /**
      * 모집 마감기한이 지난 OPEN 공고를 일괄 마감한다(자동 마감).
      * <p>
      * 엔티티를 하나씩 불러 상태를 바꾸지 않고 단일 UPDATE로 처리한다. DB가 한 번에

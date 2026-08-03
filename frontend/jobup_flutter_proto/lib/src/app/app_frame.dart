@@ -39,8 +39,14 @@ class _AppFrameState extends ConsumerState<AppFrame> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<AppTab>(appTabProvider, (previous, next) {
+      if (previous != AppTab.notifications && next == AppTab.notifications) {
+        unawaited(_markExistingNotificationsRead());
+      }
+    });
     final selectedTab = ref.watch(appTabProvider);
     final foregroundNotification = ref.watch(foregroundNotificationProvider);
+    final acceptingOfferIds = ref.watch(successionOfferActionProvider);
     final unreadCount = ref
         .watch(notificationsProvider)
         .when(
@@ -76,6 +82,9 @@ class _AppFrameState extends ConsumerState<AppFrame> {
                       : _InAppNotificationBanner(
                           key: ValueKey(foregroundNotification.id),
                           notification: foregroundNotification,
+                          isAccepting: acceptingOfferIds.contains(
+                            foregroundNotification.id,
+                          ),
                           onDismiss: () => ref
                               .read(foregroundNotificationProvider.notifier)
                               .dismiss(),
@@ -92,6 +101,8 @@ class _AppFrameState extends ConsumerState<AppFrame> {
                                 .read(appTabProvider.notifier)
                                 .select(AppTab.notifications);
                           },
+                          onAccept: () => _acceptOffer(foregroundNotification),
+                          onReject: () => _rejectOffer(foregroundNotification),
                         ),
                 ),
               ),
@@ -150,19 +161,80 @@ class _AppFrameState extends ConsumerState<AppFrame> {
       ),
     );
   }
+
+  Future<void> _markExistingNotificationsRead() async {
+    try {
+      final inbox = await ref.read(notificationsProvider.future);
+      if (!mounted || inbox.unreadCount == 0) return;
+      await ref.read(notificationsProvider.notifier).markAllRead();
+    } catch (_) {
+      // 읽음 처리 실패가 알림 화면 진입을 막지 않게 한다. 사용자는 화면의
+      // 모두 읽음 버튼으로 다시 시도할 수 있다.
+    }
+  }
+
+  Future<void> _acceptOffer(AppNotification notification) async {
+    final accepted = await ref
+        .read(successionOfferActionProvider.notifier)
+        .accept(notification);
+    if (!mounted) return;
+
+    if (accepted) {
+      ref.read(foregroundNotificationProvider.notifier).dismiss();
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          accepted
+              ? '신청이 완료됐어요. 내 일정에서 확인해 주세요.'
+              : notification.isExpired
+              ? '신청 시간이 지났어요.'
+              : '신청하지 못했어요. 알림에서 다시 확인해 주세요.',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _rejectOffer(AppNotification notification) async {
+    final rejected = await ref
+        .read(successionOfferActionProvider.notifier)
+        .reject(notification);
+    if (!mounted) return;
+
+    if (rejected) {
+      ref.read(foregroundNotificationProvider.notifier).dismiss();
+    }
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          rejected
+              ? '승계 제안을 거절했어요.'
+              : notification.isExpired
+              ? '신청 시간이 지났어요.'
+              : '거절하지 못했어요. 알림에서 다시 확인해 주세요.',
+        ),
+      ),
+    );
+  }
 }
 
 class _InAppNotificationBanner extends StatelessWidget {
   const _InAppNotificationBanner({
     super.key,
     required this.notification,
+    required this.isAccepting,
     required this.onDismiss,
     required this.onOpen,
+    required this.onAccept,
+    required this.onReject,
   });
 
   final AppNotification notification;
+  final bool isAccepting;
   final VoidCallback onDismiss;
   final VoidCallback onOpen;
+  final Future<void> Function() onAccept;
+  final Future<void> Function() onReject;
 
   @override
   Widget build(BuildContext context) {
@@ -219,14 +291,53 @@ class _InAppNotificationBanner extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(color: muted, fontSize: 13),
                     ),
-                    const SizedBox(height: 6),
-                    const Text(
-                      '알림 보기',
-                      style: TextStyle(
-                        color: blue,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
+                    if (notification.relatedJobTitle case final jobTitle?) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        '공고 · $jobTitle',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: ink,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
+                    ],
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        if (notification.type ==
+                            AppNotificationType.successionOffer) ...[
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: notification.isExpired || isAccepting
+                                  ? null
+                                  : onReject,
+                              child: const Text('거절하기'),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: FilledButton(
+                              onPressed: notification.isExpired || isAccepting
+                                  ? null
+                                  : onAccept,
+                              child: Text(
+                                notification.isExpired
+                                    ? '신청 시간 지남'
+                                    : isAccepting
+                                    ? '신청 중...'
+                                    : '신청하기',
+                              ),
+                            ),
+                          ),
+                        ] else
+                          TextButton(
+                            onPressed: onOpen,
+                            child: const Text('알림 보기'),
+                          ),
+                      ],
                     ),
                   ],
                 ),
