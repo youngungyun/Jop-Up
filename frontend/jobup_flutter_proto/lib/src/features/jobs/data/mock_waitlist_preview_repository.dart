@@ -61,6 +61,15 @@ class MockWaitlistPreviewRepository implements WaitlistPreviewRepository {
     }
     entry.accepted = true;
   }
+
+  @override
+  Future<void> rejectOffer(String id) async {
+    final entry = _entries.where((candidate) => candidate.id == id).firstOrNull;
+    if (entry == null || !entry.offered) {
+      throw StateError('아직 거절할 수 있는 제안이 없습니다.');
+    }
+    entry.accepted = true;
+  }
 }
 
 class _MockEntry {

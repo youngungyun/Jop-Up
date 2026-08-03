@@ -20,6 +20,16 @@ class HttpJobRepository implements JobRepository {
   final String demoSigunguCode;
 
   @override
+  Future<Job> getJob(String id) async {
+    final response = await apiClient.get('/api/job-posts/$id');
+    final data = response.data;
+    if (data is! Map<String, Object?>) {
+      throw const ApiException(message: '공고 상세 정보를 확인하지 못했습니다.');
+    }
+    return _toJob(data);
+  }
+
+  @override
   Future<List<Job>> getJobs({JobFilter filter = JobFilter.all}) async {
     final useDemoFeed = demoSigunguCode.isNotEmpty;
     final response = await apiClient.get(

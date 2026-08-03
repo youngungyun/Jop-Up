@@ -23,8 +23,8 @@ void main() {
       const destinations = <String, String>{
         '내 일정': '출근 인증하기',
         '일자리 찾기': '3개의 일자리를 찾았어요',
-        '알림': '새 알림 2개가 있어요.',
-        '내 정보': '광주광역시 광산구 · 본인 확인 완료',
+        '알림': '새 알림이 없어요.',
+        '내 정보': '광주광역시 광산구\n본인 확인 완료',
       };
 
       for (final entry in destinations.entries) {

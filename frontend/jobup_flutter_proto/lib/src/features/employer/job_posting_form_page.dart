@@ -16,7 +16,9 @@ import 'models/job_posting.dart';
 /// 않도록 이 파일에는 그런 필드가 없어야 한다 (검증은
 /// test/debug/employer_job_posting_flow_test.dart에서 화면 텍스트로 확인한다).
 class JobPostingFormPage extends StatefulWidget {
-  const JobPostingFormPage({super.key});
+  const JobPostingFormPage({super.key, this.initialPosting});
+
+  final JobPosting? initialPosting;
 
   @override
   State<JobPostingFormPage> createState() => _JobPostingFormPageState();
@@ -47,6 +49,35 @@ class _JobPostingFormPageState extends State<JobPostingFormPage> {
   @override
   void initState() {
     super.initState();
+    final posting = widget.initialPosting;
+    if (posting != null) {
+      _titleController.text = posting.title;
+      _descriptionController.text = posting.description;
+      _locationController.text = posting.addressBase ?? posting.location;
+      _payAmountController.text = '${posting.payAmount}';
+      _capacityController.text = '${posting.capacity}';
+      _qualificationController.text = posting.requiredQualification ?? '';
+      _trustScoreController.text = posting.minTrustScore?.toString() ?? '';
+      _payType = posting.payType;
+      _workStartAt = posting.workStartAt;
+      _workEndAt = posting.workEndAt;
+      _applicationDeadline = posting.applicationDeadline;
+      if (posting.addressBase?.isNotEmpty == true &&
+          posting.bcode?.isNotEmpty == true &&
+          posting.sigunguCode?.isNotEmpty == true &&
+          posting.sido?.isNotEmpty == true &&
+          posting.sigungu?.isNotEmpty == true) {
+        _selectedAddress = AddressSuggestion(
+          roadAddress: posting.addressBase!,
+          jibunAddress: '',
+          zipCode: '',
+          bcode: posting.bcode!,
+          sigunguCode: posting.sigunguCode!,
+          sido: posting.sido!,
+          sigungu: posting.sigungu!,
+        );
+      }
+    }
     _locationController.addListener(_onLocationEdited);
   }
 
@@ -236,14 +267,19 @@ class _JobPostingFormPageState extends State<JobPostingFormPage> {
 
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => JobPostingReviewPage(draft: draft),
+        builder: (_) => JobPostingReviewPage(
+          draft: draft,
+          postingId: widget.initialPosting?.id,
+        ),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('공고 등록')),
+    appBar: AppBar(
+      title: Text(widget.initialPosting == null ? '공고 등록' : '공고 수정'),
+    ),
     body: SafeArea(
       child: Form(
         key: _formKey,
@@ -381,7 +417,11 @@ class _JobPostingFormPageState extends State<JobPostingFormPage> {
               validator: validateOptionalTrustScore,
             ),
             const SizedBox(height: 28),
-            FilledButton(onPressed: _submit, child: const Text('확인 화면으로')),
+            FilledButton(
+              key: const Key('employer-form-submit'),
+              onPressed: _submit,
+              child: Text(widget.initialPosting == null ? '공고 등록' : '공고 수정'),
+            ),
           ],
         ),
       ),

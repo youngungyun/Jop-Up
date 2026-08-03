@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -10,8 +8,7 @@ import 'models/job.dart';
 import 'providers/job_providers.dart';
 import 'widgets/job_card.dart';
 
-/// 떠 있는 음성 검색 버튼을 테스트에서 찾기 위한 키.
-/// 버튼에 글자가 없어 문구로는 집을 수 없다.
+/// 음성 검색 버튼을 테스트에서 찾기 위한 키.
 const voiceSearchButtonKey = ValueKey('home-voice-search');
 
 class HomePage extends ConsumerWidget {
@@ -22,111 +19,108 @@ class HomePage extends ConsumerWidget {
     final selectedFilter = ref.watch(jobFilterProvider);
     final jobsState = ref.watch(jobListProvider);
 
-    // 홈은 공고 목록만 보여준다. 인사말·지역·오늘 일정 카드를 두면 첫 화면이
-    // 전부 그것들로 차서 정작 공고를 보려면 두 번 스크롤해야 했다.
-    // 음성 검색은 목록을 밀어내지 않도록 목록 위에 떠 있는 버튼으로 뺐다.
-    return LayoutBuilder(
-      builder: (context, constraints) => Stack(
+    // 목록을 아래로 당기면 서버에서 다시 조회한다.
+    // 다른 사용자가 공고를 올리거나 취소해도 화면이 낡은 채로 남지 않도록.
+    return RefreshIndicator(
+      onRefresh: () => ref.read(jobListProvider.notifier).refresh(),
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: AppSizing.pagePadding,
         children: [
-          // 목록을 아래로 당기면 서버에서 다시 조회한다.
-          // 다른 사용자가 공고를 올리거나 취소해도 화면이 낡은 채로 남지 않도록.
-          RefreshIndicator(
-            onRefresh: () => ref.read(jobListProvider.notifier).refresh(),
-            child: ListView(
-              // 내용이 짧아도 당길 수 있도록.
-              physics: const AlwaysScrollableScrollPhysics(),
-              // 아래 여백은 떠 있는 음성 버튼이 마지막 카드를 가리지 않을 만큼.
-              padding: AppSizing.pagePaddingFloating,
-              children: [
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: JobFilter.values
-                        .map(
-                          (filter) => Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: ChoiceChip(
-                              label: Text(filter.label),
-                              selected: selectedFilter == filter,
-                              backgroundColor: paper,
-                              selectedColor: blueSoft,
-                              labelStyle: const TextStyle(
-                                color: ink,
-                                fontWeight: FontWeight.w700,
-                              ),
-                              side: BorderSide(
-                                color: selectedFilter == filter
-                                    ? blue
-                                    : const Color(0xFFC5C6D0),
-                              ),
-                              showCheckmark: false,
-                              visualDensity: VisualDensity.compact,
-                              onSelected: (_) => ref
-                                  .read(jobFilterProvider.notifier)
-                                  .select(filter),
-                            ),
-                          ),
-                        )
-                        .toList(),
-                  ),
-                ),
-                const SizedBox(height: AppSizing.itemGap),
-                ...jobsState.when(
-                  data: (jobs) => jobs.isEmpty
-                      ? [
-                          _EmptyJobs(
-                            isFiltered: selectedFilter != JobFilter.all,
-                            onResetFilter: () => ref
-                                .read(jobFilterProvider.notifier)
-                                .select(JobFilter.all),
-                            onRegisterInterestDistrict: () =>
-                                Navigator.pushNamed(
-                                  context,
-                                  AppRoutes.profileInterestDistricts,
-                                ),
-                          ),
-                        ]
-                      : [
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 10),
-                            child: Text(
-                              '${jobs.length}개의 일자리를 찾았어요',
-                              style: const TextStyle(
-                                color: muted,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                          ...jobs.map(
-                            (job) => Padding(
-                              padding: const EdgeInsets.only(
-                                bottom: AppSizing.itemGap,
-                              ),
-                              child: JobCard(
-                                job: job,
-                                onTap: () => showJobSheet(context, job),
-                              ),
-                            ),
-                          ),
-                        ],
-                  loading: () => const [_JobsLoading()],
-                  error: (error, stackTrace) => [
-                    _JobsError(
-                      onRetry: () => ref.read(jobListProvider.notifier).retry(),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: JobFilter.values
+                  .map(
+                    (filter) => Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(filter.label),
+                        selected: selectedFilter == filter,
+                        backgroundColor: paper,
+                        selectedColor: blueSoft,
+                        labelStyle: const TextStyle(
+                          color: ink,
+                          fontWeight: FontWeight.w700,
+                        ),
+                        side: BorderSide(
+                          color: selectedFilter == filter
+                              ? blue
+                              : const Color(0xFFC5C6D0),
+                        ),
+                        showCheckmark: false,
+                        visualDensity: VisualDensity.compact,
+                        onSelected: (_) =>
+                            ref.read(jobFilterProvider.notifier).select(filter),
+                      ),
                     ),
-                  ],
-                ),
-              ],
+                  )
+                  .toList(),
             ),
           ),
-          _DraggableVoiceButton(
-            area: Size(constraints.maxWidth, constraints.maxHeight),
-            onPressed: () => showVoiceSheet(
-              context,
-              () => ref
-                  .read(jobFilterProvider.notifier)
-                  .select(JobFilter.available),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Semantics(
+              button: true,
+              label: '말로 일자리 찾아보기',
+              child: FilledButton.tonalIcon(
+                key: voiceSearchButtonKey,
+                onPressed: () => showVoiceSheet(
+                  context,
+                  () => ref
+                      .read(jobFilterProvider.notifier)
+                      .select(JobFilter.available),
+                ),
+                icon: const Icon(Icons.mic_outlined),
+                label: const Text('말로 찾기'),
+              ),
             ),
+          ),
+          const SizedBox(height: AppSizing.itemGap),
+          ...jobsState.when(
+            data: (jobs) => jobs.isEmpty
+                ? [
+                    _EmptyJobs(
+                      isFiltered: selectedFilter != JobFilter.all,
+                      onResetFilter: () => ref
+                          .read(jobFilterProvider.notifier)
+                          .select(JobFilter.all),
+                      onRegisterInterestDistrict: () => Navigator.pushNamed(
+                        context,
+                        AppRoutes.profileInterestDistricts,
+                      ),
+                    ),
+                  ]
+                : [
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Text(
+                        '${jobs.length}개의 일자리를 찾았어요',
+                        style: const TextStyle(
+                          color: muted,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    ...jobs.map(
+                      (job) => Padding(
+                        padding: const EdgeInsets.only(
+                          bottom: AppSizing.itemGap,
+                        ),
+                        child: JobCard(
+                          job: job,
+                          onTap: () => showJobSheet(context, job.id),
+                        ),
+                      ),
+                    ),
+                  ],
+            loading: () => const [_JobsLoading()],
+            error: (error, stackTrace) => [
+              _JobsError(
+                onRetry: () => ref.read(jobListProvider.notifier).retry(),
+              ),
+            ],
           ),
         ],
       ),
@@ -236,75 +230,4 @@ class _JobsError extends StatelessWidget {
       ],
     ),
   );
-}
-
-/// 목록 위에 떠 있는 음성 검색 버튼.
-///
-/// 어디에 고정하든 공고 카드 일부를 가리게 되므로, 사용자가 직접 끌어서
-/// 비켜 놓을 수 있게 했다.
-class _DraggableVoiceButton extends StatefulWidget {
-  const _DraggableVoiceButton({required this.area, required this.onPressed});
-
-  /// 버튼이 움직일 수 있는 범위(홈 화면 크기).
-  final Size area;
-  final VoidCallback onPressed;
-
-  @override
-  State<_DraggableVoiceButton> createState() => _DraggableVoiceButtonState();
-}
-
-class _DraggableVoiceButtonState extends State<_DraggableVoiceButton> {
-  static const _diameter = 64.0;
-  static const _margin = 20.0;
-
-  /// null이면 아직 사용자가 옮기지 않았다는 뜻이라 기본 위치(우하단)에 둔다.
-  Offset? _position;
-
-  @override
-  Widget build(BuildContext context) {
-    // 화면이 좁아지거나 회전해도 버튼이 밖으로 나가지 않도록 매번 다시 가둔다.
-    final maxX = math.max(_margin, widget.area.width - _diameter - _margin);
-    final maxY = math.max(_margin, widget.area.height - _diameter - _margin);
-    final position = _clamp(_position ?? Offset(maxX, maxY), maxX, maxY);
-
-    return Positioned(
-      left: position.dx,
-      top: position.dy,
-      child: Semantics(
-        button: true,
-        label: '말로 일자리 찾아보기',
-        child: GestureDetector(
-          key: voiceSearchButtonKey,
-          // 버튼이 포인터를 삼켜야 드래그가 뒤쪽 목록 스크롤로 새지 않는다.
-          behavior: HitTestBehavior.opaque,
-          // 한 프레임에 이동 이벤트가 여러 번 올 수 있다. build가 계산한
-          // position에 더하면 그 프레임의 마지막 delta만 남으므로,
-          // 반드시 직전 상태값에 누적한다.
-          onPanUpdate: (details) => setState(() {
-            final current = _position ?? Offset(maxX, maxY);
-            _position = _clamp(current + details.delta, maxX, maxY);
-          }),
-          child: Material(
-            color: const Color(0xFFA53B2A),
-            shape: const CircleBorder(),
-            elevation: 6,
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: widget.onPressed,
-              child: const SizedBox(
-                width: _diameter,
-                height: _diameter,
-                child: Center(
-                  child: Icon(Icons.mic, color: Colors.white, size: 30),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Offset _clamp(Offset value, double maxX, double maxY) =>
-      Offset(value.dx.clamp(_margin, maxX), value.dy.clamp(_margin, maxY));
 }

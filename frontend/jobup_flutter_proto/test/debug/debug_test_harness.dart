@@ -10,6 +10,7 @@ import 'package:jobup_flutter_proto/src/features/employer/providers/employer_job
 import 'package:jobup_flutter_proto/src/features/jobs/data/mock_job_application_repository.dart';
 import 'package:jobup_flutter_proto/src/features/jobs/data/mock_job_repository.dart';
 import 'package:jobup_flutter_proto/src/features/jobs/data/mock_waitlist_preview_repository.dart';
+import 'package:jobup_flutter_proto/src/features/jobs/data/waitlist_preview_repository.dart';
 import 'package:jobup_flutter_proto/src/features/jobs/providers/job_application_providers.dart';
 import 'package:jobup_flutter_proto/src/features/jobs/providers/job_providers.dart';
 import 'package:jobup_flutter_proto/src/features/jobs/providers/waitlist_preview_providers.dart';
@@ -30,6 +31,7 @@ Future<void> pumpDebugApp(
   Size logicalSize = const Size(390, 844),
   ProviderScope Function(ProviderScope baseScope)? buildScope,
   bool isNewMember = false,
+  WaitlistPreviewRepository? waitlistRepository,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = logicalSize;
@@ -53,7 +55,7 @@ Future<void> pumpDebugApp(
         const MockJobApplicationRepository(),
       ),
       waitlistPreviewRepositoryProvider.overrideWithValue(
-        MockWaitlistPreviewRepository(),
+        waitlistRepository ?? MockWaitlistPreviewRepository(),
       ),
       scheduleRepositoryProvider.overrideWithValue(
         const MockScheduleRepository(),

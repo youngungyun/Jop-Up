@@ -1,4 +1,5 @@
 import '../../../core/network/api_client.dart';
+import '../../../shared/server_time.dart';
 import '../models/waitlist_preview.dart';
 import 'waitlist_preview_repository.dart';
 
@@ -31,6 +32,9 @@ class HttpWaitlistPreviewRepository implements WaitlistPreviewRepository {
         .map(
           (json) => WaitlistPreview(
             id: '${json['applicationId']}',
+            jobPostId: json['jobPostId'] == null
+                ? null
+                : '${json['jobPostId']}',
             jobTitle: json['jobTitle'] as String? ?? '',
             position: (json['position'] as num?)?.toInt() ?? 0,
             recruitCount: (json['recruitCount'] as num?)?.toInt() ?? 1,
@@ -40,6 +44,7 @@ class HttpWaitlistPreviewRepository implements WaitlistPreviewRepository {
             status: json['status'] == 'OFFERED'
                 ? WaitlistPreviewStatus.offerAvailable
                 : WaitlistPreviewStatus.waiting,
+            offerExpiresAt: parseKoreaLocalDateTime(json['offerExpiresAt']),
           ),
         )
         .toList(growable: false);
@@ -48,5 +53,10 @@ class HttpWaitlistPreviewRepository implements WaitlistPreviewRepository {
   @override
   Future<void> acceptOffer(String id) async {
     await apiClient.post('/api/applications/$id/accept');
+  }
+
+  @override
+  Future<void> rejectOffer(String id) async {
+    await apiClient.post('/api/applications/$id/reject');
   }
 }

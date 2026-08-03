@@ -99,6 +99,13 @@ class JobPosting {
     required this.payAmount,
     required this.capacity,
     required this.status,
+    this.applicationDeadline,
+    this.addressBase,
+    this.addressDetail,
+    this.bcode,
+    this.sigunguCode,
+    this.sido,
+    this.sigungu,
     this.requiredQualification,
     this.minTrustScore,
     this.confirmedApplicants = const [],
@@ -115,6 +122,13 @@ class JobPosting {
   final int payAmount;
   final int capacity;
   final JobPostingStatus status;
+  final DateTime? applicationDeadline;
+  final String? addressBase;
+  final String? addressDetail;
+  final String? bcode;
+  final String? sigunguCode;
+  final String? sido;
+  final String? sigungu;
   final String? requiredQualification;
   final int? minTrustScore;
   final List<ConfirmedApplicant> confirmedApplicants;
@@ -130,6 +144,14 @@ class JobPosting {
 
   String get workTimeRangeLabel => _formatWorkRange(workStartAt, workEndAt);
 
+  bool get canEdit =>
+      status.isRecruiting &&
+      applicationDeadline != null &&
+      addressBase?.isNotEmpty == true &&
+      sigunguCode?.isNotEmpty == true &&
+      sido?.isNotEmpty == true &&
+      sigungu?.isNotEmpty == true;
+
   JobPosting copyWith({
     JobPostingStatus? status,
     List<ConfirmedApplicant>? confirmedApplicants,
@@ -144,6 +166,13 @@ class JobPosting {
     payAmount: payAmount,
     capacity: capacity,
     status: status ?? this.status,
+    applicationDeadline: applicationDeadline,
+    addressBase: addressBase,
+    addressDetail: addressDetail,
+    bcode: bcode,
+    sigunguCode: sigunguCode,
+    sido: sido,
+    sigungu: sigungu,
     requiredQualification: requiredQualification,
     minTrustScore: minTrustScore,
     confirmedApplicants: confirmedApplicants ?? this.confirmedApplicants,

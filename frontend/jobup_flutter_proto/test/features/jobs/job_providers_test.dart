@@ -47,6 +47,9 @@ class _RecordingJobRepository implements JobRepository {
   final _delegate = const MockJobRepository();
 
   @override
+  Future<Job> getJob(String id) => _delegate.getJob(id);
+
+  @override
   Future<List<Job>> getJobs({JobFilter filter = JobFilter.all}) {
     requestedFilters.add(filter);
     return _delegate.getJobs(filter: filter);
@@ -54,6 +57,11 @@ class _RecordingJobRepository implements JobRepository {
 }
 
 class _FailingJobRepository implements JobRepository {
+  @override
+  Future<Job> getJob(String id) {
+    throw StateError('공고 상세 조회 실패');
+  }
+
   @override
   Future<List<Job>> getJobs({JobFilter filter = JobFilter.all}) {
     throw StateError('공고 조회 실패');
