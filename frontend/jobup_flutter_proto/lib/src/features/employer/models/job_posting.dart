@@ -102,8 +102,8 @@ class JobPosting {
     this.requiredQualification,
     this.minTrustScore,
     this.confirmedApplicants = const [],
-    int? confirmedCount,
-  }) : _confirmedCount = confirmedCount;
+    this._confirmedCount,
+  });
 
   final String id;
   final String title;
