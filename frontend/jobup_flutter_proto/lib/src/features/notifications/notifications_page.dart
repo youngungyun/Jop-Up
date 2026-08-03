@@ -85,7 +85,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
               }
               return [
                 for (final notification in value.notifications) ...[
-                  _notificationCard(notification),
+                  _dismissibleNotification(notification),
                   const SizedBox(height: 12),
                 ],
               ];
@@ -94,6 +94,24 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
         ],
       ),
     );
+  }
+
+  Widget _dismissibleNotification(AppNotification notification) {
+    return Dismissible(
+      key: ValueKey('notification-${notification.id}'),
+      direction: DismissDirection.horizontal,
+      background: const _DismissBackground(alignment: Alignment.centerLeft),
+      secondaryBackground: const _DismissBackground(
+        alignment: Alignment.centerRight,
+      ),
+      onDismissed: (_) => _dismissNotification(notification.id),
+      child: _notificationCard(notification),
+    );
+  }
+
+  void _dismissNotification(int notificationId) {
+    _waitlistResponses.remove(notificationId);
+    ref.read(notificationsProvider.notifier).dismiss(notificationId);
   }
 
   Widget _notificationCard(AppNotification notification) {
@@ -106,6 +124,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
             .contains(notification.id),
         allowLocalResponse: !ref.watch(notificationsEnabledProvider),
         onOpen: () => _openNotification(notification),
+        onDismiss: () => _dismissNotification(notification.id),
         onRespond: (response) async {
           if (notification.isExpired) return;
           final usesLocalResponse = !ref.read(notificationsEnabledProvider);
@@ -146,6 +165,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
         type: _label(notification.type),
         title: notification.title,
         text: notification.body,
+        onDismiss: () => _dismissNotification(notification.id),
       ),
     );
   }
@@ -218,6 +238,7 @@ class _SuccessionOfferCard extends StatefulWidget {
     required this.onRespond,
     required this.allowLocalResponse,
     required this.onOpen,
+    required this.onDismiss,
   });
 
   final AppNotification notification;
@@ -226,6 +247,7 @@ class _SuccessionOfferCard extends StatefulWidget {
   final Future<void> Function(WaitlistResponse) onRespond;
   final bool allowLocalResponse;
   final VoidCallback onOpen;
+  final VoidCallback onDismiss;
 
   @override
   State<_SuccessionOfferCard> createState() => _SuccessionOfferCardState();
@@ -291,22 +313,29 @@ class _SuccessionOfferCardState extends State<_SuccessionOfferCard> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    accepted
-                        ? '참여 확정'
-                        : expired
-                        ? '신청 마감'
-                        : '대기 신청',
-                    style: TextStyle(
-                      color: accent,
-                      fontWeight: FontWeight.w800,
+                  Expanded(
+                    child: Text(
+                      accepted
+                          ? '참여 확정'
+                          : expired
+                          ? '신청 마감'
+                          : '대기 신청',
+                      style: TextStyle(
+                        color: accent,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
                   Text(
                     _relativeTime(notification.createdAt),
                     style: const TextStyle(fontSize: 12),
+                  ),
+                  IconButton(
+                    onPressed: widget.onDismiss,
+                    icon: const Icon(Icons.close),
+                    tooltip: '${notification.title} 알림 닫기',
+                    visualDensity: VisualDensity.compact,
                   ),
                 ],
               ),
@@ -357,6 +386,28 @@ class _SuccessionOfferCardState extends State<_SuccessionOfferCard> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _DismissBackground extends StatelessWidget {
+  const _DismissBackground({required this.alignment});
+
+  final Alignment alignment;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      alignment: alignment,
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.errorContainer,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Icon(
+        Icons.delete_outline,
+        color: Theme.of(context).colorScheme.onErrorContainer,
       ),
     );
   }

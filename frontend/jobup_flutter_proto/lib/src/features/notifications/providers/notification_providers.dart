@@ -140,18 +140,26 @@ class ForegroundNotificationController extends Notifier<AppNotification?> {
 }
 
 class NotificationsController extends AsyncNotifier<NotificationInbox> {
+  final Set<int> _dismissedNotificationIds = {};
+
   @override
-  Future<NotificationInbox> build() {
-    return ref.watch(notificationRepositoryProvider).getNotifications();
+  Future<NotificationInbox> build() async {
+    final inbox = await ref
+        .watch(notificationRepositoryProvider)
+        .getNotifications();
+    return _withoutDismissed(inbox);
   }
 
   Future<void> refresh() async {
     state = await AsyncValue.guard(
-      ref.read(notificationRepositoryProvider).getNotifications,
+      () async => _withoutDismissed(
+        await ref.read(notificationRepositoryProvider).getNotifications(),
+      ),
     );
   }
 
   void receive(AppNotification notification) {
+    if (_dismissedNotificationIds.contains(notification.id)) return;
     state = state.whenData((inbox) {
       final previous = inbox.notifications
           .where((item) => item.id == notification.id)
@@ -166,6 +174,32 @@ class NotificationsController extends AsyncNotifier<NotificationInbox> {
         unreadCount: addsUnread ? inbox.unreadCount + 1 : inbox.unreadCount,
       );
     });
+  }
+
+  void dismiss(int notificationId) {
+    _dismissedNotificationIds.add(notificationId);
+    var shouldMarkRead = false;
+    state = state.whenData((inbox) {
+      shouldMarkRead = inbox.notifications.any(
+        (item) => item.id == notificationId && !item.isRead,
+      );
+      return NotificationInbox(
+        notifications: inbox.notifications
+            .where((item) => item.id != notificationId)
+            .toList(),
+        unreadCount: shouldMarkRead
+            ? (inbox.unreadCount - 1).clamp(0, inbox.unreadCount)
+            : inbox.unreadCount,
+      );
+    });
+    if (shouldMarkRead) {
+      unawaited(
+        ref
+            .read(notificationRepositoryProvider)
+            .markRead(notificationId)
+            .catchError((_) {}),
+      );
+    }
   }
 
   Future<void> markRead(int notificationId) async {
@@ -198,6 +232,16 @@ class NotificationsController extends AsyncNotifier<NotificationInbox> {
             .toList(),
         unreadCount: 0,
       ),
+    );
+  }
+
+  NotificationInbox _withoutDismissed(NotificationInbox inbox) {
+    final visibleNotifications = inbox.notifications
+        .where((item) => !_dismissedNotificationIds.contains(item.id))
+        .toList();
+    return NotificationInbox(
+      notifications: visibleNotifications,
+      unreadCount: visibleNotifications.where((item) => !item.isRead).length,
     );
   }
 }

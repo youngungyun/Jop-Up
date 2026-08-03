@@ -52,6 +52,33 @@ void main() {
     expect(find.text(WaitlistResponse.declined.message), findsOneWidget);
   });
 
+  testWidgets('우상단 닫기 버튼으로 알림을 목록에서 제거한다', (tester) async {
+    await tester.pumpWidget(testApp());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('신청 가능해요 알림 닫기'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('신청 가능해요'), findsNothing);
+    expect(find.text('근무 공고가 취소되었어요'), findsOneWidget);
+    expect(find.text('새 알림 1개가 있어요.'), findsOneWidget);
+  });
+
+  testWidgets('알림을 옆으로 밀어 목록에서 제거한다', (tester) async {
+    await tester.pumpWidget(testApp());
+    await tester.pumpAndSettle();
+
+    await tester.drag(
+      find.byKey(const ValueKey('notification-2')),
+      const Offset(-500, 0),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('근무 공고가 취소되었어요'), findsNothing);
+    expect(find.text('신청 가능해요'), findsOneWidget);
+    expect(find.text('새 알림 1개가 있어요.'), findsOneWidget);
+  });
+
   testWidgets('신청 가능 시간이 지나면 만료 문구를 표시하고 응답을 막는다', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
