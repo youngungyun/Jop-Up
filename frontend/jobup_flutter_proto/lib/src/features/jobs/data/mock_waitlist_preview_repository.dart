@@ -70,6 +70,17 @@ class MockWaitlistPreviewRepository implements WaitlistPreviewRepository {
     }
     entry.accepted = true;
   }
+
+  @override
+  Future<void> cancelWaitlist(String id) async {
+    // 대기중이든 수락 가능이든 스스로 대기열에서 빠진다. 목록에서 사라지도록
+    // 처리(수락 완료와 같은 방식으로 목록에서 제외한다).
+    final entry = _entries.where((candidate) => candidate.id == id).firstOrNull;
+    if (entry == null) {
+      throw StateError('취소할 대기 신청을 찾지 못했습니다.');
+    }
+    entry.accepted = true;
+  }
 }
 
 class _MockEntry {

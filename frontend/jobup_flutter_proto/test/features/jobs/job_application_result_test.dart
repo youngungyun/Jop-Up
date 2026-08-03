@@ -171,7 +171,8 @@ Future<void> _openApplication(
   await tester.pumpAndSettle();
 
   // 상세 바텀시트가 길어 신청 버튼이 접힘선 아래에 있을 수 있다.
-  final applyButton = find.widgetWithText(FilledButton, '일 신청하기');
+  // 목록 카드에도 같은 '일 신청하기' 버튼이 있으므로, 트리상 마지막(= 시트)을 집는다.
+  final applyButton = find.widgetWithText(FilledButton, '일 신청하기').last;
   await tester.ensureVisible(applyButton);
   await tester.pumpAndSettle();
   await tester.tap(applyButton);
@@ -192,6 +193,9 @@ class _CountingWaitlistRepository implements WaitlistPreviewRepository {
 
   @override
   Future<void> rejectOffer(String id) async {}
+
+  @override
+  Future<void> cancelWaitlist(String id) async {}
 }
 
 class _ResultApplicationRepository implements JobApplicationRepository {

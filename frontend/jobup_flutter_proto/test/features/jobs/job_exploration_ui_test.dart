@@ -41,6 +41,7 @@ void main() {
     expect(find.text('정원 4명 · 1자리 남음'), findsOneWidget);
     expect(find.text('특별한 자격 조건이 없어요'), findsOneWidget);
     expect(find.text('하남물류센터\n연락처 인증 완료'), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, '일 신청하기'), findsOneWidget);
+    // 목록 카드에도 같은 신청 버튼이 있으므로 시트 포함 하나 이상 존재한다.
+    expect(find.widgetWithText(FilledButton, '일 신청하기'), findsWidgets);
   });
 }
