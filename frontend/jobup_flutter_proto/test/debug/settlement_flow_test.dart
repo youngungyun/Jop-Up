@@ -13,7 +13,7 @@ void main() {
     });
 
     expect(find.text('정산 내역'), findsOneWidget);
-    expect(find.text('지금까지 받은 돈'), findsOneWidget);
+    expect(find.text('최근 정산 내역 합계'), findsOneWidget);
     expect(find.text('486,000원'), findsOneWidget);
 
     await debugStep(tester, '정산 내역 한 건 상세 열기', () async {

@@ -7,5 +7,5 @@ import java.util.List;
 
 public interface CertificationRepository extends JpaRepository<Certification, Long> {
 
-    List<Certification> findAll();
+    List<Certification> findAllByOrderByNameAsc();
 }
