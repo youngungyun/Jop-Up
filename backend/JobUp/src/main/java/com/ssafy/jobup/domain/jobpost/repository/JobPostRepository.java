@@ -61,6 +61,18 @@ public interface JobPostRepository extends JpaRepository<JobPost, Long> {
             """)
     int releaseSeat(@Param("jobPostId") Long jobPostId);
 
+    /** 미충원 경고 대상 — OPEN이고 마감이 :until 안으로 다가왔는데 정원 미달, 아직 미경고. */
+    @Query("""
+            SELECT jp FROM JobPost jp
+             WHERE jp.status = com.ssafy.jobup.domain.jobpost.entity.JobPostStatus.OPEN
+               AND jp.applicationDeadline > :now
+               AND jp.applicationDeadline <= :until
+               AND jp.filledCount < jp.recruitCount
+               AND jp.unfilledWarnedAt IS NULL
+            """)
+    List<JobPost> findUnfilledWarningTargets(
+            @Param("now") LocalDateTime now, @Param("until") LocalDateTime until);
+
     /**
      * 모집 마감기한이 지난 OPEN 공고를 일괄 마감한다(자동 마감).
      * <p>
