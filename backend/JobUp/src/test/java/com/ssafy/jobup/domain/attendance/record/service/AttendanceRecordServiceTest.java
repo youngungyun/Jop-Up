@@ -8,6 +8,7 @@ import com.ssafy.jobup.domain.attendance.record.entity.AttendanceStatus;
 import com.ssafy.jobup.domain.attendance.record.repository.AttendanceRecordRepository;
 import com.ssafy.jobup.domain.attendance.support.AttendanceFixtures;
 import com.ssafy.jobup.domain.jobpost.entity.JobPost;
+import com.ssafy.jobup.domain.jobpost.repository.JobPostRepository;
 import com.ssafy.jobup.domain.member.entity.Member;
 import com.ssafy.jobup.domain.member.repository.MemberRepository;
 import org.junit.jupiter.api.DisplayName;
@@ -20,12 +21,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
-import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.doThrow;
@@ -49,32 +48,52 @@ class AttendanceRecordServiceTest {
     @Mock
     private AttendanceTimeValidator timeValidator;
 
+    @Mock
+    private JobPostRepository jobPostRepository;
+
     private final Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
 
     private AttendanceRecordService service() {
-        return new AttendanceRecordService(recordRepository, memberRepository, clock, timeValidator);
+        return new AttendanceRecordService(
+                recordRepository, memberRepository, clock, timeValidator, jobPostRepository);
     }
 
     @Test
-    @DisplayName("saveAttendanceRecords - 각 근로자 ID를 참조로 변환해 공고와 함께 레코드를 저장한다")
-    void saveAttendanceRecords_savesOneRecordPerWorker() {
+    @DisplayName("saveAttendanceRecords - 근로자·공고 참조로 NOT_STARTED 레코드를 저장한다")
+    void saveAttendanceRecords_savesRecordForWorker() {
         JobPost jobPost = AttendanceFixtures.jobPost(JOB_POST_ID, EMPLOYER_ID);
-        Member worker1 = AttendanceFixtures.member(WORKER_ID);
-        Member worker2 = AttendanceFixtures.member(200L);
-        given(memberRepository.getReferenceById(WORKER_ID)).willReturn(worker1);
-        given(memberRepository.getReferenceById(200L)).willReturn(worker2);
+        Member worker = AttendanceFixtures.member(WORKER_ID);
+        given(recordRepository.existsByWorkerIdAndJobPostId(WORKER_ID, JOB_POST_ID)).willReturn(false);
+        given(memberRepository.getReferenceById(WORKER_ID)).willReturn(worker);
+        given(jobPostRepository.getReferenceById(JOB_POST_ID)).willReturn(jobPost);
 
-        service().saveAttendanceRecords(jobPost, List.of(WORKER_ID, 200L));
+        service().saveAttendanceRecords(WORKER_ID, JOB_POST_ID);
 
-        ArgumentCaptor<List<AttendanceRecord>> captor = ArgumentCaptor.forClass(List.class);
-        verify(recordRepository).saveAll(captor.capture());
-        List<AttendanceRecord> saved = captor.getValue();
-        assertThat(saved)
-                .extracting(AttendanceRecord::getJobPost, AttendanceRecord::getWorker, AttendanceRecord::getStatus)
-                .containsExactly(
-                        tuple(jobPost, worker1, AttendanceStatus.NOT_STARTED),
-                        tuple(jobPost, worker2, AttendanceStatus.NOT_STARTED)
-                );
+        ArgumentCaptor<AttendanceRecord> captor = ArgumentCaptor.forClass(AttendanceRecord.class);
+        verify(recordRepository).save(captor.capture());
+        AttendanceRecord saved = captor.getValue();
+        assertThat(saved.getJobPost()).isEqualTo(jobPost);
+        assertThat(saved.getWorker()).isEqualTo(worker);
+        assertThat(saved.getStatus()).isEqualTo(AttendanceStatus.NOT_STARTED);
+    }
+
+    @Test
+    @DisplayName("saveAttendanceRecords - 이미 레코드가 있으면 저장하지 않는다 (취소 후 재신청 대비 멱등)")
+    void saveAttendanceRecords_alreadyExists_doesNotSave() {
+        given(recordRepository.existsByWorkerIdAndJobPostId(WORKER_ID, JOB_POST_ID)).willReturn(true);
+
+        service().saveAttendanceRecords(WORKER_ID, JOB_POST_ID);
+
+        verify(recordRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("deleteAttendanceRecord - 아직 시작 안 한 레코드만 삭제한다 (진행·완료·노쇼 기록은 보존)")
+    void deleteAttendanceRecord_deletesOnlyNotStartedRecord() {
+        service().deleteAttendanceRecord(WORKER_ID, JOB_POST_ID);
+
+        verify(recordRepository).deleteByWorkerIdAndJobPostIdAndStatus(
+                WORKER_ID, JOB_POST_ID, AttendanceStatus.NOT_STARTED);
     }
 
     @Test

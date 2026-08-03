@@ -9,6 +9,7 @@ import com.ssafy.jobup.domain.application.entity.ApplicationStatus;
 import com.ssafy.jobup.domain.application.exception.ApplyNotAllowedException;
 import com.ssafy.jobup.domain.application.exception.OfferNotAcceptableException;
 import com.ssafy.jobup.domain.application.repository.ApplicationRepository;
+import com.ssafy.jobup.domain.attendance.record.service.AttendanceRecordService;
 import com.ssafy.jobup.domain.jobpost.entity.JobPost;
 import com.ssafy.jobup.domain.jobpost.entity.JobPostStatus;
 import com.ssafy.jobup.domain.jobpost.repository.JobPostRepository;
@@ -28,6 +29,7 @@ public class ApplicationService {
     private final ApplicationRepository applicationRepository;
     private final JobPostRepository jobPostRepository;
     private final SuccessionService successionService;
+    private final AttendanceRecordService recordService;
 
     @Transactional
     public ApplicationResponse apply(ApplicationCreateRequest req) {
@@ -70,6 +72,11 @@ public class ApplicationService {
                     .build());
         }
 
+        // 출근 기록 엔티티 저장
+        if (decided == ApplicationStatus.CONFIRMED) {
+            recordService.saveAttendanceRecords(req.memberId(), req.jobPostId());
+        }
+
         // ⑤ 응답 — 대기면 대기번호(내 앞 WAITING 수 + 1) 계산
         return toResponse(application);
     }
@@ -90,6 +97,9 @@ public class ApplicationService {
             // 자리(예약 포함)를 쥔 채 취소 → 릴레이로 이관. cancel() 변경분은 릴레이 내 벌크의 flush가 먼저 밀어냄
             successionService.relayVacancy(application.getJobPostId(), now);
         }
+        // 근무 기록 엔티티 삭제
+        recordService.deleteAttendanceRecord(application.getMemberId(), application.getJobPostId());
+
         return toResponse(application);
     }
 
@@ -103,6 +113,10 @@ public class ApplicationService {
         if (accepted == 0 && application.getStatus() != ApplicationStatus.CONFIRMED) {
             throw new OfferNotAcceptableException();
         }
+
+        // 출근 기록 엔티티 저장
+        recordService.saveAttendanceRecords(application.getMemberId(), application.getJobPostId());
+
         return toResponse(application);
     }
 

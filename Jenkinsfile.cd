@@ -1,4 +1,4 @@
-// JobUp dev CD: backend -> ECR/ECS, Android -> signed APK/Firebase App Distribution.
+// JobUp dev CD: backend -> ECR/ECS, Android -> signed APK/S3/CloudFront.
 // This file must be used only by an SCM job pinned to the dev branch.
 
 pipeline {
@@ -14,7 +14,7 @@ pipeline {
         booleanParam(
             name: 'DISTRIBUTE_MOBILE',
             defaultValue: true,
-            description: 'Upload the signed APK to Firebase App Distribution.'
+            description: 'Upload the signed APK to private S3 storage for public CloudFront delivery.'
         )
     }
 
@@ -102,6 +102,11 @@ pipeline {
 
                         test -s frontend/jobup_flutter_proto/android/app/google-services.json
                     '''
+                    stash(
+                        name: 'firebase-android-config',
+                        includes: 'frontend/jobup_flutter_proto/android/app/google-services.json',
+                        useDefaultExcludes: false,
+                    )
                 }
             }
         }
@@ -188,6 +193,7 @@ pipeline {
             }
             environment { FLUTTER_VERSION = '3.44.6' }
             steps {
+                unstash 'firebase-android-config'
                 withCredentials([
                     file(credentialsId: 'jobup-android-keystore', variable: 'ANDROID_KEYSTORE_PATH'),
                     string(credentialsId: 'jobup-android-keystore-password', variable: 'ANDROID_KEYSTORE_PASSWORD'),
@@ -206,6 +212,7 @@ pipeline {
                         cd frontend/jobup_flutter_proto
                         flutter pub get
                         flutter build apk --release \
+                          --build-number="$BUILD_NUMBER" \
                           --dart-define="API_BASE_URL=${MOBILE_API_BASE_URL}" \
                           --dart-define="KAKAO_NATIVE_APP_KEY=${KAKAO_NATIVE_APP_KEY}"
                     '''
@@ -217,35 +224,100 @@ pipeline {
                         artifacts: 'frontend/jobup_flutter_proto/build/app/outputs/flutter-apk/app-release.apk',
                         fingerprint: true,
                     )
+                    stash(
+                        name: 'signed-android-apk',
+                        includes: 'frontend/jobup_flutter_proto/build/app/outputs/flutter-apk/app-release.apk',
+                        useDefaultExcludes: false,
+                    )
                 }
             }
         }
 
-        stage('Firebase App Distribution') {
+        stage('Publish Android APK') {
             when {
                 beforeAgent true
                 expression { params.DISTRIBUTE_MOBILE }
             }
-            agent {
-                docker {
-                    image 'node:22-bookworm-slim'
-                    args '-u root'
-                }
-            }
+            agent any
             steps {
+                unstash 'signed-android-apk'
                 withCredentials([
-                    file(credentialsId: 'jobup-firebase-service-account', variable: 'GOOGLE_APPLICATION_CREDENTIALS'),
-                    string(credentialsId: 'jobup-firebase-app-id', variable: 'FIREBASE_APP_ID'),
-                    string(credentialsId: 'jobup-firebase-groups', variable: 'FIREBASE_GROUPS'),
+                    usernamePassword(
+                        credentialsId: 'jobup-aws-deployer',
+                        usernameVariable: 'AWS_ACCESS_KEY_ID',
+                        passwordVariable: 'AWS_SECRET_ACCESS_KEY',
+                    ),
                 ]) {
                     sh '''
                         set +x
-                        npm install --global firebase-tools
-                        firebase appdistribution:distribute \
-                          frontend/jobup_flutter_proto/build/app/outputs/flutter-apk/app-release.apk \
-                          --app "$FIREBASE_APP_ID" \
-                          --groups "$FIREBASE_GROUPS" \
-                          --release-notes "dev ${IMAGE_TAG} / Jenkins ${BUILD_NUMBER}"
+                        set -eu
+
+                        APK_PATH='frontend/jobup_flutter_proto/build/app/outputs/flutter-apk/app-release.apk'
+                        test -s "$APK_PATH"
+
+                        aws_cli() {
+                          docker run --rm \
+                            -e AWS_ACCESS_KEY_ID \
+                            -e AWS_SECRET_ACCESS_KEY \
+                            -e AWS_DEFAULT_REGION="$AWS_REGION" \
+                            -e AWS_PAGER="" \
+                            -v "$PWD:/workspace:ro" \
+                            -w /workspace \
+                            "$AWS_CLI_IMAGE" "$@"
+                        }
+
+                        stack_output() {
+                          aws_cli cloudformation describe-stacks \
+                            --stack-name "$CF_STACK" \
+                            --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue | [0]" \
+                            --output text
+                        }
+
+                        APK_BUCKET="$(stack_output MobileApkBucketName)"
+                        DOWNLOAD_BASE_URL="$(stack_output MobileApkDownloadBaseUrl)"
+
+                        for value in "$APK_BUCKET" "$DOWNLOAD_BASE_URL"; do
+                          if [ -z "$value" ] || [ "$value" = None ]; then
+                            echo 'Required mobile APK distribution stack output is missing.' >&2
+                            exit 1
+                          fi
+                        done
+
+                        RELEASE_KEY="releases/jobup-${BUILD_NUMBER}-${IMAGE_TAG}.apk"
+                        LATEST_KEY='latest/jobup.apk'
+
+                        aws_cli s3api put-object \
+                          --bucket "$APK_BUCKET" \
+                          --key "$RELEASE_KEY" \
+                          --body "$APK_PATH" \
+                          --content-type 'application/vnd.android.package-archive' \
+                          --content-disposition 'attachment; filename="jobup.apk"' \
+                          --cache-control 'public,max-age=86400,immutable' >/dev/null
+
+                        aws_cli s3api put-object \
+                          --bucket "$APK_BUCKET" \
+                          --key "$LATEST_KEY" \
+                          --body "$APK_PATH" \
+                          --content-type 'application/vnd.android.package-archive' \
+                          --content-disposition 'attachment; filename="jobup.apk"' \
+                          --cache-control 'no-store,max-age=0' >/dev/null
+
+                        DOWNLOAD_BASE_URL="${DOWNLOAD_BASE_URL%/}"
+                        LATEST_URL="${DOWNLOAD_BASE_URL}/${LATEST_KEY}"
+                        RELEASE_URL="${DOWNLOAD_BASE_URL}/${RELEASE_KEY}"
+
+                        RESPONSE_HEADERS="$(docker run --rm curlimages/curl:8.12.1 \
+                          -fsSI \
+                          --retry 12 \
+                          --retry-delay 5 \
+                          --retry-max-time 120 \
+                          --retry-all-errors \
+                          "$LATEST_URL")"
+                        printf '%s\n' "$RESPONSE_HEADERS" \
+                          | grep -qi '^content-type: application/vnd.android.package-archive'
+
+                        echo "Latest APK download URL: $LATEST_URL"
+                        echo "Versioned APK download URL: $RELEASE_URL"
                     '''
                 }
             }

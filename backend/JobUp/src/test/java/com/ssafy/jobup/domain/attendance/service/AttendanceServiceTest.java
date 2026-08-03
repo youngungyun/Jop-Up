@@ -13,6 +13,7 @@ import com.ssafy.jobup.domain.attendance.support.AttendanceFixtures;
 import com.ssafy.jobup.domain.jobpost.entity.JobPost;
 import com.ssafy.jobup.domain.member.entity.Member;
 import com.ssafy.jobup.domain.settlement.service.SettlementService;
+import com.ssafy.jobup.domain.trust.service.TrustScoreService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -45,6 +46,9 @@ class AttendanceServiceTest {
 
     @Mock
     private SettlementService settlementService;
+
+    @Mock
+    private TrustScoreService trustScoreService;
 
     @InjectMocks
     private AttendanceService attendanceService;
@@ -108,6 +112,42 @@ class AttendanceServiceTest {
 
         assertThat(response.status()).isEqualTo(AttendanceStatus.IN_PROGRESS);
         verify(settlementService, never()).settle(any());
+    }
+
+    @Test
+    @DisplayName("attendance - 이번에 정산됐으면 신뢰 점수를 올린다")
+    void attendance_settledNow_addsTrustScore() {
+        JobPost jobPost = AttendanceFixtures.jobPost(JOB_POST_ID, EMPLOYER_ID);
+        AttendanceCode attendanceCode = AttendanceFixtures.attendanceCode(2L, jobPost, CodeType.CHECK_OUT, "CHECKOUTCODE");
+        Member worker = AttendanceFixtures.member(WORKER_ID);
+        AttendanceRecord record = AttendanceFixtures.attendanceRecord(1L, jobPost, worker);
+        record.checkIn(NOW.minusSeconds(3600));
+        record.checkOut(NOW);
+        given(codeService.getByCode("CHECKOUTCODE")).willReturn(attendanceCode);
+        given(recordService.checkOut(WORKER_ID, JOB_POST_ID)).willReturn(record);
+        given(settlementService.settle(record)).willReturn(true);
+
+        attendanceService.attendance(WORKER_ID, "CHECKOUTCODE");
+
+        verify(trustScoreService).addTrustScore(WORKER_ID);
+    }
+
+    @Test
+    @DisplayName("attendance - 이미 정산된 기록이면 신뢰 점수를 올리지 않는다 (재스캔 중복 상승 방지)")
+    void attendance_alreadySettled_doesNotAddTrustScore() {
+        JobPost jobPost = AttendanceFixtures.jobPost(JOB_POST_ID, EMPLOYER_ID);
+        AttendanceCode attendanceCode = AttendanceFixtures.attendanceCode(2L, jobPost, CodeType.CHECK_OUT, "CHECKOUTCODE");
+        Member worker = AttendanceFixtures.member(WORKER_ID);
+        AttendanceRecord record = AttendanceFixtures.attendanceRecord(1L, jobPost, worker);
+        record.checkIn(NOW.minusSeconds(3600));
+        record.checkOut(NOW);
+        given(codeService.getByCode("CHECKOUTCODE")).willReturn(attendanceCode);
+        given(recordService.checkOut(WORKER_ID, JOB_POST_ID)).willReturn(record);
+        given(settlementService.settle(record)).willReturn(false);
+
+        attendanceService.attendance(WORKER_ID, "CHECKOUTCODE");
+
+        verify(trustScoreService, never()).addTrustScore(any());
     }
 
     @Test
