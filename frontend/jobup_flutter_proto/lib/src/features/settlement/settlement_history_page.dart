@@ -23,12 +23,14 @@ class SettlementHistoryPage extends ConsumerWidget {
       appBar: AppBar(title: const Text('정산 내역')),
       body: SafeArea(
         child: RefreshIndicator(
-          onRefresh: () => ref.read(settlementSummaryProvider.notifier).refresh(),
+          onRefresh: () =>
+              ref.read(settlementSummaryProvider.notifier).refresh(),
           child: summaryState.when(
             data: (summary) => _SettlementList(summary: summary),
             loading: () => _loadingList(),
             error: (error, stackTrace) => _errorList(
-              onRetry: () => ref.read(settlementSummaryProvider.notifier).retry(),
+              onRetry: () =>
+                  ref.read(settlementSummaryProvider.notifier).retry(),
             ),
           ),
         ),
@@ -108,7 +110,7 @@ class _SettlementSummaryCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            '지금까지 받은 돈',
+            '최근 정산 내역 합계',
             style: TextStyle(color: Colors.white70, fontSize: 16),
           ),
           const SizedBox(height: 8),
