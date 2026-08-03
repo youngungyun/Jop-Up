@@ -142,10 +142,10 @@ void main() {
       await tester.pumpAndSettle();
 
       // 바텀시트(공고 상세) 열림 확인
-      expect(find.text('이 일 신청하기'), findsOneWidget);
+      expect(find.text('일 신청하기'), findsOneWidget);
 
       // 신청하기 탭
-      final applyButton = find.widgetWithText(FilledButton, '이 일 신청하기');
+      final applyButton = find.widgetWithText(FilledButton, '일 신청하기');
       await tester.ensureVisible(applyButton);
       await tester.pumpAndSettle();
       await tester.tap(applyButton);

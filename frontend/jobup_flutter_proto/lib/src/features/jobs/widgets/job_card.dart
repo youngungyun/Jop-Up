@@ -19,13 +19,32 @@ class JobCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              '${job.day}  ·  ${job.district}',
-              style: const TextStyle(
-                color: blue,
-                fontSize: 13,
-                fontWeight: FontWeight.w800,
-              ),
+            // 날짜·지역을 왼쪽에, '자세히 보기'를 오른쪽 상단에 둔다.
+            // 시니어가 상세로 가는 길을 눈에 띄는 위치에서 먼저 보게 하고,
+            // 아래는 남은 자리 안내에 집중한다.
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${job.day}  ·  ${job.district}',
+                    style: const TextStyle(
+                      color: blue,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      '자세히 보기',
+                      style: TextStyle(fontSize: 13, color: muted),
+                    ),
+                    Icon(Icons.chevron_right, size: 18, color: muted),
+                  ],
+                ),
+              ],
             ),
             const SizedBox(height: 4),
             Text(job.title, style: Theme.of(context).textTheme.titleMedium),
@@ -55,12 +74,17 @@ class JobCard extends StatelessWidget {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
+                    // 시니어가 남은 자리를 한눈에 읽도록 금액 다음으로 키운다.
+                    // 색으로 급함을 알린다(0자리 파랑·20%↓ 빨강·20%↑ 초록).
                     Text(
                       job.remainingSlotsLabel,
                       style: TextStyle(
-                        color: job.remainingSlots == 1
-                            ? const Color(0xFFA53B2A)
-                            : blue,
+                        color: switch (job.slotUrgency) {
+                          JobSlotUrgency.none => blue,
+                          JobSlotUrgency.scarce => const Color(0xFFA53B2A),
+                          JobSlotUrgency.plenty => const Color(0xFF2E7D32),
+                        },
+                        fontSize: 20,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -85,17 +109,6 @@ class JobCard extends StatelessWidget {
                         ),
                       ),
                     ],
-                    const SizedBox(height: 4),
-                    const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          '자세히 보기',
-                          style: TextStyle(fontSize: 12, color: muted),
-                        ),
-                        Icon(Icons.chevron_right, size: 17, color: muted),
-                      ],
-                    ),
                   ],
                 ),
               ],
