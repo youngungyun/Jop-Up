@@ -12,12 +12,20 @@ import 'package:jobup_flutter_proto/src/features/jobs/providers/job_providers.da
 
 class EmptyJobRepository implements JobRepository {
   @override
+  Future<Job> getJob(String id) async => throw StateError('공고 없음');
+
+  @override
   Future<List<Job>> getJobs({JobFilter filter = JobFilter.all}) async {
     return [];
   }
 }
 
 class ErrorJobRepository implements JobRepository {
+  @override
+  Future<Job> getJob(String id) async {
+    throw Exception('네트워크 오류');
+  }
+
   @override
   Future<List<Job>> getJobs({JobFilter filter = JobFilter.all}) async {
     throw Exception('네트워크 오류');
@@ -26,6 +34,9 @@ class ErrorJobRepository implements JobRepository {
 
 class DelayedJobRepository implements JobRepository {
   final Completer<List<Job>> completer = Completer();
+
+  @override
+  Future<Job> getJob(String id) => Completer<Job>().future;
 
   @override
   Future<List<Job>> getJobs({JobFilter filter = JobFilter.all}) async {

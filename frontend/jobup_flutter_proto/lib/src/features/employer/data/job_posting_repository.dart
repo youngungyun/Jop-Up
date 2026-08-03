@@ -10,6 +10,8 @@ abstract interface class JobPostingRepository {
 
   Future<JobPosting> createJobPosting(JobPostingDraft draft);
 
+  Future<JobPosting> updateJobPosting(String id, JobPostingDraft draft);
+
   Future<JobPosting> closeJobPosting(String id);
 
   Future<JobPosting> cancelJobPosting(String id);

@@ -4,10 +4,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jobup_flutter_proto/main.dart';
 import 'package:jobup_flutter_proto/src/features/jobs/data/job_application_repository.dart';
 import 'package:jobup_flutter_proto/src/features/jobs/data/mock_job_repository.dart';
+import 'package:jobup_flutter_proto/src/features/jobs/data/waitlist_preview_repository.dart';
 import 'package:jobup_flutter_proto/src/features/jobs/models/job.dart';
 import 'package:jobup_flutter_proto/src/features/jobs/models/job_application.dart';
+import 'package:jobup_flutter_proto/src/features/jobs/models/waitlist_preview.dart';
 import 'package:jobup_flutter_proto/src/features/jobs/providers/job_application_providers.dart';
 import 'package:jobup_flutter_proto/src/features/jobs/providers/job_providers.dart';
+import 'package:jobup_flutter_proto/src/features/jobs/providers/waitlist_preview_providers.dart';
 
 void main() {
   testWidgets('마감된 공고 신청 결과로 대기 순번을 표시한다', (tester) async {
@@ -23,6 +26,23 @@ void main() {
 
     expect(find.text('대기 3번으로 등록됐어요'), findsOneWidget);
     expect(find.text('신청 취소하기'), findsOneWidget);
+  });
+
+  testWidgets('대기 신청 성공 후 내 일정의 대기 목록을 다시 불러온다', (tester) async {
+    final waitlistRepository = _CountingWaitlistRepository();
+    await _openApplication(
+      tester,
+      _ResultApplicationRepository(
+        const JobApplicationWaitlisted(applicationId: 'wait-1', position: 3),
+      ),
+      waitlistRepository: waitlistRepository,
+    );
+    final callsBeforeSubmit = waitlistRepository.calls;
+
+    await tester.tap(find.widgetWithText(FilledButton, '신청하기'));
+    await tester.pumpAndSettle();
+
+    expect(waitlistRepository.calls, greaterThan(callsBeforeSubmit));
   });
 
   testWidgets('신청 불가 사유를 서버 결과 그대로 표시한다', (tester) async {
@@ -111,8 +131,9 @@ void main() {
 
 Future<void> _openApplication(
   WidgetTester tester,
-  JobApplicationRepository repository,
-) async {
+  JobApplicationRepository repository, {
+  WaitlistPreviewRepository? waitlistRepository,
+}) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = const Size(390, 844);
   addTearDown(tester.view.resetDevicePixelRatio);
@@ -123,6 +144,10 @@ Future<void> _openApplication(
       overrides: [
         jobRepositoryProvider.overrideWithValue(const MockJobRepository()),
         jobApplicationRepositoryProvider.overrideWithValue(repository),
+        if (waitlistRepository != null)
+          waitlistPreviewRepositoryProvider.overrideWithValue(
+            waitlistRepository,
+          ),
       ],
       child: const JobUpApp(),
     ),
@@ -151,6 +176,22 @@ Future<void> _openApplication(
   await tester.pumpAndSettle();
   await tester.tap(applyButton);
   await tester.pumpAndSettle();
+}
+
+class _CountingWaitlistRepository implements WaitlistPreviewRepository {
+  var calls = 0;
+
+  @override
+  Future<List<WaitlistPreview>> getWaitlistPreviews() async {
+    calls++;
+    return const [];
+  }
+
+  @override
+  Future<void> acceptOffer(String id) async {}
+
+  @override
+  Future<void> rejectOffer(String id) async {}
 }
 
 class _ResultApplicationRepository implements JobApplicationRepository {

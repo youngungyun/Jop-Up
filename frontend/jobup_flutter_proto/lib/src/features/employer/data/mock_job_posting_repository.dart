@@ -43,6 +43,36 @@ class MockJobPostingRepository implements JobPostingRepository {
   }
 
   @override
+  Future<JobPosting> updateJobPosting(String id, JobPostingDraft draft) async {
+    final index = _postings.indexWhere((posting) => posting.id == id);
+    if (index == -1) throw StateError('공고를 찾을 수 없습니다: $id');
+    final current = _postings[index];
+    final updated = JobPosting(
+      id: id,
+      title: draft.title,
+      description: draft.description,
+      workStartAt: draft.workStartAt,
+      workEndAt: draft.workEndAt,
+      location: draft.location,
+      payType: draft.payType,
+      payAmount: draft.payAmount,
+      capacity: draft.capacity,
+      status: current.status,
+      applicationDeadline: draft.applicationDeadline,
+      addressBase: draft.location,
+      bcode: draft.bcode,
+      sigunguCode: draft.sigunguCode,
+      sido: draft.sido,
+      sigungu: draft.sigungu,
+      requiredQualification: draft.requiredQualification,
+      minTrustScore: draft.minTrustScore,
+      confirmedApplicants: current.confirmedApplicants,
+    );
+    _postings[index] = updated;
+    return updated;
+  }
+
+  @override
   Future<JobPosting> closeJobPosting(String id) =>
       _transition(id, JobPostingStatus.closed, '마감');
 
@@ -66,7 +96,9 @@ class MockJobPostingRepository implements JobPostingRepository {
     if (current.status == target || !current.status.isCancelable) {
       // 이미 목표 상태이거나 종착(취소) 상태인 경우. 서버도 멱등하게 처리하므로
       // 상태를 바꾸지 않고 현재 값을 그대로 돌려준다.
-      debugPrint('[Employer] 공고 $label 무시: 이미 ${current.status.label} 상태 ($id)');
+      debugPrint(
+        '[Employer] 공고 $label 무시: 이미 ${current.status.label} 상태 ($id)',
+      );
       return current;
     }
     final updated = current.copyWith(status: target);

@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'debug_test_harness.dart';
@@ -39,6 +40,21 @@ void main() {
 
     expect(find.text('이 날은\n휴식일!'), findsOneWidget);
     expect(find.text('출근 인증하기'), findsNothing);
+  });
+
+  testWidgets('확정된 신청을 내 일정에서 취소한다', (tester) async {
+    await pumpDebugApp(tester);
+    await openBottomTab(tester, '내 일정');
+
+    expect(find.text('송정동 반찬가게 포장 보조'), findsOneWidget);
+    await tapVisible(tester, find.text('신청 취소'));
+
+    expect(find.text('신청을 취소할까요?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, '신청 취소'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('신청을 취소했어요.'), findsOneWidget);
+    expect(find.text('송정동 반찬가게 포장 보조'), findsNothing);
   });
 
   testWidgets('지난 근무는 그 날짜 칸에서 정산 상세까지 열린다', (tester) async {

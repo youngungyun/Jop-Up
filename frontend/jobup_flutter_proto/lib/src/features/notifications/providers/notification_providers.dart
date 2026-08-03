@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/app_providers.dart';
 import '../../../app/app_tab_controller.dart';
+import '../../../shared/server_time.dart';
 import '../../jobs/providers/waitlist_preview_providers.dart';
 import '../../schedule/providers/schedule_providers.dart';
 import '../data/notification_device_service.dart';
@@ -17,9 +18,15 @@ final firebaseMessagingAvailableProvider = Provider<bool>(
   name: 'firebaseMessagingAvailableProvider',
 );
 
-final notificationRepositoryProvider = Provider<NotificationRepository>((ref) {
+final notificationsEnabledProvider = Provider<bool>((ref) {
   final config = ref.watch(appConfigProvider);
-  if (config.useMockAuth || !config.enableNotifications) {
+  if (config.useMockAuth) return false;
+  return config.enableNotifications ||
+      ref.watch(firebaseMessagingAvailableProvider);
+}, name: 'notificationsEnabledProvider');
+
+final notificationRepositoryProvider = Provider<NotificationRepository>((ref) {
+  if (!ref.watch(notificationsEnabledProvider)) {
     return MockNotificationRepository();
   }
   return HttpNotificationRepository(ref.watch(apiClientProvider));
@@ -36,6 +43,68 @@ final foregroundNotificationProvider =
       ForegroundNotificationController.new,
       name: 'foregroundNotificationProvider',
     );
+
+final successionOfferActionProvider =
+    NotifierProvider<SuccessionOfferActionController, Set<int>>(
+      SuccessionOfferActionController.new,
+      name: 'successionOfferActionProvider',
+    );
+
+class SuccessionOfferActionController extends Notifier<Set<int>> {
+  @override
+  Set<int> build() => const {};
+
+  Future<bool> accept(AppNotification notification) =>
+      _respond(notification, acceptOffer: true);
+
+  Future<bool> reject(AppNotification notification) =>
+      _respond(notification, acceptOffer: false);
+
+  Future<bool> _respond(
+    AppNotification notification, {
+    required bool acceptOffer,
+  }) async {
+    final jobPostId = notification.jobPostId;
+    if (notification.type != AppNotificationType.successionOffer ||
+        notification.isExpired ||
+        jobPostId == null ||
+        state.contains(notification.id)) {
+      return false;
+    }
+
+    state = {...state, notification.id};
+    try {
+      await ref.read(waitlistPreviewsProvider.notifier).refresh();
+      final previews = ref.read(waitlistPreviewsProvider).value ?? const [];
+      final offer = previews
+          .where(
+            (preview) => preview.jobPostId == '$jobPostId' && preview.canAccept,
+          )
+          .firstOrNull;
+      if (offer == null) return false;
+
+      final controller = ref.read(waitlistPreviewsProvider.notifier);
+      final completed = acceptOffer
+          ? await controller.acceptOffer(offer.id)
+          : await controller.rejectOffer(offer.id);
+      if (!completed) return false;
+
+      if (acceptOffer) ref.invalidate(confirmedSchedulesProvider);
+      try {
+        await ref
+            .read(notificationsProvider.notifier)
+            .markRead(notification.id);
+      } catch (_) {
+        // 수락 성공은 유지하고 읽음 처리는 알림 탭에서 다시 시도한다.
+      }
+      return true;
+    } catch (_) {
+      return false;
+    } finally {
+      state = {...state}..remove(notification.id);
+    }
+  }
+}
 
 class ForegroundNotificationController extends Notifier<AppNotification?> {
   Timer? _dismissTimer;
@@ -71,18 +140,26 @@ class ForegroundNotificationController extends Notifier<AppNotification?> {
 }
 
 class NotificationsController extends AsyncNotifier<NotificationInbox> {
+  final Set<int> _dismissedNotificationIds = {};
+
   @override
-  Future<NotificationInbox> build() {
-    return ref.watch(notificationRepositoryProvider).getNotifications();
+  Future<NotificationInbox> build() async {
+    final inbox = await ref
+        .watch(notificationRepositoryProvider)
+        .getNotifications();
+    return _withoutDismissed(inbox);
   }
 
   Future<void> refresh() async {
     state = await AsyncValue.guard(
-      ref.read(notificationRepositoryProvider).getNotifications,
+      () async => _withoutDismissed(
+        await ref.read(notificationRepositoryProvider).getNotifications(),
+      ),
     );
   }
 
   void receive(AppNotification notification) {
+    if (_dismissedNotificationIds.contains(notification.id)) return;
     state = state.whenData((inbox) {
       final previous = inbox.notifications
           .where((item) => item.id == notification.id)
@@ -97,6 +174,32 @@ class NotificationsController extends AsyncNotifier<NotificationInbox> {
         unreadCount: addsUnread ? inbox.unreadCount + 1 : inbox.unreadCount,
       );
     });
+  }
+
+  void dismiss(int notificationId) {
+    _dismissedNotificationIds.add(notificationId);
+    var shouldMarkRead = false;
+    state = state.whenData((inbox) {
+      shouldMarkRead = inbox.notifications.any(
+        (item) => item.id == notificationId && !item.isRead,
+      );
+      return NotificationInbox(
+        notifications: inbox.notifications
+            .where((item) => item.id != notificationId)
+            .toList(),
+        unreadCount: shouldMarkRead
+            ? (inbox.unreadCount - 1).clamp(0, inbox.unreadCount)
+            : inbox.unreadCount,
+      );
+    });
+    if (shouldMarkRead) {
+      unawaited(
+        ref
+            .read(notificationRepositoryProvider)
+            .markRead(notificationId)
+            .catchError((_) {}),
+      );
+    }
   }
 
   Future<void> markRead(int notificationId) async {
@@ -129,6 +232,16 @@ class NotificationsController extends AsyncNotifier<NotificationInbox> {
             .toList(),
         unreadCount: 0,
       ),
+    );
+  }
+
+  NotificationInbox _withoutDismissed(NotificationInbox inbox) {
+    final visibleNotifications = inbox.notifications
+        .where((item) => !_dismissedNotificationIds.contains(item.id))
+        .toList();
+    return NotificationInbox(
+      notifications: visibleNotifications,
+      unreadCount: visibleNotifications.where((item) => !item.isRead).length,
     );
   }
 }
@@ -164,9 +277,7 @@ final notificationArrivalHandlerProvider = Provider<NotificationEventHandler>((
   // 중복 표시하지 않도록 방어한다.
   return (notification) {
     ref.read(notificationsProvider.notifier).receive(notification);
-    if (ref.read(appTabProvider) != AppTab.notifications) {
-      ref.read(foregroundNotificationProvider.notifier).show(notification);
-    }
+    ref.read(foregroundNotificationProvider.notifier).show(notification);
     // 알림은 서버발 데이터 변경의 신호이기도 하다 — 영향받는 화면 캐시를 무효화해
     // 새로고침 없이 최신 상태가 보이게 한다. (SSE는 유실될 수 있으므로 가속 장치일 뿐,
     // 화면 진입 시 재조회가 정확성의 최후 보루라는 전제는 유지)
@@ -185,7 +296,7 @@ final notificationArrivalHandlerProvider = Provider<NotificationEventHandler>((
 
 final notificationRuntimeProvider = Provider<NotificationRuntime>((ref) {
   final runtime = NotificationRuntime(
-    enabled: ref.watch(appConfigProvider).enableNotifications,
+    enabled: ref.watch(notificationsEnabledProvider),
     deviceService: ref.watch(notificationDeviceServiceProvider),
     sseClient: ref.watch(notificationSseClientProvider),
     onRefresh: ref.read(notificationsProvider.notifier).refresh,
@@ -230,7 +341,12 @@ class NotificationRuntime {
     } catch (_) {
       // Token registration is retried on refresh and next app startup.
     }
-    await onRefresh();
+    try {
+      await onRefresh();
+    } catch (_) {
+      // 최초 목록 조회가 실패해도 SSE와 FCM 수신을 시작한다. 이후 실시간
+      // 알림 또는 사용자의 새로고침으로 목록 상태를 복구할 수 있다.
+    }
     sseClient.start(onNotification);
 
     _tokenSubscription = deviceService.onTokenRefresh.listen((token) async {
@@ -276,6 +392,7 @@ class NotificationRuntime {
   void stop() {
     _memberId = null;
     sseClient.stop();
+    sseClient.resetCursor();
     unawaited(_tokenSubscription?.cancel());
     unawaited(_foregroundSubscription?.cancel());
     unawaited(_openedSubscription?.cancel());
@@ -301,7 +418,7 @@ class NotificationRuntime {
       title: title,
       body: body,
       jobPostId: int.tryParse(data['jobPostId'] ?? ''),
-      expiresAt: DateTime.tryParse(data['expiresAt'] ?? ''),
+      expiresAt: parseKoreaLocalDateTime(data['expiresAt']),
       createdAt: message.sentTime ?? DateTime.now(),
       isRead: false,
     );
