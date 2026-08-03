@@ -69,6 +69,9 @@ public class AttendanceRecordService {
 
     @Transactional(readOnly = true)
     public Integer getCompletedWorkRatio(Long workerId, Integer totalCount) {
+        if (totalCount == 0) {
+            return 0;
+        }
         int completedCount = recordRepository.countByWorkerIdAndStatus(workerId, AttendanceStatus.COMPLETED);
         return (completedCount / totalCount) * 100;
     }
