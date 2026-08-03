@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/app_providers.dart';
 import '../../../app/app_tab_controller.dart';
+import '../../jobs/providers/waitlist_preview_providers.dart';
+import '../../schedule/providers/schedule_providers.dart';
 import '../data/notification_device_service.dart';
 import '../data/notification_repository.dart';
 import '../data/notification_sse_client.dart';
@@ -164,6 +166,19 @@ final notificationArrivalHandlerProvider = Provider<NotificationEventHandler>((
     ref.read(notificationsProvider.notifier).receive(notification);
     if (ref.read(appTabProvider) != AppTab.notifications) {
       ref.read(foregroundNotificationProvider.notifier).show(notification);
+    }
+    // 알림은 서버발 데이터 변경의 신호이기도 하다 — 영향받는 화면 캐시를 무효화해
+    // 새로고침 없이 최신 상태가 보이게 한다. (SSE는 유실될 수 있으므로 가속 장치일 뿐,
+    // 화면 진입 시 재조회가 정확성의 최후 보루라는 전제는 유지)
+    switch (notification.type) {
+      case AppNotificationType.jobPostCanceled:
+        ref.invalidate(confirmedSchedulesProvider);
+        ref.invalidate(waitlistPreviewsProvider);
+      case AppNotificationType.successionOffer:
+        ref.invalidate(waitlistPreviewsProvider);
+      case AppNotificationType.unfilledWarning:
+      case AppNotificationType.unknown:
+        break;
     }
   };
 }, name: 'notificationArrivalHandlerProvider');
