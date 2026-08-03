@@ -37,6 +37,8 @@ dependencies:
   flutter_riverpod: ^3.3.2
   flutter_naver_login: ^2.1.1
   flutter_secure_storage: ^9.2.4
+  firebase_core: ^4.12.1
+  firebase_messaging: ^16.4.3
   kakao_flutter_sdk_user: ^2.0.0+1
   # 2.3.x의 JNI/AGP 9 built-in Kotlin은 flutter_naver_login 2.1.1과 충돌한다.
   path_provider_android: 2.2.23

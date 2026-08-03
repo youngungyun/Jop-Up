@@ -3,6 +3,7 @@ package com.ssafy.jobup.global.security;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.AuthenticationEntryPoint;
@@ -35,7 +36,15 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth ->
                         auth.requestMatchers("/api/profile/me/**").authenticated()
                             .requestMatchers("/api/member/me/**").authenticated()
-                        .anyRequest().permitAll())
+                            .requestMatchers("/api/device-tokens/**").authenticated()
+                            .requestMatchers("/api/notifications/**").authenticated()
+                            .requestMatchers(HttpMethod.GET, "/api/job-posts/*/code").hasAuthority("EMPLOYER")
+                            .requestMatchers(HttpMethod.GET, "/api/wallet/me", "/api/settlement/me").hasAuthority("WORKER")
+                            .requestMatchers(HttpMethod.POST, "/api/attendance").hasAuthority("WORKER")
+                                .requestMatchers(HttpMethod.GET, "/api/trust/score/me").hasAuthority("WORKER")
+                                .requestMatchers(HttpMethod.POST, "/api/survey/worker").hasAuthority("WORKER")
+                                .requestMatchers(HttpMethod.POST, "/api/survey/employer").hasAuthority("EMPLOYER")
+                            .anyRequest().permitAll())
                 .addFilterBefore(new JwtAuthenticationFilter(accessTokenVerifier, entryPoint),
                         UsernamePasswordAuthenticationFilter.class)
                 // 인증 실패 시 401 ProblemDetail로 응답한다. (기본값은 403)
