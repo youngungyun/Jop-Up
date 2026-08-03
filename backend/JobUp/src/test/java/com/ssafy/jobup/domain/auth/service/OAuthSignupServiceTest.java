@@ -13,9 +13,12 @@ import com.ssafy.jobup.domain.auth.oauth.extractor.ProviderUserInfo;
 import com.ssafy.jobup.domain.member.entity.Member;
 import com.ssafy.jobup.domain.member.entity.MemberRole;
 import com.ssafy.jobup.domain.member.repository.MemberRepository;
+import com.ssafy.jobup.domain.trust.service.TrustScoreService;
+import com.ssafy.jobup.domain.wallet.service.WalletService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -49,6 +52,12 @@ class OAuthSignupServiceTest {
 
     @Mock
     private AuthTokenIssuer authTokenIssuer;
+
+    @Mock
+    private WalletService walletService;
+
+    @Mock
+    private TrustScoreService trustScoreService;
 
     @InjectMocks
     private OAuthSignupService signupService;
@@ -134,6 +143,68 @@ class OAuthSignupServiceTest {
         signupService.signup(request);
 
         verify(memberRepository).save(any(Member.class));
+    }
+
+    @Test
+    @DisplayName("signup - WORKER로 가입하면 지갑을 함께 생성한다")
+    void signup_workerRole_createsWallet() {
+        var request = new SignupRequest("signup-token", MemberRole.WORKER, "홍길동");
+        givenSignupSucceeds(MemberRole.WORKER);
+
+        signupService.signup(request);
+
+        ArgumentCaptor<Member> captor = ArgumentCaptor.forClass(Member.class);
+        verify(walletService).createWallet(captor.capture());
+        assertThat(captor.getValue().getId()).isEqualTo(1L);
+        assertThat(captor.getValue().getRole()).isEqualTo(MemberRole.WORKER);
+    }
+
+    @Test
+    @DisplayName("signup - EMPLOYER로 가입하면 지갑을 만들지 않는다")
+    void signup_employerRole_doesNotCreateWallet() {
+        var request = new SignupRequest("signup-token", MemberRole.EMPLOYER, "김사장");
+        givenSignupSucceeds(MemberRole.EMPLOYER);
+
+        signupService.signup(request);
+
+        verify(walletService, never()).createWallet(any());
+    }
+
+    @Test
+    @DisplayName("signup - WORKER로 가입하면 신뢰 점수를 함께 생성한다")
+    void signup_workerRole_createsTrustScore() {
+        var request = new SignupRequest("signup-token", MemberRole.WORKER, "홍길동");
+        givenSignupSucceeds(MemberRole.WORKER);
+
+        signupService.signup(request);
+
+        ArgumentCaptor<Member> captor = ArgumentCaptor.forClass(Member.class);
+        verify(trustScoreService).createScore(captor.capture());
+        assertThat(captor.getValue().getId()).isEqualTo(1L);
+        assertThat(captor.getValue().getRole()).isEqualTo(MemberRole.WORKER);
+    }
+
+    @Test
+    @DisplayName("signup - EMPLOYER로 가입하면 신뢰 점수를 만들지 않는다")
+    void signup_employerRole_doesNotCreateTrustScore() {
+        var request = new SignupRequest("signup-token", MemberRole.EMPLOYER, "김사장");
+        givenSignupSucceeds(MemberRole.EMPLOYER);
+
+        signupService.signup(request);
+
+        verify(trustScoreService, never()).createScore(any());
+    }
+
+    private void givenSignupSucceeds(MemberRole role) {
+        given(signupTokenProvider.verify("signup-token")).willReturn(
+                new SignupTokenClaims(PROVIDER, PROVIDER_USER_ID, EMAIL, role));
+        given(memberRepository.save(any(Member.class))).willAnswer(invocation -> {
+            Member member = invocation.getArgument(0);
+            ReflectionTestUtils.setField(member, "id", 1L);
+            return member;
+        });
+        given(authTokenIssuer.issueFor(any(Member.class)))
+                .willReturn(new AuthTokens("access-token", "refresh-token"));
     }
 
     @Test

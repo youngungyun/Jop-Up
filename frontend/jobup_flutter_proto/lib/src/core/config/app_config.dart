@@ -6,6 +6,7 @@ class AppConfig {
     this.useMockInterestFeed = false,
     this.useMockInterestDistricts = false,
     this.demoJobSigunguCode = '',
+    this.enableNotifications = false,
   });
 
   factory AppConfig.fromEnvironment() {
@@ -20,6 +21,10 @@ class AppConfig {
       defaultValue: false,
     );
     const demoJobSigunguCode = String.fromEnvironment('DEMO_JOB_SIGUNGU_CODE');
+    const notificationsRequested = bool.fromEnvironment(
+      'ENABLE_NOTIFICATIONS',
+      defaultValue: isReleaseMode,
+    );
     return AppConfig(
       apiBaseUri: Uri.parse(
         const String.fromEnvironment(
@@ -33,6 +38,7 @@ class AppConfig {
       useMockInterestDistricts:
           mockInterestDistrictsRequested && !isReleaseMode,
       demoJobSigunguCode: demoJobSigunguCode,
+      enableNotifications: notificationsRequested && !mockAuthRequested,
     );
   }
 
@@ -42,4 +48,5 @@ class AppConfig {
   final bool useMockInterestFeed;
   final bool useMockInterestDistricts;
   final String demoJobSigunguCode;
+  final bool enableNotifications;
 }

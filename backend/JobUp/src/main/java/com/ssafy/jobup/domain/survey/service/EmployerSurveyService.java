@@ -1,0 +1,44 @@
+package com.ssafy.jobup.domain.survey.service;
+
+import com.ssafy.jobup.domain.attendance.exception.AttendanceRecordNotFoundException;
+import com.ssafy.jobup.domain.attendance.record.repository.AttendanceRecordRepository;
+import com.ssafy.jobup.domain.survey.dto.request.EmployerSurveyRequest;
+import com.ssafy.jobup.domain.survey.entity.EmployerSurvey;
+import com.ssafy.jobup.domain.survey.exception.SurveyAlreadySubmittedException;
+import com.ssafy.jobup.domain.survey.exception.SurveyNotAllowedException;
+import com.ssafy.jobup.domain.survey.repository.EmployerSurveyRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import static com.ssafy.jobup.domain.attendance.record.entity.AttendanceStatus.COMPLETED;
+
+@Service
+@RequiredArgsConstructor
+public class EmployerSurveyService {
+
+    private final EmployerSurveyRepository employerSurveyRepository;
+    private final AttendanceRecordRepository recordRepository;
+
+    @Transactional
+    public void submit(Long employerId, EmployerSurveyRequest request) throws
+            SurveyNotAllowedException, SurveyAlreadySubmittedException {
+        var record = recordRepository.findById(request.attendanceRecordId())
+                .orElseThrow(AttendanceRecordNotFoundException::new);
+
+        if (!record.getJobPost().getEmployerId().equals(employerId) ||
+            record.getStatus() != COMPLETED) {
+            throw new SurveyNotAllowedException();
+        }
+        if (employerSurveyRepository.existsByAttendanceRecordId(record.getId())) {
+            throw new SurveyAlreadySubmittedException();
+        }
+
+        var survey = request.skipped()
+                ? EmployerSurvey.skip(record)
+                : EmployerSurvey.submit(record, request.workedDiligently(),
+                request.wouldRehire(), request.arrivedOnTime());
+
+        employerSurveyRepository.save(survey);
+    }
+}

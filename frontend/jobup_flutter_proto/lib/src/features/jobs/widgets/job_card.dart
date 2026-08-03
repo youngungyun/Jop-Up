@@ -64,6 +64,27 @@ class JobCard extends StatelessWidget {
                         fontWeight: FontWeight.w800,
                       ),
                     ),
+                    if (job.isWaitlistOnly) ...[
+                      const SizedBox(height: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE0EADF),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: const Text(
+                          '대기 신청 가능',
+                          style: TextStyle(
+                            color: Color(0xFF315D3A),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 4),
                     const Row(
                       mainAxisSize: MainAxisSize.min,

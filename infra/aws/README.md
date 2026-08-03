@@ -2,13 +2,17 @@
 
 The dev backend runs on ECS Fargate behind an Application Load Balancer. Jenkins
 builds the backend image, pushes both an immutable commit tag and the moving
-`dev` tag to ECR, and then forces a new ECS deployment.
+`dev` tag to ECR, and then forces a new ECS deployment. The same CD pipeline
+builds a signed Android APK and publishes it from a private S3 bucket through
+CloudFront.
 
 ## AWS resources
 
 `ecs-fargate.yml` creates:
 
 - ECR repository `jobup-backend`
+- private, encrypted, versioned S3 storage for signed Android APKs
+- CloudFront distribution with Origin Access Control for public HTTPS downloads
 - ECS cluster `jobup-dev` and Fargate service `jobup-backend`
 - internet-facing ALB and target group
 - CloudWatch Logs log group
@@ -35,7 +39,94 @@ Create the CD job in a restricted folder and pin its SCM branch to `*/dev`.
 | `jobup-naver-client-secret` | Secret text |
 | `jobup-firebase-service-account` | Secret file |
 | `jobup-firebase-app-id` | Secret text |
-| `jobup-firebase-groups` | Secret text |
 
 Never place AWS access keys, database passwords, signing passwords, or OAuth
 keys in this repository.
+
+## Mobile APK distribution
+
+Firebase App Distribution is no longer used to deliver APK files. Jenkins
+publishes every signed build to two private S3 object keys:
+
+- `releases/jobup-<jenkins-build>-<git-commit>.apk` is immutable and retained
+  for `MobileApkReleaseRetentionDays` (90 days by default).
+- `latest/jobup.apk` is the stable public download target and is never cached by
+  CloudFront.
+
+The bucket blocks all public access. CloudFront signs S3 origin requests with
+Origin Access Control, redirects viewers to HTTPS, and exposes only `GET` and
+`HEAD`. Use the `MobileApkLatestDownloadUrl` stack output as the URL shared with
+testers:
+
+```bash
+aws cloudformation describe-stacks \
+  --stack-name jobup-dev-ecs \
+  --query "Stacks[0].Outputs[?OutputKey=='MobileApkLatestDownloadUrl'].OutputValue | [0]" \
+  --output text
+```
+
+Jenkins sets the Android `versionCode` from `BUILD_NUMBER`. Do not recreate or
+reset the CD job below the version code already installed by testers. Keep the
+existing Android application ID and signing key so an S3 build can update an
+app previously installed from Firebase App Distribution.
+
+### Rollout order
+
+`Jenkinsfile.cd` reads the bucket and CloudFront URL from the CloudFormation
+stack; it does not update the stack itself. Apply this template before merging
+the matching CD pipeline change to `dev`:
+
+1. Deploy `infra/aws/ecs-fargate.yml` to `jobup-dev-ecs` with the stack's
+   existing parameters and `CAPABILITY_NAMED_IAM`.
+2. Wait for the stack update and CloudFront distribution deployment to finish.
+3. Confirm that the `MobileApkBucketName` and `MobileApkDownloadBaseUrl` outputs
+   exist.
+4. Merge or run the `dev` CD job with `DISTRIBUTE_MOBILE=true`.
+
+Merging first causes the mobile publish stage to fail because the required
+stack outputs and S3 permissions do not exist yet. If that happens, rerun the
+CD job after the stack update completes.
+
+After a successful run, verify the public response and metadata:
+
+```bash
+APK_URL="$(aws cloudformation describe-stacks \
+  --stack-name jobup-dev-ecs \
+  --query "Stacks[0].Outputs[?OutputKey=='MobileApkLatestDownloadUrl'].OutputValue | [0]" \
+  --output text)"
+curl -I "$APK_URL"
+```
+
+The response must be `200` with
+`Content-Type: application/vnd.android.package-archive`. A direct S3 object URL
+must remain inaccessible.
+
+## Notification runtime
+
+The notification backend uses one additional Secrets Manager secret whose
+entire value is the Firebase Admin service-account JSON. Pass that secret ARN
+as `FirebaseServiceAccountSecretArn` when updating the CloudFormation stack.
+When the parameter is empty, FCM stays disabled while notification history and
+SSE continue to work.
+
+The template configures an ALB idle timeout of 120 seconds and the backend sends
+an SSE heartbeat every 25 seconds. Do not log the service-account JSON or FCM
+device tokens.
+
+S3 replaces only Firebase App Distribution. Firebase Cloud Messaging remains
+enabled for push notifications. The CD pipeline therefore keeps using
+`jobup-firebase-service-account` and `jobup-firebase-app-id` to generate Android
+`google-services.json` inside the Jenkins workspace before the release APK is
+built. The generated file and the Firebase Admin key are never committed.
+
+Runtime notification endpoints:
+
+- `POST /api/device-tokens`, `DELETE /api/device-tokens`
+- `GET /api/notifications`
+- `PATCH /api/notifications/{notificationId}/read`
+- `PATCH /api/notifications/read-all`
+- `GET /api/notifications/stream` (`Authorization: Bearer`, SSE)
+
+Release builds enable notification delivery by default. A local debug build can
+connect to the real notification APIs with
+`--dart-define=ENABLE_NOTIFICATIONS=true`.

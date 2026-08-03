@@ -7,8 +7,15 @@ import 'package:jobup_flutter_proto/src/features/address/providers/address_provi
 import 'package:jobup_flutter_proto/src/features/auth/auth_session.dart';
 import 'package:jobup_flutter_proto/src/features/employer/data/mock_job_posting_repository.dart';
 import 'package:jobup_flutter_proto/src/features/employer/providers/employer_job_posting_providers.dart';
+import 'package:jobup_flutter_proto/src/features/jobs/data/mock_job_application_repository.dart';
 import 'package:jobup_flutter_proto/src/features/jobs/data/mock_job_repository.dart';
+import 'package:jobup_flutter_proto/src/features/jobs/data/mock_waitlist_preview_repository.dart';
+import 'package:jobup_flutter_proto/src/features/jobs/data/waitlist_preview_repository.dart';
+import 'package:jobup_flutter_proto/src/features/jobs/providers/job_application_providers.dart';
 import 'package:jobup_flutter_proto/src/features/jobs/providers/job_providers.dart';
+import 'package:jobup_flutter_proto/src/features/jobs/providers/waitlist_preview_providers.dart';
+import 'package:jobup_flutter_proto/src/features/schedule/data/mock_schedule_repository.dart';
+import 'package:jobup_flutter_proto/src/features/schedule/providers/schedule_providers.dart';
 import 'package:jobup_flutter_proto/src/features/schedule/schedule_page.dart';
 
 /// 디버그용 위젯 테스트에서 공통으로 사용하는 앱 부팅 도우미입니다.
@@ -24,6 +31,7 @@ Future<void> pumpDebugApp(
   Size logicalSize = const Size(390, 844),
   ProviderScope Function(ProviderScope baseScope)? buildScope,
   bool isNewMember = false,
+  WaitlistPreviewRepository? waitlistRepository,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = logicalSize;
@@ -43,6 +51,15 @@ Future<void> pumpDebugApp(
         ),
       ),
       jobRepositoryProvider.overrideWithValue(const MockJobRepository()),
+      jobApplicationRepositoryProvider.overrideWithValue(
+        const MockJobApplicationRepository(),
+      ),
+      waitlistPreviewRepositoryProvider.overrideWithValue(
+        waitlistRepository ?? MockWaitlistPreviewRepository(),
+      ),
+      scheduleRepositoryProvider.overrideWithValue(
+        const MockScheduleRepository(),
+      ),
     ],
     child: app,
   );
@@ -82,6 +99,15 @@ Future<void> pumpDebugAppAsEmployer(
       ),
       addressRepositoryProvider.overrideWithValue(
         const MockAddressRepository(),
+      ),
+      jobApplicationRepositoryProvider.overrideWithValue(
+        const MockJobApplicationRepository(),
+      ),
+      waitlistPreviewRepositoryProvider.overrideWithValue(
+        MockWaitlistPreviewRepository(),
+      ),
+      scheduleRepositoryProvider.overrideWithValue(
+        const MockScheduleRepository(),
       ),
     ],
     child: app,
@@ -151,14 +177,19 @@ Future<void> tapVisible(WidgetTester tester, Finder finder) async {
 ///
 /// 달력은 오늘이 있는 주에서 시작하므로, 주 이동 화살표를 필요한 횟수만큼
 /// 누른 뒤 날짜 칸을 누릅니다.
-Future<void> goToScheduleDate(WidgetTester tester, DateTime target) async {
+Future<void> goToScheduleDate(
+  WidgetTester tester,
+  DateTime target, {
+  DateTime? fromDate,
+}) async {
   DateTime mondayOf(DateTime date) {
     final day = DateTime(date.year, date.month, date.day);
     return day.subtract(Duration(days: day.weekday - DateTime.monday));
   }
 
-  final weeks =
-      (mondayOf(target).difference(mondayOf(DateTime.now())).inDays / 7).round();
+  final origin = fromDate ?? DateTime.now();
+  final days = mondayOf(target).difference(mondayOf(origin)).inDays;
+  final weeks = (days / 7).round();
   final tooltip = weeks < 0 ? '이전 주' : '다음 주';
   for (var step = 0; step < weeks.abs(); step++) {
     await tester.tap(find.byTooltip(tooltip));

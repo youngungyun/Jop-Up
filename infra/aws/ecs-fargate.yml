@@ -1,5 +1,5 @@
 AWSTemplateFormatVersion: '2010-09-09'
-Description: JobUp dev backend on ECS Fargate behind an internet-facing ALB.
+Description: JobUp dev backend on ECS Fargate with public mobile APK delivery through CloudFront.
 
 Parameters:
   VpcId:
@@ -11,6 +11,13 @@ Parameters:
   BackendSecretArn:
     Type: String
     Description: Secrets Manager secret with DB and backend application values.
+  FirebaseServiceAccountSecretArn:
+    Type: String
+    Default: ''
+    Description: Optional Secrets Manager secret whose full value is the Firebase service account JSON.
+  FirebaseProjectId:
+    Type: String
+    Default: jobup-dev-19f99
   DatadogApiKeySecretArn:
     Type: String
     Description: Secrets Manager secret containing the Datadog API key.
@@ -46,6 +53,15 @@ Parameters:
     Default: 1
     MinValue: 0
     MaxValue: 4
+  MobileApkReleaseRetentionDays:
+    Type: Number
+    Default: 90
+    MinValue: 1
+    MaxValue: 365
+    Description: Days to retain immutable APKs under releases/.
+
+Conditions:
+  HasFirebaseServiceAccount: !Not [!Equals [!Ref FirebaseServiceAccountSecretArn, '']]
 
 Resources:
   BackendRepository:
@@ -73,6 +89,186 @@ Resources:
               }
             ]
           }
+
+  MobileApkBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      LifecycleConfiguration:
+        Rules:
+          - Id: AbortIncompleteMultipartUploads
+            Status: Enabled
+            Prefix: ''
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 1
+          - Id: ExpireOldReleaseApks
+            Status: Enabled
+            Prefix: releases/
+            ExpirationInDays: !Ref MobileApkReleaseRetentionDays
+            NoncurrentVersionExpiration:
+              NoncurrentDays: 7
+          - Id: RemoveSupersededLatestApks
+            Status: Enabled
+            Prefix: latest/
+            NoncurrentVersionExpiration:
+              NoncurrentDays: 7
+          - Id: RemoveExpiredDeleteMarkers
+            Status: Enabled
+            Prefix: ''
+            ExpiredObjectDeleteMarker: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      VersioningConfiguration:
+        Status: Enabled
+      Tags:
+        - Key: env
+          Value: !Ref EnvironmentName
+        - Key: service
+          Value: jobup-mobile-apk
+        - Key: project
+          Value: jobup
+
+  MobileApkOriginAccessControl:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub '${AWS::StackName}-mobile-apk-oac'
+        Description: Signed CloudFront access to the private JobUp APK bucket.
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  MobileApkNoCachePolicy:
+    Type: AWS::CloudFront::CachePolicy
+    Properties:
+      CachePolicyConfig:
+        Name: !Sub '${AWS::StackName}-mobile-apk-no-cache'
+        Comment: Always retrieve the latest JobUp APK metadata and object from S3.
+        DefaultTTL: 0
+        MaxTTL: 0
+        MinTTL: 0
+        ParametersInCacheKeyAndForwardedToOrigin:
+          CookiesConfig:
+            CookieBehavior: none
+          EnableAcceptEncodingBrotli: false
+          EnableAcceptEncodingGzip: false
+          HeadersConfig:
+            HeaderBehavior: none
+          QueryStringsConfig:
+            QueryStringBehavior: none
+
+  MobileApkReleaseCachePolicy:
+    Type: AWS::CloudFront::CachePolicy
+    Properties:
+      CachePolicyConfig:
+        Name: !Sub '${AWS::StackName}-mobile-apk-releases'
+        Comment: Cache immutable versioned JobUp APK releases.
+        DefaultTTL: 86400
+        MaxTTL: 86400
+        MinTTL: 0
+        ParametersInCacheKeyAndForwardedToOrigin:
+          CookiesConfig:
+            CookieBehavior: none
+          EnableAcceptEncodingBrotli: false
+          EnableAcceptEncodingGzip: false
+          HeadersConfig:
+            HeaderBehavior: none
+          QueryStringsConfig:
+            QueryStringBehavior: none
+
+  MobileApkDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Comment: Public HTTPS downloads for signed JobUp Android APKs.
+        Enabled: true
+        HttpVersion: http2and3
+        IPV6Enabled: true
+        PriceClass: PriceClass_200
+        Origins:
+          - Id: MobileApkBucketOrigin
+            DomainName: !GetAtt MobileApkBucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt MobileApkOriginAccessControl.Id
+            S3OriginConfig:
+              OriginAccessIdentity: ''
+        DefaultCacheBehavior:
+          AllowedMethods:
+            - GET
+            - HEAD
+          CachedMethods:
+            - GET
+            - HEAD
+          CachePolicyId: !Ref MobileApkNoCachePolicy
+          Compress: false
+          TargetOriginId: MobileApkBucketOrigin
+          ViewerProtocolPolicy: redirect-to-https
+        CacheBehaviors:
+          - PathPattern: releases/*
+            AllowedMethods:
+              - GET
+              - HEAD
+            CachedMethods:
+              - GET
+              - HEAD
+            CachePolicyId: !Ref MobileApkReleaseCachePolicy
+            Compress: false
+            TargetOriginId: MobileApkBucketOrigin
+            ViewerProtocolPolicy: redirect-to-https
+        CustomErrorResponses:
+          - ErrorCode: 403
+            ErrorCachingMinTTL: 0
+          - ErrorCode: 404
+            ErrorCachingMinTTL: 0
+        ViewerCertificate:
+          CloudFrontDefaultCertificate: true
+      Tags:
+        - Key: env
+          Value: !Ref EnvironmentName
+        - Key: service
+          Value: jobup-mobile-apk
+        - Key: project
+          Value: jobup
+
+  MobileApkBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref MobileApkBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: AllowCloudFrontReadOnly
+            Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action:
+              - s3:GetObject
+            Resource:
+              - !Sub '${MobileApkBucket.Arn}/releases/*'
+              - !Sub '${MobileApkBucket.Arn}/latest/*'
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${MobileApkDistribution}'
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: '*'
+            Action: s3:*
+            Resource:
+              - !GetAtt MobileApkBucket.Arn
+              - !Sub '${MobileApkBucket.Arn}/*'
+            Condition:
+              Bool:
+                aws:SecureTransport: 'false'
 
   BackendLogGroup:
     Type: AWS::Logs::LogGroup
@@ -185,6 +381,9 @@ Resources:
       SecurityGroups:
         - !Ref AlbSecurityGroup
       Subnets: !Ref PublicSubnetIds
+      LoadBalancerAttributes:
+        - Key: idle_timeout.timeout_seconds
+          Value: '120'
 
   BackendTargetGroup:
     Type: AWS::ElasticLoadBalancingV2::TargetGroup
@@ -241,6 +440,10 @@ Resources:
                 Resource:
                   - !Ref BackendSecretArn
                   - !Ref DatadogApiKeySecretArn
+                  - !If
+                    - HasFirebaseServiceAccount
+                    - !Ref FirebaseServiceAccountSecretArn
+                    - !Ref AWS::NoValue
 
   TaskRole:
     Type: AWS::IAM::Role
@@ -318,6 +521,12 @@ Resources:
               Value: 'true'
             - Name: DD_PROFILING_ENABLED
               Value: 'false'
+            - Name: FIREBASE_ENABLED
+              Value: !If [HasFirebaseServiceAccount, 'true', 'false']
+            - Name: FIREBASE_PROJECT_ID
+              Value: !Ref FirebaseProjectId
+            - Name: SSE_HEARTBEAT_MILLIS
+              Value: '25000'
           Secrets:
             - Name: SPRING_DATASOURCE_USERNAME
               ValueFrom: !Sub '${BackendSecretArn}:SPRING_DATASOURCE_USERNAME::'
@@ -329,6 +538,11 @@ Resources:
               ValueFrom: !Sub '${BackendSecretArn}:JUSO_CONFIRM_KEY::'
             - Name: JWT_SECRET
               ValueFrom: !Sub '${BackendSecretArn}:JWT_SECRET::'
+            - !If
+              - HasFirebaseServiceAccount
+              - Name: FIREBASE_SERVICE_ACCOUNT_JSON
+                ValueFrom: !Ref FirebaseServiceAccountSecretArn
+              - !Ref AWS::NoValue
           LogConfiguration:
             LogDriver: awslogs
             Options:
@@ -453,6 +667,16 @@ Resources:
                 Action:
                   - cloudformation:DescribeStacks
                 Resource: '*'
+        - PolicyName: JobUpMobileApkPublish
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - s3:PutObject
+                Resource:
+                  - !Sub '${MobileApkBucket.Arn}/releases/*'
+                  - !Sub '${MobileApkBucket.Arn}/latest/*'
 
 Outputs:
   EcrRepositoryUri:
@@ -471,3 +695,11 @@ Outputs:
     Value: !Ref BackendSecurityGroup
   DatadogForwarderFunctionArn:
     Value: !Ref DatadogForwarderArn
+  MobileApkBucketName:
+    Value: !Ref MobileApkBucket
+  MobileApkDistributionId:
+    Value: !Ref MobileApkDistribution
+  MobileApkDownloadBaseUrl:
+    Value: !Sub 'https://${MobileApkDistribution.DomainName}'
+  MobileApkLatestDownloadUrl:
+    Value: !Sub 'https://${MobileApkDistribution.DomainName}/latest/jobup.apk'

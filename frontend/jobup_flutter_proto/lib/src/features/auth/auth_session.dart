@@ -7,6 +7,7 @@ import '../../app/app_providers.dart';
 import '../../core/network/api_client.dart';
 import 'models/access_token_claims.dart';
 import 'providers/auth_providers.dart';
+import '../notifications/providers/notification_providers.dart';
 
 enum AuthProvider { kakao, naver }
 
@@ -335,6 +336,7 @@ class AuthSessionController extends Notifier<AuthSession> {
 
   Future<void> logout() async {
     final provider = state.provider;
+    final memberId = state.memberId;
     final tokenStorage = ref.read(authTokenStorageProvider);
     String? refreshToken;
     try {
@@ -342,6 +344,21 @@ class AuthSessionController extends Notifier<AuthSession> {
     } catch (_) {
       // 저장소 조회가 실패해도 앱의 로그아웃 상태 전환은 계속한다.
     }
+
+    // [FE 연동 가이드]
+    // 디바이스 토큰 해제 API에는 Authorization 헤더가 필요하므로 로컬 인증
+    // 토큰을 삭제하기 전에 호출한다. 이 순서를 바꾸면 이전 사용자의 외부 알림이
+    // 같은 기기에 계속 노출될 수 있다.
+    if (memberId != null) {
+      try {
+        await ref
+            .read(notificationDeviceServiceProvider)
+            .unregisterCurrentToken(memberId);
+      } catch (_) {
+        // Logout must still complete even when the network is unavailable.
+      }
+    }
+    ref.read(notificationRuntimeProvider).stop();
 
     try {
       await tokenStorage.clear();
