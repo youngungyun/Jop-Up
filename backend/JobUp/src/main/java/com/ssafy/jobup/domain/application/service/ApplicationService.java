@@ -138,6 +138,26 @@ public class ApplicationService {
         }
     }
 
+    /**
+     * 공고 취소에 따른 일괄 정리 — 살아있는 신청(확정·대기·제안) 전부 취소.
+     * 근무 자체가 소멸했으므로 승계 릴레이는 태우지 않는다.
+     * @return 취소된 신청들의 회원 id (취소 알림 수신자 목록)
+     */
+    @Transactional
+    public List<Long> cancelAllForJobPost(Long jobPostId) {
+        List<Application> affected = applicationRepository.findByJobPostIdAndStatusIn(
+                jobPostId, List.of(ApplicationStatus.CONFIRMED, ApplicationStatus.WAITING,
+                        ApplicationStatus.OFFERED));
+        affected.forEach(application -> {
+            boolean wasConfirmed = application.getStatus() == ApplicationStatus.CONFIRMED;
+            application.cancel();
+            if (wasConfirmed) {
+                recordService.deleteAttendanceRecord(application.getMemberId(), jobPostId);
+            }
+        });
+        return affected.stream().map(Application::getMemberId).toList();
+    }
+
     /** 내 대기 목록 (대기 탭) — WAITING + OFFERED. OFFERED가 수락 가능 항목. */
     @Transactional(readOnly = true)
     public List<WaitlistItemResponse> getMyWaitlist(Long memberId) {
