@@ -35,6 +35,7 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth ->
                         auth.requestMatchers("/api/profile/me/**").authenticated()
+                            .requestMatchers("/api/ai/**").authenticated()
                             .requestMatchers("/api/member/me/**").authenticated()
                             .requestMatchers("/api/device-tokens/**").authenticated()
                             .requestMatchers("/api/notifications/**").authenticated()
