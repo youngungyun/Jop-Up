@@ -70,4 +70,36 @@ public interface AttendanceRecordRepository extends JpaRepository<AttendanceReco
     """
     )
     List<AttendanceRecord> findSurveyExpiredNeedingAutoFill(@Param("threshold") Instant threshold);
+
+    /**
+     * 근로자 입장에서 평가 대기 중인 근무 기록.
+     * (내가 근로자, 퇴근 완료, 설문 발송됨, 아직 내 근로자 설문 미제출)
+     */
+    @Query(
+    """
+    SELECT ar
+        FROM AttendanceRecord ar
+        WHERE ar.worker.id = :memberId
+        AND ar.status = COMPLETED
+        AND ar.surveyRequestedAt IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM WorkerSurvey ws WHERE ws.attendanceRecord = ar)
+    """
+    )
+    List<AttendanceRecord> findWorkerPendingSurveys(@Param("memberId") Long memberId);
+
+    /**
+     * 구인자 입장에서 평가 대기 중인 근무 기록.
+     * (내가 공고 작성자, 퇴근 완료, 설문 발송됨, 아직 내 구인자 설문 미제출)
+     */
+    @Query(
+    """
+    SELECT ar
+        FROM AttendanceRecord ar
+        WHERE ar.jobPost.employerId = :memberId
+        AND ar.status = COMPLETED
+        AND ar.surveyRequestedAt IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM EmployerSurvey es WHERE es.attendanceRecord = ar)
+    """
+    )
+    List<AttendanceRecord> findEmployerPendingSurveys(@Param("memberId") Long memberId);
 }
