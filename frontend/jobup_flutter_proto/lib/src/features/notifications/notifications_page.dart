@@ -7,6 +7,7 @@ import '../../app/app_tab_controller.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/common_widgets.dart';
 import '../jobs/providers/waitlist_preview_providers.dart';
+import '../survey/survey_pending_page.dart';
 import 'models/app_notification.dart';
 import 'providers/notification_providers.dart';
 
@@ -200,6 +201,14 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
 
   Future<void> _openNotification(AppNotification notification) async {
     await ref.read(notificationsProvider.notifier).markRead(notification.id);
+    if (!mounted) return;
+    // 평가 요청은 공고가 아니라 평가 대기 화면으로 보낸다.
+    if (notification.type == AppNotificationType.surveyRequest) {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const SurveyPendingPage()),
+      );
+      return;
+    }
     if (notification.jobPostId != null) {
       ref.read(appTabProvider.notifier).select(AppTab.jobs);
     }
@@ -209,6 +218,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
     AppNotificationType.jobPostCanceled => Icons.event_busy_outlined,
     AppNotificationType.unfilledWarning => Icons.group_off_outlined,
     AppNotificationType.successionOffer => Icons.notifications_active_outlined,
+    AppNotificationType.surveyRequest => Icons.rate_review_outlined,
     AppNotificationType.unknown => Icons.notifications_outlined,
   };
 
@@ -216,6 +226,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
     AppNotificationType.jobPostCanceled => '공고 취소',
     AppNotificationType.unfilledWarning => '미충원 안내',
     AppNotificationType.successionOffer => '승계 제안',
+    AppNotificationType.surveyRequest => '평가 요청',
     AppNotificationType.unknown => '알림',
   };
 }
