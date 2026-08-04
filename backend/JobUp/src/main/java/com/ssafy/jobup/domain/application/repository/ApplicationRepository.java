@@ -30,6 +30,9 @@ public interface ApplicationRepository extends JpaRepository<Application, Long> 
     List<Application> findByMemberIdAndStatusInOrderByAppliedAtAscIdAsc(
             Long memberId, List<ApplicationStatus> statuses);
 
+    /** 공고 취소 시 정리 대상 — 그 공고의 살아있는 신청 전부. */
+    List<Application> findByJobPostIdAndStatusIn(Long jobPostId, List<ApplicationStatus> statuses);
+
     /** 대기 선두 — 승계 제안 대상 선정. */
     Optional<Application> findFirstByJobPostIdAndStatusOrderByAppliedAtAscIdAsc(
             Long jobPostId, ApplicationStatus status);

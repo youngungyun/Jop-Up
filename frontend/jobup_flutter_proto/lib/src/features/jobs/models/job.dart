@@ -9,6 +9,18 @@ enum JobFilter {
   final String label;
 }
 
+/// 남은 자리가 정원 대비 얼마나 급한지. 색으로 알린다.
+enum JobSlotUrgency {
+  /// 남은 자리가 없다(대기 신청). 파란색.
+  none,
+
+  /// 정원의 20% 이하만 남았다. 빨간색으로 서두르라고 알린다.
+  scarce,
+
+  /// 아직 넉넉하다(20% 초과). 초록색.
+  plenty,
+}
+
 class Job {
   const Job({
     required this.id,
@@ -47,5 +59,18 @@ class Job {
   String get remainingSlotsLabel => '$remainingSlots자리 남음';
   String get recruitStatusLabel => '정원 $recruitCount명 · $remainingSlots자리 남음';
   bool get isWaitlistOnly => remainingSlots <= 0;
-  String get applicationButtonLabel => isWaitlistOnly ? '대기 신청하기' : '이 일 신청하기';
+  String get applicationButtonLabel => isWaitlistOnly ? '대기열 신청하기' : '일 신청하기';
+
+  /// 남은 자리의 급함 정도. 0자리는 대기 신청(파랑), 정원의 20% 이하는 빨강,
+  /// 그 이상은 초록.
+  ///
+  /// 20% 기준은 소수가 나오면 올림한다. 정원 4명이면 0.8자리를 1자리로 올려,
+  /// 1자리 남았을 때부터 빨간색이 된다.
+  JobSlotUrgency get slotUrgency {
+    if (remainingSlots <= 0) return JobSlotUrgency.none;
+    final scarceThreshold = (recruitCount * 0.2).ceil();
+    return remainingSlots <= scarceThreshold
+        ? JobSlotUrgency.scarce
+        : JobSlotUrgency.plenty;
+  }
 }

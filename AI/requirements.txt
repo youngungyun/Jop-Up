@@ -9,3 +9,4 @@ paddlepaddle-gpu
 pypdf
 python-multipart
 faster-whisper
+boto3

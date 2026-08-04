@@ -4,11 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/app_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/common_widgets.dart';
-import '../settlement/providers/settlement_providers.dart';
 import '../address/providers/interest_district_providers.dart';
+import '../survey/survey_pending_page.dart';
 import 'models/profile_tutorial_step.dart';
 import 'providers/certificate_providers.dart';
 import 'providers/introduction_providers.dart';
+import 'providers/member_metrics_providers.dart';
 import 'providers/profile_providers.dart';
 import 'providers/profile_tutorial_providers.dart';
 import 'providers/work_experience_providers.dart';
@@ -88,9 +89,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       error: (error, stackTrace) => const ['관심 지역을 확인하지 못했어요'],
     );
 
-    // 프로필의 "잡업 머니" 총액은 정산 내역 화면과 같은 provider에서 가져온다 —
-    // 두 화면이 서로 다른 숫자를 보여주는 일이 없도록 소스를 하나로 둔다.
-    final settlementSummary = ref.watch(settlementSummaryProvider).value;
+    final trustScore = ref.watch(trustScoreProvider);
+    final walletBalance = ref.watch(walletBalanceProvider);
 
     // 안내가 떠 있는 동안에는 목록 아래에 여백을 더한다. 짚어 주는 항목을
     // 화면 위쪽까지 굴려 올려야 그 아래에 말풍선이 들어간다.
@@ -176,8 +176,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                         fontWeight: FontWeight.w800,
                       ),
                     ),
-                    const Text(
-                      '92점',
+                    Text(
+                      trustScore.value?.label ?? '확인 중',
                       style: TextStyle(
                         color: blue,
                         fontSize: 28,
@@ -191,13 +191,17 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 8),
-                const LinearProgressIndicator(
-                  value: .92,
+                LinearProgressIndicator(
+                  value: trustScore.value?.progress ?? 0,
                   minHeight: 10,
                   borderRadius: BorderRadius.all(Radius.circular(8)),
                 ),
                 const SizedBox(height: 8),
-                const Text('최근 12번의 근무를 모두 완료했어요.'),
+                Text(
+                  trustScore.hasError
+                      ? '신뢰 점수를 확인하지 못했어요.'
+                      : '근무 기록을 바탕으로 계산된 점수예요.',
+                ),
               ],
             ),
           ),
@@ -211,12 +215,13 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  '잡업 머니 · 지금까지 모은 돈',
+                  '잡업 머니 · 현재 보유 금액',
                   style: TextStyle(color: Colors.white70),
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  settlementSummary?.totalPaidAmountLabel ?? '불러오는 중...',
+                  walletBalance.value?.label ??
+                      (walletBalance.hasError ? '확인하지 못했어요' : '불러오는 중...'),
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 28,
@@ -233,6 +238,23 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                   child: const Text('정산 내역 보기'),
                 ),
               ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 24),
+        const SectionTitle(kicker: '근무 후', title: '평가'),
+        const SizedBox(height: 10),
+        Card(
+          margin: EdgeInsets.zero,
+          child: ListTile(
+            leading: const Icon(Icons.rate_review_outlined, color: blue),
+            title: const Text('평가 대기'),
+            subtitle: const Text('완료한 근무의 상호 평가를 남겨요'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const SurveyPendingPage(),
+              ),
             ),
           ),
         ),

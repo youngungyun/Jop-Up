@@ -1,2 +1,6 @@
 __pycache__/
 image/
+.env
+.pytest_cache/
+.ruff_cache/
+.aws-worker/

@@ -8,6 +8,9 @@ import '../models/app_notification.dart';
 
 typedef NotificationEventHandler = void Function(AppNotification notification);
 
+/// 대기열 변동 신호(queue-update) 수신 핸들러. 알림이 아니라 화면 갱신 트리거다.
+typedef QueueUpdateHandler = void Function(int jobPostId);
+
 class NotificationSseClient {
   NotificationSseClient({
     required this.baseUri,
@@ -21,14 +24,17 @@ class NotificationSseClient {
   bool _running = false;
   int? _lastEventId;
 
-  void start(NotificationEventHandler onNotification) {
+  void start(
+    NotificationEventHandler onNotification, {
+    QueueUpdateHandler? onQueueUpdate,
+  }) {
     // [FE 연동 가이드]
     // 일반 ApiClient는 응답 전체를 읽고 연결을 종료하므로 SSE에 재사용하지 않는다.
     // 이 전용 클라이언트는 로그인 동안 연결을 유지하고, 끊기면 최대 30초의
     // 지수 백오프로 재연결한다.
     stop();
     _running = true;
-    unawaited(_connectLoop(onNotification));
+    unawaited(_connectLoop(onNotification, onQueueUpdate));
   }
 
   void stop() {
@@ -41,11 +47,14 @@ class NotificationSseClient {
     _lastEventId = null;
   }
 
-  Future<void> _connectLoop(NotificationEventHandler onNotification) async {
+  Future<void> _connectLoop(
+    NotificationEventHandler onNotification,
+    QueueUpdateHandler? onQueueUpdate,
+  ) async {
     var retry = const Duration(seconds: 1);
     while (_running) {
       try {
-        await _connectOnce(onNotification);
+        await _connectOnce(onNotification, onQueueUpdate);
         retry = const Duration(seconds: 1);
       } catch (error) {
         if (_running) {
@@ -59,7 +68,10 @@ class NotificationSseClient {
     }
   }
 
-  Future<void> _connectOnce(NotificationEventHandler onNotification) async {
+  Future<void> _connectOnce(
+    NotificationEventHandler onNotification,
+    QueueUpdateHandler? onQueueUpdate,
+  ) async {
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 10)
       ..idleTimeout = const Duration(seconds: 45);
@@ -102,6 +114,11 @@ class NotificationSseClient {
           final notification = AppNotification.fromJson(json);
           _lastEventId = int.tryParse(eventId ?? '') ?? notification.id;
           onNotification(notification);
+        } else if (eventName == 'queue-update' && dataLines.isNotEmpty) {
+          // 휘발성 신호 — Last-Event-ID 커서를 움직이지 않는다 (복구 대상 아님).
+          final json = jsonDecode(dataLines.join('\n')) as Map<String, Object?>;
+          final jobPostId = (json['jobPostId'] as num?)?.toInt();
+          if (jobPostId != null) onQueueUpdate?.call(jobPostId);
         }
         eventName = null;
         eventId = null;

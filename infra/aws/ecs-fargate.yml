@@ -48,6 +48,22 @@ Parameters:
   AiApiUrl:
     Type: String
     Default: http://localhost:8000
+  AiQueueEnabled:
+    Type: String
+    Default: 'false'
+    AllowedValues:
+      - 'true'
+      - 'false'
+    Description: Enable S3/SQS processing after the local GPU worker is online.
+  AiArtifactBucketName:
+    Type: String
+    Default: ''
+  AiJobQueueUrl:
+    Type: String
+    Default: ''
+  AiResultQueueUrl:
+    Type: String
+    Default: ''
   DesiredCount:
     Type: Number
     Default: 1
@@ -507,6 +523,16 @@ Resources:
               Value: 'OFF'
             - Name: AI_API_URL
               Value: !Ref AiApiUrl
+            - Name: AI_QUEUE_ENABLED
+              Value: !Ref AiQueueEnabled
+            - Name: AWS_REGION
+              Value: !Ref AWS::Region
+            - Name: AI_ARTIFACT_BUCKET
+              Value: !Ref AiArtifactBucketName
+            - Name: AI_JOB_QUEUE_URL
+              Value: !Ref AiJobQueueUrl
+            - Name: AI_RESULT_QUEUE_URL
+              Value: !Ref AiResultQueueUrl
             - Name: JAVA_TOOL_OPTIONS
               Value: '-XX:MaxRAMPercentage=75.0 -Dfile.encoding=UTF-8 -Duser.timezone=Asia/Seoul'
             - Name: DD_ENV

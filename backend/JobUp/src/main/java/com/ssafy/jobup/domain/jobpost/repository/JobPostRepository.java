@@ -3,6 +3,7 @@ package com.ssafy.jobup.domain.jobpost.repository;
 import com.ssafy.jobup.domain.jobpost.entity.JobPost;
 import com.ssafy.jobup.domain.jobpost.entity.JobPostStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -14,7 +15,7 @@ import java.util.List;
  * 공고 저장소. JpaRepository를 상속하면 save/findById/findAll/delete 등 기본 CRUD가 자동 제공된다.
  * 메서드 이름 규칙(Query Method)만 지키면 Spring Data JPA가 쿼리를 만들어 준다.
  */
-public interface JobPostRepository extends JpaRepository<JobPost, Long> {
+public interface JobPostRepository extends JpaRepository<JobPost, Long>, JpaSpecificationExecutor<JobPost> {
 
     // 구직자 탐색(F08~F12): 특정 시군구의 신청 가능한 공고를 근무 시작 빠른 순으로.
     //
@@ -60,6 +61,18 @@ public interface JobPostRepository extends JpaRepository<JobPost, Long> {
                AND jp.filledCount > 0
             """)
     int releaseSeat(@Param("jobPostId") Long jobPostId);
+
+    /** 미충원 경고 대상 — OPEN이고 마감이 :until 안으로 다가왔는데 정원 미달, 아직 미경고. */
+    @Query("""
+            SELECT jp FROM JobPost jp
+             WHERE jp.status = com.ssafy.jobup.domain.jobpost.entity.JobPostStatus.OPEN
+               AND jp.applicationDeadline > :now
+               AND jp.applicationDeadline <= :until
+               AND jp.filledCount < jp.recruitCount
+               AND jp.unfilledWarnedAt IS NULL
+            """)
+    List<JobPost> findUnfilledWarningTargets(
+            @Param("now") LocalDateTime now, @Param("until") LocalDateTime until);
 
     /**
      * 모집 마감기한이 지난 OPEN 공고를 일괄 마감한다(자동 마감).

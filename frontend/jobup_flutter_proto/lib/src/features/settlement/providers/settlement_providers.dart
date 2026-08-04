@@ -1,14 +1,17 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/app_providers.dart';
+import '../data/http_settlement_repository.dart';
 import '../data/mock_settlement_repository.dart';
 import '../data/settlement_repository.dart';
 import '../models/settlement.dart';
 
-// 백엔드 API 준비되면 이 줄만 HttpSettlementRepository로 교체하면 된다.
-final settlementRepositoryProvider = Provider<SettlementRepository>(
-  (ref) => const MockSettlementRepository(),
-  name: 'settlementRepositoryProvider',
-);
+final settlementRepositoryProvider = Provider<SettlementRepository>((ref) {
+  if (ref.watch(appConfigProvider).useMockAuth) {
+    return const MockSettlementRepository();
+  }
+  return HttpSettlementRepository(apiClient: ref.watch(apiClientProvider));
+}, name: 'settlementRepositoryProvider');
 
 final settlementSummaryProvider =
     AsyncNotifierProvider<SettlementSummaryController, SettlementSummary>(

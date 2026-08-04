@@ -9,7 +9,7 @@ import 'providers/settlement_providers.dart';
 /// 정산 내역 화면.
 ///
 /// 시니어 사용자가 주로 쓰는 화면이라 정보를 줄이고 글자를 크게 뒀다:
-/// 상단에 "지금까지 받은 돈" 한 줄, 그 아래로 근무별 내역 카드 목록만
+/// 상단에 "최근 정산 내역 합계" 한 줄, 그 아래로 근무별 내역 카드 목록만
 /// 보여준다. 카드를 누르면 그 한 건의 상세 정보를 팝업(바텀시트)으로
 /// 보여준다 — 별도 화면으로 이동하지 않는 단순한 조회라서다.
 class SettlementHistoryPage extends ConsumerWidget {
@@ -23,12 +23,14 @@ class SettlementHistoryPage extends ConsumerWidget {
       appBar: AppBar(title: const Text('정산 내역')),
       body: SafeArea(
         child: RefreshIndicator(
-          onRefresh: () => ref.read(settlementSummaryProvider.notifier).refresh(),
+          onRefresh: () =>
+              ref.read(settlementSummaryProvider.notifier).refresh(),
           child: summaryState.when(
             data: (summary) => _SettlementList(summary: summary),
             loading: () => _loadingList(),
             error: (error, stackTrace) => _errorList(
-              onRetry: () => ref.read(settlementSummaryProvider.notifier).retry(),
+              onRetry: () =>
+                  ref.read(settlementSummaryProvider.notifier).retry(),
             ),
           ),
         ),
@@ -108,7 +110,7 @@ class _SettlementSummaryCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            '지금까지 받은 돈',
+            '최근 정산 내역 합계',
             style: TextStyle(color: Colors.white70, fontSize: 16),
           ),
           const SizedBox(height: 8),

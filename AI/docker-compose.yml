@@ -1,0 +1,59 @@
+name: jobup-ai
+
+x-ai-base: &ai-base
+  build:
+    context: .
+  image: ${AI_IMAGE_URI:-jobup-ai:local}
+  env_file:
+    - path: .env
+      required: false
+  environment:
+    AWS_REGION: ${AWS_REGION:-ap-northeast-2}
+    AWS_DEFAULT_REGION: ${AWS_REGION:-ap-northeast-2}
+    GPU_CONCURRENCY: ${GPU_CONCURRENCY:-1}
+    HOME: /models/paddle
+  gpus: all
+  restart: unless-stopped
+  volumes:
+    - huggingface-cache:/models/huggingface
+    - paddle-cache:/models/paddle
+
+services:
+  api:
+    <<: *ai-base
+    container_name: jobup-ai-api
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 180s
+
+  worker:
+    <<: *ai-base
+    container_name: jobup-ai-worker
+    profiles: ["worker"]
+    command: ["python", "-m", "app.worker"]
+    environment:
+      AWS_REGION: ${AWS_REGION:-ap-northeast-2}
+      AWS_DEFAULT_REGION: ${AWS_REGION:-ap-northeast-2}
+      HOME: /models/paddle
+      AWS_PROFILE: ${AWS_PROFILE:-jobup-ai-worker}
+      AWS_SHARED_CREDENTIALS_FILE: /home/jobup/.aws/credentials
+      AWS_CONFIG_FILE: /home/jobup/.aws/config
+      AI_ARTIFACT_BUCKET: ${AI_ARTIFACT_BUCKET:-}
+      AI_JOB_QUEUE_URL: ${AI_JOB_QUEUE_URL:-}
+      AI_RESULT_QUEUE_URL: ${AI_RESULT_QUEUE_URL:-}
+      AI_WORKER_POLL_WAIT_SECONDS: ${AI_WORKER_POLL_WAIT_SECONDS:-20}
+      AI_WORKER_VISIBILITY_TIMEOUT_SECONDS: ${AI_WORKER_VISIBILITY_TIMEOUT_SECONDS:-300}
+      AI_WORKER_MAX_ATTEMPTS: ${AI_WORKER_MAX_ATTEMPTS:-3}
+    volumes:
+      - huggingface-cache:/models/huggingface
+      - paddle-cache:/models/paddle
+      - ${AI_AWS_DIR:-./.aws-worker}:/home/jobup/.aws:ro
+
+volumes:
+  huggingface-cache:
+  paddle-cache:
