@@ -88,15 +88,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const SizedBox(height: 24),
-                Container(
-                  width: 56,
-                  height: 56,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE6F1FB),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: const Icon(Icons.work_outline, color: blue, size: 28),
+                Image.asset(
+                  "assets/images/jobup_mark.png",
+                  width: 80,
+                  height: 80,
                 ),
                 const SizedBox(height: 14),
                 Text(
@@ -122,9 +117,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                 ],
                 _OAuthButton(
                   label: '카카오로 로그인',
-                  icon: Icons.chat_bubble_outline,
                   color: const Color(0xFFFEE500),
-                  foreground: const Color(0xFF191919),
+                  foreground: const Color(0xD9000000),
                   onPressed: () => ref
                       .read(authSessionProvider.notifier)
                       .beginLogin(AuthProvider.kakao, _role),
@@ -132,8 +126,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                 const SizedBox(height: 10),
                 _OAuthButton(
                   label: '네이버로 로그인',
-                  icon: Icons.account_circle_outlined,
-                  color: const Color(0xFF03C75A),
+                  color: const Color(0xFF03A94D),
                   foreground: Colors.white,
                   onPressed: () => ref
                       .read(authSessionProvider.notifier)
@@ -152,23 +145,24 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 const SizedBox(height: 24),
-                TextButton(
-                  onPressed: () => ref
-                      .read(authSessionProvider.notifier)
-                      .simulateLoginFailure(),
-                  child: const Text(
-                    '🛠 테스트: 로그인 실패 화면 보기',
-                    style: TextStyle(color: Colors.grey),
-                  ),
-                ),
-                TextButton(
-                  onPressed: () =>
-                      Navigator.pushNamed(context, '/access-denied'),
-                  child: const Text(
-                    '🛠 테스트: 접근 제한 화면 보기',
-                    style: TextStyle(color: Colors.grey),
-                  ),
-                ),
+                // 테스트 화면 보기 버튼 주석
+                // TextButton(
+                //   onPressed: () => ref
+                //       .read(authSessionProvider.notifier)
+                //       .simulateLoginFailure(),
+                //   child: const Text(
+                //     '🛠 테스트: 로그인 실패 화면 보기',
+                //     style: TextStyle(color: Colors.grey),
+                //   ),
+                // ),
+                // TextButton(
+                //   onPressed: () =>
+                //       Navigator.pushNamed(context, '/access-denied'),
+                //   child: const Text(
+                //     '🛠 테스트: 접근 제한 화면 보기',
+                //     style: TextStyle(color: Colors.grey),
+                //   ),
+                // ),
               ],
             ),
           ),
@@ -202,50 +196,54 @@ class _SignUpPageState extends ConsumerState<SignUpPage> {
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 520),
-          child: ListView(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
-            children: [
-              Text(
-                '간편하게 시작하세요',
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                '처음 한 번만 역할과 필수 정보를 등록해요.',
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-              const SizedBox(height: 32),
-              _RoleSegmentedButton(
-                role: _role,
-                onChanged: (role) => setState(() => _role = role),
-              ),
-              const SizedBox(height: 16),
-              _OAuthButton(
-                label: '카카오로 회원가입',
-                icon: Icons.chat_bubble_outline,
-                color: const Color(0xFFFEE500),
-                foreground: const Color(0xFF191919),
-                onPressed: () => ref
-                    .read(authSessionProvider.notifier)
-                    .beginSignUp(AuthProvider.kakao, _role),
-              ),
-              const SizedBox(height: 10),
-              _OAuthButton(
-                label: '네이버로 회원가입',
-                icon: Icons.account_circle_outlined,
-                color: const Color(0xFF03C75A),
-                foreground: Colors.white,
-                onPressed: () => ref
-                    .read(authSessionProvider.notifier)
-                    .beginSignUp(AuthProvider.naver, _role),
-              ),
-              const SizedBox(height: 20),
-              Text(
-                '회원가입을 진행하면 서비스 이용약관과 개인정보 처리방침에 동의하게 됩니다.',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  '간편하게 시작하세요',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  '처음 한 번만 역할과 필수 정보를 등록해요.',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+                const SizedBox(height: 12),
+                _RoleSegmentedButton(
+                  role: _role,
+                  onChanged: (role) => setState(() => _role = role),
+                ),
+                const SizedBox(height: 12),
+                _OAuthButton(
+                  label: '카카오로 회원가입',
+                  color: const Color(0xFFFEE500),
+                  foreground: const Color(0xD9000000),
+                  onPressed: () => ref
+                      .read(authSessionProvider.notifier)
+                      .beginSignUp(AuthProvider.kakao, _role),
+                ),
+                const SizedBox(height: 10),
+                _OAuthButton(
+                  label: '네이버로 회원가입',
+                  color: const Color(0xFF03A94D),
+                  foreground: Colors.white,
+                  onPressed: () => ref
+                      .read(authSessionProvider.notifier)
+                      .beginSignUp(AuthProvider.naver, _role),
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  '회원가입을 진행하면 서비스 이용약관과 개인정보 처리방침에 동의하게 됩니다.',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 68),
+              ],
+            ),
           ),
         ),
       ),
@@ -431,33 +429,33 @@ class _RecruiterSignUpPageState extends ConsumerState<RecruiterSignUpPage> {
             ),
           ),
           const SizedBox(height: 16),
-          ExpansionTile(
-            tilePadding: EdgeInsets.zero,
-            title: const Text('사업자 정보 (선택)'),
-            subtitle: const Text('입력하지 않아도 가입할 수 있어요.'),
-            children: [
-              TextField(decoration: _signUpFieldDecoration(label: '상호')),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _businessNumberController,
-                decoration: _signUpFieldDecoration(
-                  label: '사업자등록번호',
-                  helperText: '숫자 10자리',
-                ),
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                autovalidateMode: AutovalidateMode.onUserInteraction,
-                validator: (value) {
-                  if (value == null || value.isEmpty) return null;
-                  return value.length == 10 ? null : '사업자등록번호 형식에 맞지 않습니다.';
-                },
-              ),
-              const SizedBox(height: 12),
-              TextField(decoration: _signUpFieldDecoration(label: '대표자명')),
-              const SizedBox(height: 12),
-              TextField(decoration: _signUpFieldDecoration(label: '사업장 주소')),
-            ],
-          ),
+          // ExpansionTile(
+          //   tilePadding: EdgeInsets.zero,
+          //   title: const Text('사업자 정보 (선택)'),
+          //   subtitle: const Text('입력하지 않아도 가입할 수 있어요.'),
+          //   children: [
+          //     TextField(decoration: _signUpFieldDecoration(label: '상호')),
+          //     const SizedBox(height: 12),
+          //     TextFormField(
+          //       controller: _businessNumberController,
+          //       decoration: _signUpFieldDecoration(
+          //         label: '사업자등록번호',
+          //         helperText: '숫자 10자리',
+          //       ),
+          //       keyboardType: TextInputType.number,
+          //       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          //       autovalidateMode: AutovalidateMode.onUserInteraction,
+          //       validator: (value) {
+          //         if (value == null || value.isEmpty) return null;
+          //         return value.length == 10 ? null : '사업자등록번호 형식에 맞지 않습니다.';
+          //       },
+          //     ),
+          //     const SizedBox(height: 12),
+          //     TextField(decoration: _signUpFieldDecoration(label: '대표자명')),
+          //     const SizedBox(height: 12),
+          //     TextField(decoration: _signUpFieldDecoration(label: '사업장 주소')),
+          //   ],
+          // ),
           const SizedBox(height: 28),
           FilledButton(
             onPressed: () {
@@ -610,21 +608,18 @@ class _RoleCard extends StatelessWidget {
 class _OAuthButton extends StatelessWidget {
   const _OAuthButton({
     required this.label,
-    required this.icon,
     required this.color,
     required this.foreground,
     required this.onPressed,
   });
 
   final String label;
-  final IconData icon;
   final Color color, foreground;
   final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) => FilledButton.icon(
     onPressed: onPressed,
-    icon: Icon(icon),
     label: Text(label),
     style: FilledButton.styleFrom(
       backgroundColor: color,
