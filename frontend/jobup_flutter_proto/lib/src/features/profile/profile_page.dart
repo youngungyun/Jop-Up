@@ -136,15 +136,9 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '$name님',
-                    style: Theme.of(context).textTheme.headlineMedium,
-                  ),
-                  const Text('광주광역시 광산구\n본인 확인 완료'),
-                ],
+              child: Text(
+                '$name님',
+                style: Theme.of(context).textTheme.headlineMedium,
               ),
             ),
             IconButton(
@@ -164,8 +158,6 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
               children: [
                 Metric('일한 횟수', workCountLabel),
                 Metric('근무 완료', completionRateLabel),
-                // TODO: 재고용 업체 수는 서버 집계 API가 없어 아직 고정값이다.
-                const Metric('다시 함께', '11곳'),
               ],
             ),
           ),

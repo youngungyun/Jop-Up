@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../shared/widgets/common_widgets.dart';
 import 'job_application_flow.dart';
 import 'providers/job_providers.dart';
 import 'widgets/job_card.dart';
@@ -94,14 +95,9 @@ class _Conditions extends StatelessWidget {
         runSpacing: 8,
         children: conditions
             .map(
+              // 색·글자는 테마의 칩 규칙을 그대로 따른다.
               (condition) => Chip(
                 label: Text(condition),
-                backgroundColor: paper,
-                labelStyle: const TextStyle(
-                  color: ink,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                ),
                 side: const BorderSide(color: blue),
               ),
             )
@@ -119,12 +115,12 @@ class _NoResults extends StatelessWidget {
     padding: const EdgeInsets.symmetric(vertical: 28),
     child: Column(
       children: [
-        const Text(
+        const WordWrapText(
           '조건에 맞는 일자리가 아직 없어요.',
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 8),
-        const Text(
+        const WordWrapText(
           '조건을 바꿔서 다시 말씀해 보세요.',
           style: TextStyle(fontSize: 17, height: 1.4),
         ),
@@ -155,7 +151,7 @@ class _LoadFailed extends StatelessWidget {
     padding: const EdgeInsets.symmetric(vertical: 28),
     child: Column(
       children: [
-        const Text(
+        const WordWrapText(
           '일자리를 불러오지 못했어요.',
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
         ),

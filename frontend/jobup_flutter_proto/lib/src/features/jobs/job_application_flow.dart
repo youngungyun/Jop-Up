@@ -101,7 +101,7 @@ class _VoiceSheetContentState extends ConsumerState<_VoiceSheetContent> {
             // "이전에 OO 경험이 있으시군요."까지 붙어 문장이 계속 길어진다.
             Semantics(
               liveRegion: true,
-              child: Text(
+              child: WordWrapText(
                 _question(conversation),
                 key: voiceAgentReplyKey,
                 style: Theme.of(context).textTheme.headlineMedium,
@@ -121,7 +121,7 @@ class _VoiceSheetContentState extends ConsumerState<_VoiceSheetContent> {
               Semantics(
                 liveRegion: true,
                 label: '음성 인식 결과: $transcript',
-                child: Text(
+                child: WordWrapText(
                   '"$transcript"',
                   key: voiceTranscriptKey,
                   style: TextStyle(fontSize: 17, height: 1.4, color: muted),
@@ -133,7 +133,7 @@ class _VoiceSheetContentState extends ConsumerState<_VoiceSheetContent> {
               const SizedBox(height: 12),
               Semantics(
                 liveRegion: true,
-                child: Text(
+                child: WordWrapText(
                   errorMessage,
                   key: voiceErrorKey,
                   style: const TextStyle(
@@ -472,14 +472,20 @@ class _JobDetailContent extends ConsumerWidget {
           ),
           const SizedBox(height: 18),
           InfoRow('언제', job.time),
-          InfoRow('어디서', '${job.place}\n${job.district}'),
-          _StackedJobInfo(label: '할 일', value: job.task),
+          // 주소에 이미 '서구'가 들어 있으면 지역명을 또 붙이지 않는다.
+          InfoRow(
+            '어디서',
+            job.place.contains(job.district)
+                ? job.place
+                : '${job.place}\n${job.district}',
+          ),
+          InfoRow('할 일', job.task),
           InfoRow('받는 돈', '${job.pay}\n퇴근 확인 후 바로 지급'),
           InfoRow('모집 현황', job.recruitStatusLabel),
           InfoRow(
             '신청 조건',
             job.qualifications.isEmpty
-                ? '신청할 때 서버에서 확인해요'
+                ? '신청할 때 확인해 드려요'
                 : job.qualifications.join('\n'),
           ),
           if (job.employerDisplayName.isNotEmpty)
@@ -514,45 +520,6 @@ class _JobDetailContent extends ConsumerWidget {
       ),
     );
   }
-}
-
-class _StackedJobInfo extends StatelessWidget {
-  const _StackedJobInfo({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 9),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: const TextStyle(color: muted, fontWeight: FontWeight.w700),
-        ),
-        const SizedBox(height: 4),
-        Semantics(
-          label: value,
-          excludeSemantics: true,
-          child: Wrap(
-            spacing: 4,
-            runSpacing: 2,
-            children: value
-                .split(' ')
-                .map(
-                  (word) => Text(
-                    word,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                )
-                .toList(growable: false),
-          ),
-        ),
-      ],
-    ),
-  );
 }
 
 Future<void> showApplyConfirm(BuildContext context, Job job) {
@@ -639,7 +606,7 @@ class _ApplicationConfirmation extends ConsumerWidget {
                     style: Theme.of(context).textTheme.headlineMedium,
                   ),
                   const SizedBox(height: 10),
-                  const Text(
+                  const WordWrapText(
                     '신청 결과는 확정, 대기 또는 신청 불가로 안내돼요.',
                     textAlign: TextAlign.center,
                   ),
@@ -653,7 +620,7 @@ class _ApplicationConfirmation extends ConsumerWidget {
                       borderRadius: BorderRadius.circular(16),
                     ),
                     child: const Text(
-                      '꼭 알아두세요\n근무 직전에 취소하거나 나오지 않으면 서버 정책에 따라 활동이 제한될 수 있어요.',
+                      '꼭 알아두세요\n근무 직전에 취소하거나 나오지 않으면 운영 정책에 따라 활동이 제한될 수 있어요.',
                       style: TextStyle(height: 1.5),
                     ),
                   ),
@@ -917,9 +884,30 @@ class SummaryCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          Text(
-            '${job.day} · ${job.time}\n${job.place}\n${job.pay} — 퇴근 확인 즉시 지급',
-            style: const TextStyle(fontSize: 18, height: 1.6),
+          // 줄 구성은 그대로 두고 금액만 굵게 세운다. 세 줄이 같은 무게로
+          // 흘러가면 정작 확인해야 할 금액이 묻힌다.
+          Semantics(
+            label:
+                '${job.day} · ${job.time}\n${job.place}\n'
+                '${job.pay} — 퇴근 확인 즉시 지급',
+            excludeSemantics: true,
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: keepWordsWhole(
+                      '${job.day} · ${job.time}\n${job.place}\n',
+                    ),
+                  ),
+                  TextSpan(
+                    text: keepWordsWhole(job.pay),
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  TextSpan(text: keepWordsWhole(' — 퇴근 확인 즉시 지급')),
+                ],
+              ),
+              style: const TextStyle(fontSize: 18, height: 1.6),
+            ),
           ),
         ],
       ),

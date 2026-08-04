@@ -56,36 +56,51 @@ class JobUpApp extends ConsumerWidget {
             height: 1.25,
             color: ink,
           ),
+          // 제목에도 행간을 준다. 한글 공고 제목은 두세 줄로 자주 넘어가는데,
+          // height가 없으면 줄 사이가 붙어 본문(1.45~1.5)보다 되레 빽빽해 보인다.
           headlineMedium: TextStyle(
             fontSize: 24,
             fontWeight: FontWeight.w800,
+            height: 1.3,
             color: ink,
           ),
           titleLarge: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w800,
+            height: 1.35,
             color: ink,
           ),
           titleMedium: TextStyle(
             fontSize: 17,
             fontWeight: FontWeight.w700,
+            height: 1.4,
             color: ink,
           ),
           bodyLarge: TextStyle(fontSize: 16, height: 1.5, color: ink),
           bodyMedium: TextStyle(fontSize: 14, height: 1.45, color: muted),
         ),
+        // 흰 카드와 배경(paper)은 밝기 차이가 거의 없어서, 테두리가 없으면
+        // 카드가 배경에 녹아 어디서 끊기는지 안 보인다. 그림자 대신 옅은 선으로
+        // 경계를 준다.
         cardTheme: const CardThemeData(
           color: Colors.white,
           elevation: 0,
           margin: EdgeInsets.zero,
           shape: RoundedRectangleBorder(
+            side: BorderSide(color: line),
             borderRadius: BorderRadius.all(Radius.circular(18)),
           ),
         ),
-        navigationBarTheme: const NavigationBarThemeData(
+        navigationBarTheme: NavigationBarThemeData(
           height: AppSizing.navBarHeight,
-          labelTextStyle: WidgetStatePropertyAll(
-            TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+          // 색을 비워 두면 Material 기본값이 배경과 비슷해 선택 여부를 읽기
+          // 어렵다. 선택은 파랑, 나머지는 본문 회색으로 고정한다.
+          labelTextStyle: WidgetStateProperty.resolveWith(
+            (states) => TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: states.contains(WidgetState.selected) ? blue : muted,
+            ),
           ),
         ),
         listTileTheme: const ListTileThemeData(
@@ -93,6 +108,8 @@ class JobUpApp extends ConsumerWidget {
         ),
         chipTheme: const ChipThemeData(
           padding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          backgroundColor: paper,
+          selectedColor: blueSoft,
           // 글자색을 비워 두면 기본값이 밝은 색이라 칩 배경과 겹쳐 글씨가
           // 보이지 않는다. 선택 여부와 관계없이 배경이 흰색·연한 파랑이므로
           // 두 경우 모두 진한 잉크색으로 고정한다.
@@ -110,6 +127,13 @@ class JobUpApp extends ConsumerWidget {
         filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
             minimumSize: const Size.fromHeight(AppSizing.buttonHeight),
+            backgroundColor: blue,
+            foregroundColor: Colors.white,
+            // Material 기본 비활성색(onSurface 38%/12%)은 대비가 2:1도 안 돼
+            // 글씨가 흐려진다. '이미 신청한 공고예요'처럼 비활성 버튼이
+            // 상태를 알리는 자리가 있어서 읽히는 색으로 고정한다.
+            disabledBackgroundColor: disabledFill,
+            disabledForegroundColor: muted,
             textStyle: const TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.w800,
@@ -122,6 +146,9 @@ class JobUpApp extends ConsumerWidget {
         outlinedButtonTheme: OutlinedButtonThemeData(
           style: OutlinedButton.styleFrom(
             minimumSize: const Size.fromHeight(AppSizing.buttonHeight),
+            foregroundColor: ink,
+            side: const BorderSide(color: line),
+            disabledForegroundColor: muted,
             textStyle: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w700,
