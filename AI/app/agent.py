@@ -31,12 +31,12 @@ workStartFrom은 포함, workStartTo는 제외 기준입니다. 날짜 단위 �
 사용자 메시지는 보통 아래 "직전 질문"에 대한 답변입니다. 한 단어짜리 답변이나 애매한 표현은 직전 질문이 어떤 필드를 물었는지에 맞춰 해석하세요.
 사용자가 직전 질문에 대해 "괜찮아", "아무거나", "상관없어", "무관"처럼 제한이 없다고 답하면, 그 질문의 필드는 조건 없음으로 처리하세요. 해당 값은 null 또는 빈 배열로 두고, searchDraft.unrestrictedFields에 해당 필드명(district, jobKeywords, workDate, workTime)을 넣으세요. 조건 없음은 미입력이 아니므로 같은 질문을 다시 하지 마세요.
 사용자가 근무 조건 또는 자격증 조건이 무관하다고 말하면 searchDraft.unrestrictedFields에 각각 workConditions 또는 certifications를 넣고, 해당 ID 목록은 빈 배열로 두세요.
-updatedFields에는 이번 사용자 메시지에서 실제로 언급하거나 변경한 필드만 넣으세요. 프로필, 이전 검색 초안, 직전 질문에 있던 값을 다시 적는 경우에는 updatedFields에 넣지 마세요.
+updatedFields에는 district, jobKeywords, workDate, workTime, workConditions, certifications 중 이번 사용자 메시지에서 실제로 언급하거나 변경한 필드명만 넣으세요. searchDraft 안의 세부 필드명(workStartFrom, workStartTimeFrom, workConditionIds 등)은 넣지 말고, 날짜에 관한 언급은 workDate로, 시간대에 관한 언급은 workTime으로 묶어서 넣으세요. 프로필, 이전 검색 초안, 직전 질문에 있던 값을 다시 적는 경우에는 updatedFields에 넣지 마세요.
 unrestrictedFields에도 이번 메시지에서 새로 무관으로 지정한 필드만 넣고, 이전 검색 초안의 값을 그대로 복사하지 마세요.
 반드시 아래 JSON 객체만 반환하세요.
 {
   "acknowledgement": "사용자 답변을 짧게 확인하는 문장",
-  "updatedFields": ["이번 메시지에서 변경한 필드명"],
+  "updatedFields": ["district, jobKeywords, workDate, workTime, workConditions, certifications 중 이번 메시지에서 변경한 것만"],
   "searchDraft": {
     "districtName": "지역 이름 또는 null",
     "sigunguCode": "제공된 시군구 코드 또는 null",
@@ -55,7 +55,7 @@ unrestrictedFields에도 이번 메시지에서 새로 무관으로 지정한 �
 
 QUESTION_BY_FIELD = {
     "district": "어느 지역에서 일하고 싶으세요?",
-    "jobKeywords": "어떤 일을 찾고 계세요? 예를 들어 식당, 카페, 매장 정리처럼 말씀해 주세요.",
+    "jobKeywords": "어떤 일을 찾고 계세요?",
     "workDate": "어떤 날에 근무하고 싶으신지 알려주세요.",
     "workTime": "어떤 시간대에 근무하고 싶으신지 알려주세요.",
 }
@@ -157,7 +157,7 @@ def _extract_search_draft(client: OpenAI, developer_message: str, message: str) 
     for attempt in range(2):
         try:
             completion = client.chat.completions.create(
-                model="gpt-4o-mini",
+                model="gpt-5.4-mini",
                 response_format={"type": "json_object"},
                 messages=messages,
             )

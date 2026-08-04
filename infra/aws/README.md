@@ -13,6 +13,7 @@ CloudFront.
 - ECR repository `jobup-backend`
 - private, encrypted, versioned S3 storage for signed Android APKs
 - CloudFront distribution with Origin Access Control for public HTTPS downloads
+  and a non-caching `api/*` behavior that proxies the backend through HTTPS
 - ECS cluster `jobup-dev` and Fargate service `jobup-backend`
 - internet-facing ALB and target group
 - CloudWatch Logs log group
@@ -159,3 +160,9 @@ Runtime notification endpoints:
 Release builds enable notification delivery by default. A local debug build can
 connect to the real notification APIs with
 `--dart-define=ENABLE_NOTIFICATIONS=true`.
+
+The mobile release receives `BackendBaseUrl` from the stack. That output uses
+the CloudFront HTTPS domain; `api/*` requests forward all viewer headers except
+`Host`, all cookies, and all query strings to the ALB with caching disabled.
+This includes the `Authorization` header and preserves the SSE stream while the
+25-second heartbeat keeps the origin response active.

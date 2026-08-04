@@ -8,7 +8,7 @@ void main() {
     final apiClient = _RecordingApiClient();
     final repository = HttpProfileRepository(
       apiClient: apiClient,
-      initialProfile: const Profile(name: '기존 이름', phoneNumber: ''),
+      initialProfile: const Profile(name: '기존 이름'),
     );
 
     await repository.updateBasicInfo(name: '새 이름');
@@ -31,14 +31,18 @@ class _RecordingApiClient implements ApiClient {
   }
 
   @override
-  Future<ApiResponse> delete(String path, {Object? body}) =>
-      throw UnimplementedError();
-
-  @override
   Future<ApiResponse> get(
     String path, {
     Map<String, Object?> query = const {},
-  }) => throw UnimplementedError();
+  }) async => ApiResponse(
+    statusCode: 200,
+    data: {'name': lastBody is Map ? (lastBody as Map)['name'] : ''},
+    headers: const {},
+  );
+
+  @override
+  Future<ApiResponse> delete(String path, {Object? body}) =>
+      throw UnimplementedError();
 
   @override
   Future<ApiResponse> patch(String path, {Object? body}) =>

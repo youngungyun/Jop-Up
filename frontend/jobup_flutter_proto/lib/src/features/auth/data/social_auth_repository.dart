@@ -63,17 +63,27 @@ class KakaoNaverSocialAuthRepository implements SocialAuthRepository {
 
   Future<String> _loginWithKakao() async {
     OAuthToken token;
+    var usedKakaoTalk = false;
     if (await isKakaoTalkInstalled()) {
       try {
+        usedKakaoTalk = true;
         token = await UserApi.instance.loginWithKakaoTalk();
       } catch (_) {
+        usedKakaoTalk = false;
         token = await UserApi.instance.loginWithKakaoAccount();
       }
     } else {
       token = await UserApi.instance.loginWithKakaoAccount();
     }
 
-    final idToken = token.idToken;
+    var idToken = token.idToken;
+    if ((idToken == null || idToken.isEmpty) && usedKakaoTalk) {
+      _debugAuth(
+        'KakaoTalk login returned no ID token; retrying with Kakao Account.',
+      );
+      token = await UserApi.instance.loginWithKakaoAccount();
+      idToken = token.idToken;
+    }
     _debugAuth(
       'Kakao ID token issued: present=${idToken != null}, '
       'length=${idToken?.length ?? 0}',

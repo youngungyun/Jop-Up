@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -86,13 +85,6 @@ class _VoiceSheetContentState extends ConsumerState<_VoiceSheetContent> {
           ),
           const SizedBox(height: 8),
           Center(child: VoiceAssistantMascot(state: _assistantState)),
-          if (kDebugMode) ...[
-            const SizedBox(height: 8),
-            _VoiceAssistantPreview(
-              selectedState: _assistantState,
-              onSelected: (state) => setState(() => _assistantState = state),
-            ),
-          ],
           if (_transcript case final transcript?) ...[
             const SizedBox(height: 12),
             Semantics(
@@ -260,44 +252,6 @@ class _VoiceSheetContentState extends ConsumerState<_VoiceSheetContent> {
       };
     });
   }
-}
-
-class _VoiceAssistantPreview extends StatelessWidget {
-  const _VoiceAssistantPreview({
-    required this.selectedState,
-    required this.onSelected,
-  });
-
-  final VoiceAssistantState selectedState;
-  final ValueChanged<VoiceAssistantState> onSelected;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(
-        '모션 미리보기',
-        style: Theme.of(context).textTheme.labelLarge?.copyWith(color: muted),
-      ),
-      const SizedBox(height: 6),
-      Wrap(
-        spacing: 6,
-        runSpacing: 6,
-        children: VoiceAssistantState.values
-            .map(
-              (state) => ChoiceChip(
-                key: state.previewKey,
-                label: Text(state.previewLabel),
-                selected: state == selectedState,
-                showCheckmark: false,
-                visualDensity: VisualDensity.compact,
-                onSelected: (_) => onSelected(state),
-              ),
-            )
-            .toList(),
-      ),
-    ],
-  );
 }
 
 Future<void> showJobSheet(BuildContext context, String jobId) async {
@@ -651,7 +605,6 @@ class _ApplicationErrorPage extends ConsumerWidget {
             child: const Text('다시 시도'),
           ),
           const SizedBox(height: 10),
-          const _DebugApplicationPreviewButton(),
           TextButton(
             onPressed: () {
               ref.read(jobApplicationProvider.notifier).reset();
@@ -757,8 +710,6 @@ class _ApplicationResultPageState
                 : Duration.zero,
             child: Column(
               children: [
-                const _DebugApplicationPreviewButton(),
-                if (kDebugMode) const SizedBox(height: 10),
                 FilledButton(
                   onPressed: !_revealed
                       ? null
@@ -827,116 +778,6 @@ class _ApplicationResultPageState
       await ref.read(jobApplicationProvider.notifier).cancel(applicationId);
     }
   }
-}
-
-class _DebugApplicationPreviewButton extends ConsumerWidget {
-  const _DebugApplicationPreviewButton();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    if (!kDebugMode) return const SizedBox.shrink();
-
-    return OutlinedButton.icon(
-      onPressed: () => _showPreviewSheet(context, ref),
-      icon: const Icon(Icons.visibility_outlined),
-      label: const Text('다른 신청 결과 미리보기'),
-    );
-  }
-
-  Future<void> _showPreviewSheet(BuildContext context, WidgetRef ref) {
-    final controller = ref.read(jobApplicationProvider.notifier);
-    final applicationId = 'preview-${controller.activeJobId ?? 'application'}';
-
-    return showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '개발용 신청 결과 미리보기',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 8),
-              const Text('실제 신청이나 서버 데이터는 변경하지 않아요.'),
-              const SizedBox(height: 12),
-              _PreviewTile(
-                label: '확정 결과 보기',
-                icon: Icons.check_circle_outline,
-                onTap: () => _select(
-                  sheetContext,
-                  () => controller.debugPreview(
-                    JobApplicationConfirmed(applicationId: applicationId),
-                  ),
-                ),
-              ),
-              _PreviewTile(
-                label: '대기 결과 보기',
-                icon: Icons.hourglass_top,
-                onTap: () => _select(
-                  sheetContext,
-                  () => controller.debugPreview(
-                    JobApplicationWaitlisted(
-                      applicationId: applicationId,
-                      position: 3,
-                    ),
-                  ),
-                ),
-              ),
-              _PreviewTile(
-                label: '신청 불가 결과 보기',
-                icon: Icons.info_outline,
-                onTap: () => _select(
-                  sheetContext,
-                  () => controller.debugPreview(
-                    const JobApplicationUnavailable(
-                      reason: '필수 자격 조건을 충족하지 못했어요.',
-                    ),
-                  ),
-                ),
-              ),
-              _PreviewTile(
-                label: '오류 결과 보기',
-                icon: Icons.wifi_off,
-                onTap: () =>
-                    _select(sheetContext, controller.debugPreviewError),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  void _select(BuildContext context, VoidCallback update) {
-    Navigator.pop(context);
-    update();
-  }
-}
-
-class _PreviewTile extends StatelessWidget {
-  const _PreviewTile({
-    required this.label,
-    required this.icon,
-    required this.onTap,
-  });
-
-  final String label;
-  final IconData icon;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => ListTile(
-    contentPadding: EdgeInsets.zero,
-    leading: Icon(icon, color: blue),
-    title: Text(label),
-    trailing: const Icon(Icons.chevron_right),
-    onTap: onTap,
-  );
 }
 
 class SummaryCard extends StatelessWidget {

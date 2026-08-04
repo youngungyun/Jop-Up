@@ -127,6 +127,12 @@ public class NotificationSseService {
         } catch (IOException | IllegalStateException exception) {
             // 끊어진 emitter를 다음 발송에서도 반복 사용하지 않도록 실패 즉시 제거한다.
             remove(memberId, emitter);
+            try {
+                // map에서만 제거하면 Servlet async 요청은 timeout까지 살아남을 수 있다.
+                emitter.completeWithError(exception);
+            } catch (IllegalStateException ignored) {
+                // 이미 컨테이너가 완료한 emitter라면 추가로 종료할 작업이 없다.
+            }
             log.debug("SSE connection removed after send failure. memberId={}", memberId);
             return false;
         }

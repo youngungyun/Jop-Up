@@ -41,7 +41,11 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   }
 
   Widget _buildProfileList(BuildContext context) {
-    final name = ref.watch(profileProvider).value?.name ?? '내 정보';
+    // 이름을 아직 못 불러왔으면 인사말은 '내 정보'로 두고, 아바타는 글자 대신
+    // 사람 아이콘을 보여 준다(빈 원이 뜨지 않도록).
+    final profileName = ref.watch(profileProvider).value?.name ?? '';
+    final name = profileName.isEmpty ? '내 정보' : profileName;
+    final nameInitial = profileName.isEmpty ? '' : profileName.characters.first;
 
     // 세부 항목은 한 줄로 합치지 않고 목록으로 넘긴다. ProfileModule이 항목마다
     // 줄을 나눠 표시하므로, 등록한 항목이 늘어나도 글이 이어 붙지 않는다.
@@ -111,17 +115,19 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
         const SizedBox(height: 8),
         Row(
           children: [
-            const CircleAvatar(
+            CircleAvatar(
               radius: 30,
               backgroundColor: blue,
-              child: Text(
-                '김',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 22,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
+              child: nameInitial.isEmpty
+                  ? const Icon(Icons.person, color: Colors.white, size: 30)
+                  : Text(
+                      nameInitial,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -244,7 +250,6 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
         const SectionTitle(kicker: '일자리 맞춤 정보', title: '내 경험과 선호'),
         const SizedBox(height: 10),
         ProfileModule(
-          spotlightKey: _tutorialKeys[ProfileTutorialStep.interestDistrict],
           icon: Icons.location_on_outlined,
           title: '관심 지역',
           details: interestDistrictDetails,
@@ -273,6 +278,9 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
           title: '한 줄 소개',
           details: [introduction.isEmpty ? '간단한 소개를 추가해 주세요' : introduction],
           incomplete: introduction.isEmpty,
+          // 편집 화면을 거치지 않고 카드에서 바로 고칠 수 있게 한다.
+          onTap: () =>
+              Navigator.pushNamed(context, AppRoutes.profileIntroduction),
         ),
       ],
     );
