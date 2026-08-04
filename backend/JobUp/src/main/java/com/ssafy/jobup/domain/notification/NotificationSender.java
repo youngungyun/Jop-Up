@@ -51,4 +51,12 @@ public interface NotificationSender {
      * @param jobPostId 대기열이 움직인 공고 ID
      */
     void notifyQueueChanged(List<Long> memberIds, Long jobPostId);
+
+    /**
+     * 퇴근이 완료된 근무의 근로자·구인자에게 상호 평가 설문 작성을 요청한다.
+     *
+     * @param memberIds 설문을 작성할 근로자와 구인자 ID 목록. 대상 계산은 호출 도메인의 책임이다.
+     * @param jobPostId 평가 대상 근무 공고 ID. 알림 모듈은 이 값으로 공고 제목 등 표시 정보를 조회한다.
+     */
+    void notifySurveyRequest(List<Long> memberIds, Long jobPostId);
 }

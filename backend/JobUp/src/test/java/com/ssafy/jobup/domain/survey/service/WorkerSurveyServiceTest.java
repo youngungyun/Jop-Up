@@ -64,22 +64,22 @@ class WorkerSurveyServiceTest {
     }
 
     @Test
-    @DisplayName("submit - 스킵하면 문항 응답은 모두 null로 저장된다")
-    void submit_skipped_savesNullAnswers() {
+    @DisplayName("submit - 스킵하면 skipped=true로 모든 문항이 최고점(예)으로 저장된다")
+    void submit_skipped_savesMaxAnswers() {
         AttendanceRecord record = completedRecord();
         given(recordRepository.findById(RECORD_ID)).willReturn(Optional.of(record));
         given(workerSurveyRepository.existsByAttendanceRecordId(RECORD_ID)).willReturn(false);
 
-        // 스킵인데 문항 값이 함께 와도 저장되지 않아야 한다
-        workerSurveyService.submit(WORKER_ID, request(true, true, true, true));
+        // 건너뛰기는 응답 포기가 아니라 최고점 처리다 — 함께 온 문항 값과 무관하게 모두 예로 저장된다
+        workerSurveyService.submit(WORKER_ID, request(true, false, false, false));
 
         ArgumentCaptor<WorkerSurvey> captor = ArgumentCaptor.forClass(WorkerSurvey.class);
         verify(workerSurveyRepository).save(captor.capture());
         WorkerSurvey saved = captor.getValue();
         assertThat(saved.getSkipped()).isTrue();
-        assertThat(saved.getJobMatchedPosting()).isNull();
-        assertThat(saved.getFinishedOnTime()).isNull();
-        assertThat(saved.getWasFriendly()).isNull();
+        assertThat(saved.getJobMatchedPosting()).isTrue();
+        assertThat(saved.getFinishedOnTime()).isTrue();
+        assertThat(saved.getWasFriendly()).isTrue();
     }
 
     @Test
