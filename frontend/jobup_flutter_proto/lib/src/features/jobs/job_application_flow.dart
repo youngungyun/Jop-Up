@@ -7,6 +7,10 @@ import '../../app/app_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/common_widgets.dart';
 import '../ai/data/voice_recorder.dart';
+import '../ai/models/agent_search_draft.dart';
+import '../ai/models/agent_search_draft_mapper.dart';
+import '../ai/providers/agent_conversation.dart';
+import '../ai/providers/agent_providers.dart';
 import '../ai/providers/stt_providers.dart';
 import 'models/job.dart';
 import 'models/job_application.dart';
@@ -16,25 +20,22 @@ import 'widgets/slot_number_badge.dart';
 import 'widgets/voice_assistant_mascot.dart';
 import 'widgets/voice_record_button.dart';
 
-Future<void> showVoiceSheet(
-  BuildContext context,
-  VoidCallback applyFilter,
-) async {
+Future<void> showVoiceSheet(BuildContext context) async {
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (context) => _VoiceSheetContent(applyFilter: applyFilter),
+    builder: (context) => const _VoiceSheetContent(),
   );
 }
 
 const voiceTranscriptKey = ValueKey<String>('voice-transcript');
 const voiceErrorKey = ValueKey<String>('voice-error');
+const voiceAgentReplyKey = ValueKey<String>('voice-agent-reply');
+const voiceAgentRetryKey = ValueKey<String>('voice-agent-retry');
 
 class _VoiceSheetContent extends ConsumerStatefulWidget {
-  const _VoiceSheetContent({required this.applyFilter});
-
-  final VoidCallback applyFilter;
+  const _VoiceSheetContent();
 
   @override
   ConsumerState<_VoiceSheetContent> createState() => _VoiceSheetContentState();
@@ -54,6 +55,17 @@ class _VoiceSheetContentState extends ConsumerState<_VoiceSheetContent> {
   Stream<double>? _amplitudes;
 
   @override
+  void initState() {
+    super.initState();
+    // 화면 진입 시 한 번. 서버가 관심지역·경력·자격증을 읽어 첫 질문을 만들어 준다.
+    unawaited(
+      Future<void>.microtask(
+        () => ref.read(agentConversationProvider.notifier).start(),
+      ),
+    );
+  }
+
+  @override
   void dispose() {
     if (_isListening) {
       unawaited(ref.read(voiceRecorderProvider).cancel());
@@ -62,128 +74,228 @@ class _VoiceSheetContentState extends ConsumerState<_VoiceSheetContent> {
   }
 
   @override
-  Widget build(BuildContext context) => SafeArea(
-    child: SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            '일자리 도우미',
-            style: TextStyle(color: blue, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 5),
-          Text(
-            '어떤 일을 찾으세요?',
-            style: Theme.of(context).textTheme.headlineMedium,
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            '편하게 말씀하거나, 아래 문장을 눌러도 돼요.',
-            style: TextStyle(fontSize: 17, height: 1.4),
-          ),
-          const SizedBox(height: 8),
-          Center(child: VoiceAssistantMascot(state: _assistantState)),
-          if (_transcript case final transcript?) ...[
-            const SizedBox(height: 12),
-            Semantics(
-              liveRegion: true,
-              label: '음성 인식 결과: $transcript',
-              child: Card(
-                key: voiceTranscriptKey,
-                color: blueSoft,
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Icon(Icons.format_quote, color: blue),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          transcript,
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                            height: 1.4,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+  Widget build(BuildContext context) {
+    final conversation = ref.watch(agentConversationProvider);
+    // 조건이 다 모이면 대화를 끝내고 그 조건으로 공고를 조회한다.
+    // 공고 조회는 에이전트가 아니라 프론트가 직접 한다.
+    ref.listen(agentConversationProvider, (previous, next) {
+      if (next.isReadyToSearch && previous?.isReadyToSearch != true) {
+        _showJobResults(next.searchDraft);
+      }
+    });
+
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              '일자리 도우미',
+              style: TextStyle(color: blue, fontWeight: FontWeight.w800),
             ),
-          ],
-          if (_errorMessage case final errorMessage?) ...[
-            const SizedBox(height: 12),
+            const SizedBox(height: 5),
+            // 고정 질문만 띄운다. reply는 "OO로 알겠습니다."(확인 문장) + 고정
+            // 질문이라 앞부분이 바로 아래 '내가 말한 내용'과 겹치고, 첫 응답에는
+            // "이전에 OO 경험이 있으시군요."까지 붙어 문장이 계속 길어진다.
             Semantics(
               liveRegion: true,
               child: Text(
-                errorMessage,
-                key: voiceErrorKey,
-                style: const TextStyle(
-                  color: Color(0xFF9C2F20),
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                  height: 1.4,
+                _question(conversation),
+                key: voiceAgentReplyKey,
+                style: Theme.of(context).textTheme.headlineMedium,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Center(
+              child: VoiceAssistantMascot(
+                state: _assistantStateFor(conversation),
+                width: 150,
+              ),
+            ),
+            // 내가 말한 내용은 제대로 알아들었는지 확인만 되면 되므로, 화면의
+            // 주인공인 질문보다 조용하게 둔다.
+            if (_transcript case final transcript?) ...[
+              const SizedBox(height: 10),
+              Semantics(
+                liveRegion: true,
+                label: '음성 인식 결과: $transcript',
+                child: Text(
+                  '"$transcript"',
+                  key: voiceTranscriptKey,
+                  style: TextStyle(fontSize: 17, height: 1.4, color: muted),
                 ),
+              ),
+            ],
+            if (_errorMessage ?? conversation.errorMessage
+                case final errorMessage?) ...[
+              const SizedBox(height: 12),
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  errorMessage,
+                  key: voiceErrorKey,
+                  style: const TextStyle(
+                    color: Color(0xFF9C2F20),
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    height: 1.4,
+                  ),
+                ),
+              ),
+            ],
+            // 502·504는 서버 draft가 갱신되지 않은 채 실패한 것이라, 같은 답변을
+            // 그대로 다시 보내면 진행 상황을 잃지 않는다.
+            if (conversation.canRetry) ...[
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.tonal(
+                  key: voiceAgentRetryKey,
+                  onPressed: _isBusy(conversation)
+                      ? null
+                      : ref.read(agentConversationProvider.notifier).retry,
+                  child: const Text('다시 시도하기'),
+                ),
+              ),
+            ],
+            // 첫 턴이 아니면 예시도 여백도 두지 않는다.
+            if (_quickAnswers(conversation).isNotEmpty) ...[
+              const SizedBox(height: 12),
+              if (_quickAnswersAreHints(conversation)) ...[
+                Text(
+                  '이렇게 말해 보세요',
+                  style: TextStyle(fontSize: 15, color: muted),
+                ),
+                const SizedBox(height: 8),
+              ],
+            ],
+            ..._quickAnswers(conversation).map(
+              (text) => Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: OutlinedButton(
+                  onPressed: _isBusy(conversation)
+                      ? null
+                      : () => _send(text),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 60),
+                    textStyle: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(text),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            // 주 버튼은 폭을 다 쓴다. 아래 문장 버튼들이 전폭인데 이것만 짧으면
+            // 가장 중요한 버튼이 되레 작아 보이고, 누를 자리도 좁아진다.
+            SizedBox(
+              width: double.infinity,
+              child: VoiceRecordButton(
+                isListening: _isListening,
+                isProcessing: _isProcessing || conversation.isSending,
+                amplitudes: _amplitudes,
+                onPressed: _isBusy(conversation) && !_isListening
+                    ? null
+                    : _toggleRecording,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Center(
+              child: Text(
+                '말씀하신 내용은 일자리를 찾는 데만 사용해요.',
+                style: TextStyle(fontSize: 14, color: muted),
               ),
             ),
           ],
-          const SizedBox(height: 12),
-          ...[
-            '내일 오전에 3시간 일하고 싶어요',
-            '집에서 가까운 포장 일을 찾아줘',
-            '제가 신청할 수 있는 일만 보여줘',
-          ].map(
-            (text) => Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: OutlinedButton(
-                onPressed: _isListening || _isProcessing
-                    ? null
-                    : () {
-                        Navigator.pop(context);
-                        widget.applyFilter();
-                      },
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(0, 60),
-                  textStyle: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(text),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          // 주 버튼은 폭을 다 쓴다. 아래 문장 버튼들이 전폭인데 이것만 짧으면
-          // 가장 중요한 버튼이 되레 작아 보이고, 누를 자리도 좁아진다.
-          SizedBox(
-            width: double.infinity,
-            child: VoiceRecordButton(
-              isListening: _isListening,
-              isProcessing: _isProcessing,
-              amplitudes: _amplitudes,
-              onPressed: _isProcessing ? null : _toggleRecording,
-            ),
-          ),
-          const SizedBox(height: 10),
-          Center(
-            child: Text(
-              '말씀하신 내용은 일자리를 찾는 데만 사용해요.',
-              style: TextStyle(fontSize: 14, color: muted),
-            ),
-          ),
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
+
+  bool _isBusy(AgentConversationState conversation) =>
+      _isListening || _isProcessing || conversation.isSending;
+
+  /// 첫 답변 전에만 보여주는 말하기 예시.
+  ///
+  /// 서버의 `exampleAnswers`는 쓰지 않는다. 매 턴 선택지를 띄우면 원하는 답이
+  /// 없을 때마다 결국 음성으로 다시 말해야 해서 누르는 품만 늘어난다. 대화는
+  /// 음성으로 진행하고, 버튼은 "이런 식으로 말하면 된다"를 처음 한 번만 보여준다.
+  static const _speakingExamples = [
+    '내일 오전에 3시간 일하고 싶어요',
+    '집에서 가까운 포장 일을 찾아줘',
+    '광주 북구에서 카페 일 찾아줘',
+  ];
+
+  /// 사용자가 아직 한 번도 답하지 않았는지.
+  bool _isFirstTurn(AgentConversationState conversation) =>
+      !conversation.messages.any((message) => message.isFromUser);
+
+  /// 첫 화면에만 보여줄 버튼.
+  ///
+  /// 관심 지역이 여러 곳이면 서버가 지역명을 예시로 보내준다. 질문 문장에서
+  /// 덜어낸 그 목록이 여기로 온다. 없으면 말하기 예시를 대신 보여준다.
+  List<String> _quickAnswers(AgentConversationState conversation) {
+    if (!_isFirstTurn(conversation)) return const [];
+    return conversation.exampleAnswers.isNotEmpty
+        ? conversation.exampleAnswers
+        : _speakingExamples;
+  }
+
+  /// 말하기 예시일 때만 안내 문구를 붙인다. 지역명 목록은 그 자체로 답이라
+  /// 설명이 필요 없다.
+  bool _quickAnswersAreHints(AgentConversationState conversation) =>
+      conversation.exampleAnswers.isEmpty;
+
+  /// 화면 상단에 띄울 질문 한 문장.
+  ///
+  /// 관심 지역이 여러 곳이면 서버가 질문 뒤에 지역명을 괄호로 붙여 보낸다
+  /// ("...어디에서 일하고 싶으세요? (광주광역시 북구, 광주광역시 서구)").
+  /// 지역명은 예시 버튼으로도 따로 오므로 문장에서는 덜어낸다.
+  String _question(AgentConversationState conversation) {
+    final question = conversation.lastQuestion;
+    if (question == null || question.isEmpty) return '어떤 일을 찾으세요?';
+    return question.replaceFirst(RegExp(r'\s*\([^()]*\)\s*$'), '');
+  }
+
+  VoiceAssistantState _assistantStateFor(AgentConversationState conversation) {
+    if (_assistantState == VoiceAssistantState.apology) return _assistantState;
+    if (conversation.errorMessage != null) return VoiceAssistantState.apology;
+    if (conversation.isSending) return VoiceAssistantState.searching;
+    return _assistantState;
+  }
+
+  Future<void> _send(String message) async {
+    setState(() {
+      _transcript = message;
+      _errorMessage = null;
+      _assistantState = VoiceAssistantState.answering;
+    });
+    await ref.read(agentConversationProvider.notifier).send(message);
+  }
+
+  /// 모인 조건을 넘기고 결과 화면으로 이동한다.
+  ///
+  /// 홈 목록은 건드리지 않는다. AI가 찾은 결과는 전용 화면에서만 보여줘서,
+  /// 사용자가 뒤로 가면 원래 보던 목록이 그대로 남아 있게 한다.
+  void _showJobResults(AgentSearchDraft draft) {
+    ref
+        .read(jobSearchFiltersProvider.notifier)
+        .apply(draft.toJobSearchFilters());
+    // 다음에 열 때는 새 대화로 시작한다.
+    ref.read(agentConversationProvider.notifier).reset();
+    if (!mounted) return;
+
+    final navigator = Navigator.of(context);
+    navigator.pop();
+    navigator.pushNamed(AppRoutes.aiJobResults);
+  }
 
   Future<void> _toggleRecording() =>
       _isListening ? _stopAndTranscribe() : _startRecording();
@@ -230,7 +342,11 @@ class _VoiceSheetContentState extends ConsumerState<_VoiceSheetContent> {
       setState(() {
         _transcript = result.text;
         _assistantState = VoiceAssistantState.answering;
+        _isProcessing = false;
       });
+      // 받아쓴 문장을 그대로 에이전트 답변으로 보낸다.
+      await ref.read(agentConversationProvider.notifier).send(result.text);
+      return;
     } catch (error) {
       if (!mounted) return;
       _showRecordingError(error);

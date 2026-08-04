@@ -11,6 +11,7 @@ import 'package:jobup_flutter_proto/src/app/app_router.dart';
 import 'package:jobup_flutter_proto/src/features/auth/login_page.dart';
 import 'package:jobup_flutter_proto/src/features/jobs/data/job_repository.dart';
 import 'package:jobup_flutter_proto/src/features/jobs/models/job.dart';
+import 'package:jobup_flutter_proto/src/features/jobs/models/job_search_filters.dart';
 import 'package:jobup_flutter_proto/src/features/jobs/providers/job_providers.dart';
 
 class EmptyJobRepository implements JobRepository {
@@ -18,7 +19,10 @@ class EmptyJobRepository implements JobRepository {
   Future<Job> getJob(String id) async => throw StateError('공고 없음');
 
   @override
-  Future<List<Job>> getJobs({JobFilter filter = JobFilter.all}) async {
+  Future<List<Job>> getJobs({
+    JobFilter filter = JobFilter.all,
+    JobSearchFilters search = JobSearchFilters.none,
+  }) async {
     return [];
   }
 }
@@ -30,7 +34,10 @@ class ErrorJobRepository implements JobRepository {
   }
 
   @override
-  Future<List<Job>> getJobs({JobFilter filter = JobFilter.all}) async {
+  Future<List<Job>> getJobs({
+    JobFilter filter = JobFilter.all,
+    JobSearchFilters search = JobSearchFilters.none,
+  }) async {
     throw Exception('네트워크 오류');
   }
 }
@@ -42,7 +49,10 @@ class DelayedJobRepository implements JobRepository {
   Future<Job> getJob(String id) => Completer<Job>().future;
 
   @override
-  Future<List<Job>> getJobs({JobFilter filter = JobFilter.all}) async {
+  Future<List<Job>> getJobs({
+    JobFilter filter = JobFilter.all,
+    JobSearchFilters search = JobSearchFilters.none,
+  }) async {
     return completer.future;
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../features/auth/login_page.dart';
+import '../features/jobs/ai_job_results_page.dart';
 import '../features/jobs/job_application_flow.dart';
 import '../features/jobs/models/job.dart';
 import '../features/profile/availability_page.dart';
@@ -24,6 +25,9 @@ abstract final class AppRoutes {
   static const profileInterestDistricts = '/profile/interest-districts';
   static const settlementHistory = '/settlement';
   static const jobApplicationConfirm = '/jobs/application/confirm';
+
+  /// AI 대화 결과 화면. 화면상의 입구는 없고 대화가 끝났을 때만 이동한다.
+  static const aiJobResults = '/jobs/ai-results';
   static const accessDenied = '/access-denied';
 }
 
@@ -58,6 +62,7 @@ abstract final class AppRouter {
         settings,
         (job) => JobApplicationPage(job: job),
       ),
+      AppRoutes.aiJobResults => _page(settings, const AiJobResultsPage()),
       AppRoutes.accessDenied => _page(settings, const AccessDeniedPage()),
       _ => _page(settings, const _RouteNotFoundPage()),
     };

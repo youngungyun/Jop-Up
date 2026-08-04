@@ -66,12 +66,7 @@ class HomePage extends ConsumerWidget {
               label: '말로 일자리 찾아보기',
               child: FilledButton.tonalIcon(
                 key: voiceSearchButtonKey,
-                onPressed: () => showVoiceSheet(
-                  context,
-                  () => ref
-                      .read(jobFilterProvider.notifier)
-                      .select(JobFilter.available),
-                ),
+                onPressed: () => showVoiceSheet(context),
                 icon: const Icon(Icons.mic_outlined),
                 label: const Text('말로 찾기'),
               ),

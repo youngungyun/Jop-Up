@@ -1,5 +1,6 @@
 import '../../../core/network/api_client.dart';
 import '../models/job.dart';
+import '../models/job_search_filters.dart';
 import 'job_repository.dart';
 
 /// 실제 백엔드(Spring)를 호출하는 구직자 공고 Repository.
@@ -30,13 +31,18 @@ class HttpJobRepository implements JobRepository {
   }
 
   @override
-  Future<List<Job>> getJobs({JobFilter filter = JobFilter.all}) async {
+  Future<List<Job>> getJobs({
+    JobFilter filter = JobFilter.all,
+    JobSearchFilters search = JobSearchFilters.none,
+  }) async {
+    // 데모 피드는 회원 관심지역이 아니라 고정 지역을 보는 경로라 검색 조건을
+    // 받지 않는다.
     final useDemoFeed = demoSigunguCode.isNotEmpty;
     final response = await apiClient.get(
       useDemoFeed ? '/api/job-posts' : '/api/job-posts/feed',
       query: useDemoFeed
           ? {'sigunguCode': demoSigunguCode}
-          : {'memberId': memberId},
+          : {'memberId': memberId, ...search.toQuery()},
     );
     final data = response.data;
     if (data is! List) return const [];
