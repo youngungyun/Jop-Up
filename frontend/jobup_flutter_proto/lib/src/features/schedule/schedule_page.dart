@@ -782,6 +782,7 @@ class _WaitlistSheetBodyState extends ConsumerState<_WaitlistSheetBody> {
                     onRefresh: () =>
                         ref.read(waitlistPreviewsProvider.notifier).refresh(),
                     onAccept: () => _confirmWaitlistOffer(context, preview.id),
+                    onCancel: () => _confirmWaitlistCancel(context, preview.id),
                   ),
                 ),
               );
@@ -838,6 +839,40 @@ class _WaitlistSheetBodyState extends ConsumerState<_WaitlistSheetBody> {
     showAppSnackBar(
       context,
       accepted ? '근무를 수락했어요.' : '근무를 수락하지 못했어요. 다시 시도해 주세요.',
+    );
+  }
+
+  Future<void> _confirmWaitlistCancel(BuildContext context, String id) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('대기 신청을 취소할까요?'),
+        content: const Text('취소하면 이 공고의 대기열에서 빠져요. 나중에 다시 신청할 수 있어요.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('계속 대기하기'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('대기 취소'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+
+    final canceled = await ref
+        .read(waitlistPreviewsProvider.notifier)
+        .cancel(id);
+    if (!context.mounted) return;
+
+    // 남은 대기가 없으면 시트를 닫아 달력으로 돌려보낸다.
+    final remaining = ref.read(waitlistPreviewsProvider).value ?? const [];
+    if (canceled && remaining.isEmpty) Navigator.of(context).pop();
+    showAppSnackBar(
+      context,
+      canceled ? '대기 신청을 취소했어요.' : '대기 취소에 실패했어요. 다시 시도해 주세요.',
     );
   }
 }
@@ -984,12 +1019,14 @@ class _WaitlistPreviewCard extends StatelessWidget {
     required this.isRefreshing,
     required this.onRefresh,
     required this.onAccept,
+    required this.onCancel,
   });
 
   final WaitlistPreview waitlist;
   final bool isRefreshing;
   final VoidCallback onRefresh;
   final VoidCallback onAccept;
+  final VoidCallback onCancel;
 
   @override
   Widget build(BuildContext context) {
@@ -1132,6 +1169,23 @@ class _WaitlistPreviewCard extends StatelessWidget {
                   _WaitlistNumberBadge(number: waitlistNumber),
                 ],
               ),
+            // 대기 상태에서도 스스로 대기열에서 빠질 수 있게 취소를 둔다.
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: TextButton(
+                onPressed: isRefreshing ? null : onCancel,
+                style: TextButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size(0, 48),
+                  textStyle: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                child: const Text('대기 취소'),
+              ),
+            ),
           ],
         ),
       ),

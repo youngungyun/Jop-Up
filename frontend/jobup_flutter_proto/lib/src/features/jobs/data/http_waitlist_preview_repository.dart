@@ -59,4 +59,9 @@ class HttpWaitlistPreviewRepository implements WaitlistPreviewRepository {
   Future<void> rejectOffer(String id) async {
     await apiClient.post('/api/applications/$id/reject');
   }
+
+  @override
+  Future<void> cancelWaitlist(String id) async {
+    await apiClient.post('/api/applications/$id/cancel');
+  }
 }

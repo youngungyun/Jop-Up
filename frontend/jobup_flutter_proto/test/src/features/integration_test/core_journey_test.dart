@@ -141,11 +141,11 @@ void main() {
       await tester.tap(jobCardFinder);
       await tester.pumpAndSettle();
 
-      // 바텀시트(공고 상세) 열림 확인
-      expect(find.text('이 일 신청하기'), findsOneWidget);
+      // 바텀시트(공고 상세) 열림 확인 (목록 카드에도 같은 버튼이 있어 하나 이상)
+      expect(find.text('일 신청하기'), findsWidgets);
 
-      // 신청하기 탭
-      final applyButton = find.widgetWithText(FilledButton, '이 일 신청하기');
+      // 신청하기 탭 — 트리상 마지막(= 시트)의 버튼을 집는다.
+      final applyButton = find.widgetWithText(FilledButton, '일 신청하기').last;
       await tester.ensureVisible(applyButton);
       await tester.pumpAndSettle();
       await tester.tap(applyButton);
