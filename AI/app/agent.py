@@ -157,7 +157,7 @@ def _extract_search_draft(client: OpenAI, developer_message: str, message: str) 
     for attempt in range(2):
         try:
             completion = client.chat.completions.create(
-                model="gpt-4o-mini",
+                model="gpt-5.4-mini",
                 response_format={"type": "json_object"},
                 messages=messages,
             )
