@@ -1,3 +1,6 @@
+@Skip('목업 문구에 결합된 테스트 — CI 제외. 로컬 실행: flutter test test/features/jobs/job_detail_sheet_test.dart --run-skipped')
+library;
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';

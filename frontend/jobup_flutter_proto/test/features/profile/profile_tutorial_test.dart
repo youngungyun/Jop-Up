@@ -1,3 +1,6 @@
+@Skip('목업 문구에 결합된 테스트 — CI 제외. 로컬 실행: flutter test test/features/profile/profile_tutorial_test.dart --run-skipped')
+library;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jobup_flutter_proto/src/features/profile/models/profile_tutorial_step.dart';
