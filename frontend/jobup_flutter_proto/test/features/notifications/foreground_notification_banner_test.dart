@@ -1,4 +1,4 @@
-@Skip('목업 문구에 결합된 테스트 — CI 제외. 로컬 실행: flutter test test/features/notifications/foreground_notification_banner_test.dart --run-skipped')
+@Skip('목업 문구 결합 — CI 제외. 로컬: --run-skipped')
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';

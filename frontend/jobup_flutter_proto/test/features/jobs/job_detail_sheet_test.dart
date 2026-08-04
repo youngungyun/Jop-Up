@@ -1,4 +1,4 @@
-@Skip('목업 문구에 결합된 테스트 — CI 제외. 로컬 실행: flutter test test/features/jobs/job_detail_sheet_test.dart --run-skipped')
+@Skip('목업 문구 결합 — CI 제외. 로컬: --run-skipped')
 library;
 
 import 'dart:async';
