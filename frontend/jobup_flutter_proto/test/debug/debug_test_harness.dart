@@ -4,6 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jobup_flutter_proto/main.dart';
 import 'package:jobup_flutter_proto/src/features/address/data/mock_address_repository.dart';
 import 'package:jobup_flutter_proto/src/features/address/providers/address_providers.dart';
+import 'package:jobup_flutter_proto/src/features/attendance/data/attendance_repository.dart';
+import 'package:jobup_flutter_proto/src/features/attendance/data/mock_attendance_repository.dart';
+import 'package:jobup_flutter_proto/src/features/attendance/providers/attendance_providers.dart';
 import 'package:jobup_flutter_proto/src/features/auth/auth_session.dart';
 import 'package:jobup_flutter_proto/src/features/employer/data/mock_job_posting_repository.dart';
 import 'package:jobup_flutter_proto/src/features/employer/providers/employer_job_posting_providers.dart';
@@ -36,6 +39,7 @@ Future<void> pumpDebugApp(
   ProviderScope Function(ProviderScope baseScope)? buildScope,
   bool isNewMember = false,
   WaitlistPreviewRepository? waitlistRepository,
+  AttendanceRepository? attendanceRepository,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = logicalSize;
@@ -69,6 +73,9 @@ Future<void> pumpDebugApp(
       ),
       memberMetricsRepositoryProvider.overrideWithValue(
         const MockMemberMetricsRepository(),
+      ),
+      attendanceRepositoryProvider.overrideWithValue(
+        attendanceRepository ?? MockAttendanceRepository(),
       ),
     ],
     child: app,
@@ -124,6 +131,9 @@ Future<void> pumpDebugAppAsEmployer(
       ),
       memberMetricsRepositoryProvider.overrideWithValue(
         const MockMemberMetricsRepository(),
+      ),
+      attendanceRepositoryProvider.overrideWithValue(
+        MockAttendanceRepository(),
       ),
     ],
     child: app,

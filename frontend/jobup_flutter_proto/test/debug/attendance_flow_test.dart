@@ -149,10 +149,10 @@ void main() {
       final repository = _SlowAttendanceRepository();
       await pumpDebugApp(
         tester,
+        attendanceRepository: repository,
         buildScope: (baseScope) => ProviderScope(
           overrides: [
             ...baseScope.overrides,
-            attendanceRepositoryProvider.overrideWithValue(repository),
             cameraPermissionRepositoryProvider.overrideWithValue(
               MockCameraPermissionRepository(
                 initialStatus: CameraPermissionStatus.granted,
