@@ -108,4 +108,9 @@ _ResultContent _contentFor(AttendanceStage stage, AttendanceScanOutcome outcome)
         title: '이미 인증된 근무예요',
         description: '같은 근무에 대해 중복으로 인증할 수 없어요.',
       ),
+      AttendanceScanOutcome.serverError => const _ResultContent(
+        isSuccess: false,
+        title: '잠시 후 다시 시도해 주세요',
+        description: '서버에 연결하지 못했어요. 네트워크 상태를 확인한 뒤 다시 스캔해 주세요.',
+      ),
     };

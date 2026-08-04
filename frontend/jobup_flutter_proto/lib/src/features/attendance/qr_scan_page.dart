@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -31,6 +32,27 @@ class QrScanPage extends ConsumerStatefulWidget {
 
 class _QrScanPageState extends ConsumerState<QrScanPage> {
   bool _submitting = false;
+
+  /// 카메라 스캔이 붙기 전까지, 고용주 QR 아래에 표시된 code 문자열을 직접
+  /// 입력해 출/퇴근을 인증해 보기 위한 임시 입력. 디버그 빌드에서만 노출한다.
+  final _codeController = TextEditingController();
+
+  @override
+  void dispose() {
+    _codeController.dispose();
+    super.dispose();
+  }
+
+  void _submitEnteredCode(String rawCode) {
+    final code = rawCode.trim();
+    if (code.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('인증할 코드를 입력해 주세요.')),
+      );
+      return;
+    }
+    _submit(code);
+  }
 
   Future<void> _submit(String scannedValue) async {
     if (_submitting) {
@@ -128,6 +150,36 @@ class _QrScanPageState extends ConsumerState<QrScanPage> {
                   : () => _submit(mockScanInvalidFormatValue),
               child: const Text('잘못된 QR 형식'),
             ),
+            // 카메라 스캔이 붙기 전까지, 고용주 화면 QR 아래에 보이는 code
+            // 문자열을 직접 입력해 실제 서버로 출/퇴근을 인증해 보는 테스트 경로.
+            if (kDebugMode) ...[
+              const SizedBox(height: 24),
+              Text('코드로 직접 인증 (테스트)', style: Theme.of(context).textTheme.titleSmall),
+              const SizedBox(height: 4),
+              const Text(
+                '고용주 QR 화면에 표시된 코드 문자열을 붙여넣어 실제 서버로 인증해요.',
+                style: TextStyle(color: muted, fontSize: 12),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _codeController,
+                enabled: !_submitting,
+                autocorrect: false,
+                enableSuggestions: false,
+                decoration: const InputDecoration(
+                  labelText: '출퇴근 코드',
+                  border: OutlineInputBorder(),
+                ),
+                onSubmitted: _submitting ? null : _submitEnteredCode,
+              ),
+              const SizedBox(height: 10),
+              FilledButton(
+                onPressed: _submitting
+                    ? null
+                    : () => _submitEnteredCode(_codeController.text),
+                child: Text('이 코드로 ${widget.stage.label} 인증'),
+              ),
+            ],
           ],
         ),
       ),
