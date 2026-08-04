@@ -40,22 +40,23 @@ public final class JobPostSpecification {
                 ));
             }
             if (condition.workStartFrom() != null) {
-                predicates.add(criteriaBuilder.greaterThanOrEqualTo(root.get("workStartAt"), condition.workStartFrom()));
+                predicates.add(criteriaBuilder.greaterThan(root.get("workEndAt"), condition.workStartFrom()));
             }
             if (condition.workStartTo() != null) {
                 predicates.add(criteriaBuilder.lessThan(root.get("workStartAt"), condition.workStartTo()));
             }
-            if (condition.workStartTimeFrom() != null) {
+            if (condition.workStartTimeFrom() != null || condition.workStartTimeTo() != null) {
                 Expression<LocalTime> workStartTime = criteriaBuilder.function(
                         "TIME", LocalTime.class, root.get("workStartAt"));
-                predicates.add(criteriaBuilder.greaterThanOrEqualTo(
-                        workStartTime, condition.workStartTimeFrom()));
-            }
-            if (condition.workStartTimeTo() != null) {
-                Expression<LocalTime> workStartTime = criteriaBuilder.function(
-                        "TIME", LocalTime.class, root.get("workStartAt"));
-                predicates.add(criteriaBuilder.lessThanOrEqualTo(
-                        workStartTime, condition.workStartTimeTo()));
+                Expression<LocalTime> workEndTime = criteriaBuilder.function(
+                        "TIME", LocalTime.class, root.get("workEndAt"));
+
+                if (condition.workStartTimeFrom() != null) {
+                    predicates.add(criteriaBuilder.greaterThan(workEndTime, condition.workStartTimeFrom()));
+                }
+                if (condition.workStartTimeTo() != null) {
+                    predicates.add(criteriaBuilder.lessThan(workStartTime, condition.workStartTimeTo()));
+                }
             }
             if (!condition.workConditionIds().isEmpty()) {
                 Join<JobPost, JobPostWorkCondition> conditionJoin = root.join("jobPostWorkConditions");

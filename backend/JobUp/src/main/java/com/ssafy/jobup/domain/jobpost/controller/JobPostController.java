@@ -83,6 +83,12 @@ public class JobPostController {
 
     // 내 피드 — 구직자용, 관심구역 전체의 모집 중 공고 (F08)
     // employerId처럼 memberId도 인증(JWT) 도입 전 임시 파라미터.
+    @Operation(
+            summary = "[구직자] 관심 지역 공고 피드 조회",
+            description = "관심 지역의 모집 중 공고를 조건으로 검색합니다. 근무 가능 기간과 시간대는 공고의 "
+                    + "근무 기간 및 일일 근무 시간대가 겹치는 경우에만 반환합니다. "
+                    + "workStartTo는 종료일 다음 날 00:00:00처럼 제외 범위로 전달합니다."
+    )
     @GetMapping("/feed")
     public List<JobPostResponse> feed(
             @RequestParam(name = "memberId") Long memberId,
