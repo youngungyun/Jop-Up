@@ -92,6 +92,8 @@ public class JobPostController {
     @GetMapping("/feed")
     public List<JobPostResponse> feed(
             @RequestParam(name = "memberId") Long memberId,
+            @Parameter(description = "선택한 시군구 코드. 생략하면 회원의 관심 지역 전체를 조회", example = "29200")
+            @RequestParam(name = "sigunguCode", required = false) String sigunguCode,
             @RequestParam(name = "keyword", required = false) String keyword,
             @RequestParam(name = "workConditionIds", required = false) List<Long> workConditionIds,
             @RequestParam(name = "certificationIds", required = false) List<Long> certificationIds,
@@ -105,7 +107,7 @@ public class JobPostController {
             @DateTimeFormat(iso = DateTimeFormat.ISO.TIME) LocalTime workStartTimeTo
     ) {
         return jobPostService.searchByMemberInterest(
-                memberId, keyword, workConditionIds, certificationIds,
+                memberId, sigunguCode, keyword, workConditionIds, certificationIds,
                 workStartFrom, workStartTo, workStartTimeFrom, workStartTimeTo);
     }
 

@@ -141,6 +141,7 @@ public class JobPostService {
 
     public List<JobPostResponse> searchByMemberInterest(
             Long memberId,
+            String sigunguCode,
             String keyword,
             List<Long> workConditionIds,
             List<Long> certificationIds,
@@ -149,7 +150,9 @@ public class JobPostService {
             LocalTime workStartTimeFrom,
             LocalTime workStartTimeTo
     ) {
-        List<String> sigunguCodes = interestDistrictService.getSigunguCodes(memberId);
+        List<String> sigunguCodes = sigunguCode == null || sigunguCode.isBlank()
+                ? interestDistrictService.getSigunguCodes(memberId)
+                : List.of(sigunguCode.trim());
         if (sigunguCodes.isEmpty()) {
             return List.of();
         }
