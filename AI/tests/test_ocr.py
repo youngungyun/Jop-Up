@@ -73,3 +73,29 @@ def test_certificate_name_uses_repeated_text_suffix():
     ]
 
     assert OCR.extract_certificate_names(texts) == ["데이터분석준전문가"]
+
+
+def test_driving_license_type_is_returned_as_the_supported_certificate_name():
+    texts = [
+        {"page": 1, "text": "자동차운전면허증", "confidence": 0.99},
+        {"page": 1, "text": "종별 1종 보통", "confidence": 0.99},
+        {"page": 1, "text": "면허번호 11-12-123456-78", "confidence": 0.99},
+    ]
+
+    assert OCR.extract_certificate_names(texts) == ["제1종 보통면허"]
+
+
+def test_driving_license_with_parenthesized_type_is_returned():
+    texts = [
+        {"page": 1, "text": "1종 특수(대형견인차)", "confidence": 0.99},
+    ]
+
+    assert OCR.extract_certificate_names(texts) == ["제1종 특수면허(대형견인차)"]
+
+
+def test_low_floor_bus_license_does_not_also_match_bus_license():
+    texts = [
+        {"page": 1, "text": "저상버스운전자격", "confidence": 0.99},
+    ]
+
+    assert OCR.extract_certificate_names(texts) == ["저상버스운전자격"]
