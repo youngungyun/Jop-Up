@@ -2,14 +2,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/app_providers.dart';
 import '../data/http_mutual_survey_repository.dart';
+import '../data/mock_mutual_survey_repository.dart';
 import '../data/mutual_survey_repository.dart';
 import '../models/mutual_survey.dart';
 
-/// 기본값은 실제 백엔드 연동. 위젯 테스트·오프라인 확인은 이 Provider를 Mock으로 override한다.
-final mutualSurveyRepositoryProvider = Provider<MutualSurveyRepository>(
-  (ref) => HttpMutualSurveyRepository(apiClient: ref.watch(apiClientProvider)),
-  name: 'mutualSurveyRepositoryProvider',
-);
+/// 기본값은 실제 백엔드 연동. `USE_MOCK_SURVEY=true`(디버그 빌드 한정)면 백엔드 없이
+/// seed 데이터로 평가 대기·제출 흐름을 확인할 수 있다.
+final mutualSurveyRepositoryProvider = Provider<MutualSurveyRepository>((ref) {
+  final config = ref.watch(appConfigProvider);
+  if (config.useMockSurvey) {
+    return MockMutualSurveyRepository();
+  }
+  return HttpMutualSurveyRepository(apiClient: ref.watch(apiClientProvider));
+}, name: 'mutualSurveyRepositoryProvider');
 
 /// 내가 아직 작성하지 않은 평가 대기 설문 목록.
 final pendingSurveysProvider = FutureProvider.autoDispose<List<PendingSurvey>>(

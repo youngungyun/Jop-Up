@@ -36,6 +36,28 @@ class _MutualSurveySheetState extends ConsumerState<_MutualSurveySheet> {
 
   bool get _allAnswered => _questions.every((q) => _answers[q.field] != null);
 
+  /// 건너뛰기는 최고점 제출이므로, 확인 창에서 '예'를 받은 뒤에만 진행한다.
+  Future<void> _confirmSkip() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        content: const Text('건너뛰기를 하시면 최고점으로 제출됩니다.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('아니오'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('예'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    await _submit(skipped: true);
+  }
+
   Future<void> _submit({required bool skipped}) async {
     final controller = ref.read(surveySubmitControllerProvider.notifier);
     final ok = await controller.submit(
@@ -113,9 +135,9 @@ class _MutualSurveySheetState extends ConsumerState<_MutualSurveySheet> {
                   : const Text('평가 제출'),
             ),
             const SizedBox(height: 8),
-            TextButton(
-              onPressed: submitting ? null : () => _submit(skipped: true),
-              child: const Text('건너뛰기 (최고 평가로 제출)'),
+            FilledButton(
+              onPressed: submitting ? null : _confirmSkip,
+              child: const Text('건너뛰기'),
             ),
           ],
         ),
