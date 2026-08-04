@@ -15,6 +15,7 @@ def test_message_returns_llm_reply(monkeypatch):
             search_draft=SearchDraft(sigungu_code="29200"),
             missing_fields=["jobKeywords", "workTime"],
             next_question="어떤 일을 찾고 계세요?",
+            example_answers=["카페 서빙"],
             ready_to_search=False,
             next_action="CONTINUE_CONVERSATION",
         ),

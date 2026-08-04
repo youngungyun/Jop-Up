@@ -19,7 +19,10 @@ class FakeCompletions:
                     "sigunguCode": "29200",
                     "jobKeywords": ["식당"],
                     "workTime": "평일 오전",
-                    "workStartWithinDays": 3,
+                    "workStartFrom": "2026-08-04T00:00:00",
+                    "workStartTo": "2026-08-07T00:00:00",
+                    "workStartTimeFrom": "06:00:00",
+                    "workStartTimeTo": "12:00:00",
                     "preferredConditions": [],
                 },
             }, ensure_ascii=False),
@@ -37,8 +40,19 @@ def test_start_agent_uses_interest_district_and_experience():
     ))
 
     assert response.search_draft.sigungu_code == "29200"
-    assert response.missing_fields == ["jobKeywords", "workTime"]
+    assert response.missing_fields == ["jobKeywords", "workDate", "workTime"]
+    assert response.example_answers == ["카페 서빙", "주방 보조", "매장 정리"]
     assert "주방 보조" in response.reply
+
+
+def test_start_agent_includes_profile_condition_ids():
+    response = agent.start_agent(AgentContext(
+        verified_certification_ids=[2],
+        preferred_work_condition_ids=[1, 3],
+    ))
+
+    assert response.search_draft.certification_ids == [2]
+    assert response.search_draft.work_condition_ids == [1, 3]
 
 
 def test_start_agent_lists_multiple_interest_districts():
@@ -49,6 +63,7 @@ def test_start_agent_lists_multiple_interest_districts():
 
     assert "광주광역시 북구" in response.next_question
     assert response.search_draft.sigungu_code is None
+    assert response.example_answers == ["광주광역시 북구", "광주광역시 광산구"]
 
 
 def test_agent_returns_search_ready_when_required_conditions_are_collected(monkeypatch):
@@ -65,16 +80,49 @@ def test_agent_returns_search_ready_when_required_conditions_are_collected(monke
 
     assert response.ready_to_search is True
     assert response.next_action == "SHOW_JOB_RESULTS"
-    assert response.search_draft.work_start_within_days == 3
+    assert response.search_draft.work_start_from.isoformat() == "2026-08-04T00:00:00"
+    assert response.search_draft.work_start_to.isoformat() == "2026-08-07T00:00:00"
+    assert response.search_draft.work_start_time_from.isoformat() == "06:00:00"
+    assert response.search_draft.work_start_time_to.isoformat() == "12:00:00"
     assert "현재 한국 시각" in completions.calls[0]["messages"][0]["content"]
 
 
 def test_unrestricted_answer_satisfies_only_its_question():
     draft = agent._merge_draft(
-        SearchDraft(district_name="광주 북구", sigungu_code="29200", work_time="오전"),
+        SearchDraft(
+            district_name="광주 북구",
+            sigungu_code="29200",
+            work_start_from="2026-08-04T00:00:00",
+            work_time="오전",
+        ),
         SearchDraft(unrestricted_fields=["jobKeywords"]),
     )
 
     assert draft.job_keywords == []
     assert draft.unrestricted_fields == ["jobKeywords"]
     assert agent._missing_fields(draft) == []
+
+
+def test_unrestricted_condition_clears_profile_tag_ids():
+    draft = agent._merge_draft(
+        SearchDraft(work_condition_ids=[1], certification_ids=[2]),
+        SearchDraft(unrestricted_fields=["workConditions", "certifications"]),
+    )
+
+    assert draft.work_condition_ids == []
+    assert draft.certification_ids == []
+
+
+def test_unrestricted_time_clears_time_range():
+    draft = agent._merge_draft(
+        SearchDraft(
+            work_time="오전",
+            work_start_time_from="06:00:00",
+            work_start_time_to="12:00:00",
+        ),
+        SearchDraft(unrestricted_fields=["workTime"]),
+    )
+
+    assert draft.work_time is None
+    assert draft.work_start_time_from is None
+    assert draft.work_start_time_to is None

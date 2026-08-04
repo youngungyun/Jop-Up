@@ -67,8 +67,13 @@ public class AiAgentService {
                         .filter(certification -> certification.verifyStatus() == VerifyStatus.VERIFIED)
                         .map(certification -> certification.name())
                         .toList(),
+                profile.certificationList().stream()
+                        .filter(certification -> certification.verifyStatus() == VerifyStatus.VERIFIED)
+                        .map(certification -> certification.certificationId())
+                        .toList(),
                 profile.preferWorkTimeList().stream().map(workTime -> workTime.details()).toList(),
-                profile.preferWorkConditionList().stream().map(workCondition -> workCondition.details()).toList()
+                profile.preferWorkConditionList().stream().map(workCondition -> workCondition.details()).toList(),
+                profile.preferWorkConditionList().stream().map(workCondition -> workCondition.workConditionId()).toList()
         );
     }
 

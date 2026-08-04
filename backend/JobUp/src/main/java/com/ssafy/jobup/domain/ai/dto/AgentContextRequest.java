@@ -7,7 +7,9 @@ public record AgentContextRequest(
         List<AgentDistrict> interestDistricts,
         List<String> experienceKeywords,
         List<String> certificationNames,
+        List<Long> verifiedCertificationIds,
         List<String> preferredWorkTimes,
-        List<String> preferredWorkConditions
+        List<String> preferredWorkConditions,
+        List<Long> preferredWorkConditionIds
 ) {
 }

@@ -8,6 +8,7 @@ public record AgentMessageResponse(
         AgentSearchDraft searchDraft,
         List<String> missingFields,
         String nextQuestion,
+        List<String> exampleAnswers,
         boolean readyToSearch,
         String nextAction
 ) {

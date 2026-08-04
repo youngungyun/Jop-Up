@@ -22,9 +22,13 @@ SYSTEM_PROMPT = """당신은 시니어를 돕는 JobUp 일자리 조건 수집 �
 이전 검색 초안에 있는 값은 사용자가 변경하지 않는 한 유지하세요.
 시군구 코드는 제공된 값만 유지하고, 지역 이름만으로 새로운 코드를 만들지 마세요.
 여러 관심 지역이 제공된 경우에는 관심 지역들의 지역명을 정확히 사용하세요.
-상대 날짜(예: 3일 이내)는 현재 한국 시각을 기준으로 workStartWithinDays에 YYYY-MM-DD 형식으로 기록하세요.
+상대 날짜(예: 3일 이내)는 현재 한국 시각을 기준으로 절대 날짜·시간 범위로 변환하세요.
+workStartFrom은 포함, workStartTo는 제외 기준입니다. 날짜 단위 요청은 시작일 00:00:00부터 종료일 다음 날 00:00:00 미만으로 기록하세요.
+예를 들어 현재가 2026-08-04일 때 "3일 후부터 5일 후 사이"는 workStartFrom="2026-08-07T00:00:00", workStartTo="2026-08-10T00:00:00"입니다.
+시간대는 workStartTimeFrom, workStartTimeTo에 HH:MM:SS 형식으로 기록하세요. 오전은 06:00:00~12:00:00, 오후는 12:00:00~18:00:00, 저녁은 18:00:00~23:59:59, 새벽은 00:00:00~06:00:00으로 변환하세요.
 사용자 메시지는 보통 아래 "직전 질문"에 대한 답변입니다. 한 단어짜리 답변이나 애매한 표현은 직전 질문이 어떤 필드를 물었는지에 맞춰 해석하세요.
-사용자가 직전 질문에 대해 "괜찮아", "아무거나", "상관없어", "무관"처럼 제한이 없다고 답하면, 그 질문의 필드는 조건 없음으로 처리하세요. 해당 값은 null 또는 빈 배열로 두고, searchDraft.unrestrictedFields에 해당 필드명(district, jobKeywords, workTime)을 넣으세요. 조건 없음은 미입력이 아니므로 같은 질문을 다시 하지 마세요.
+사용자가 직전 질문에 대해 "괜찮아", "아무거나", "상관없어", "무관"처럼 제한이 없다고 답하면, 그 질문의 필드는 조건 없음으로 처리하세요. 해당 값은 null 또는 빈 배열로 두고, searchDraft.unrestrictedFields에 해당 필드명(district, jobKeywords, workDate, workTime)을 넣으세요. 조건 없음은 미입력이 아니므로 같은 질문을 다시 하지 마세요.
+사용자가 근무 조건 또는 자격증 조건이 무관하다고 말하면 searchDraft.unrestrictedFields에 각각 workConditions 또는 certifications를 넣고, 해당 ID 목록은 빈 배열로 두세요.
 반드시 아래 JSON 객체만 반환하세요.
 {
   "acknowledgement": "사용자 답변을 짧게 확인하는 문장",
@@ -33,8 +37,13 @@ SYSTEM_PROMPT = """당신은 시니어를 돕는 JobUp 일자리 조건 수집 �
     "sigunguCode": "제공된 시군구 코드 또는 null",
     "jobKeywords": ["업무 키워드"],
     "workTime": "가능 시간 설명 또는 null",
-    "workStartWithinDays": "YYYY-MM-DD 형식의 날짜 또는 null",
+    "workStartFrom": "YYYY-MM-DDTHH:MM:SS 또는 null",
+    "workStartTo": "YYYY-MM-DDTHH:MM:SS 또는 null",
+    "workStartTimeFrom": "HH:MM:SS 또는 null",
+    "workStartTimeTo": "HH:MM:SS 또는 null",
     "preferredConditions": ["선호 조건"],
+    "workConditionIds": [1],
+    "certificationIds": [1],
     "unrestrictedFields": ["조건 없이 검색할 필드명"]
   }
 }"""
@@ -42,7 +51,14 @@ SYSTEM_PROMPT = """당신은 시니어를 돕는 JobUp 일자리 조건 수집 �
 QUESTION_BY_FIELD = {
     "district": "어느 지역에서 일하고 싶으세요?",
     "jobKeywords": "어떤 일을 찾고 계세요? 예를 들어 식당, 카페, 매장 정리처럼 말씀해 주세요.",
-    "workTime": "언제 근무할 수 있으세요? 예를 들어 3일 이내 점심 이후, 가능한 빨리 오전 처럼 말씀해 주세요.",
+    "workDate": "어떤 날에 근무하고 싶으신지 알려주세요.",
+    "workTime": "어떤 시간대에 근무하고 싶으신지 알려주세요.",
+}
+
+EXAMPLE_ANSWERS_BY_FIELD = {
+    "jobKeywords": ["카페 서빙", "주방 보조", "매장 정리"],
+    "workDate": ["이번 주말", "다음 주 월요일", "3일 뒤부터 5일 뒤까지"],
+    "workTime": ["오전", "오후", "저녁"],
 }
 
 
@@ -52,9 +68,12 @@ def start_agent(context: AgentContext) -> MessageResponse:
     draft = SearchDraft(
         district_name=selected_district.district_name if selected_district else None,
         sigungu_code=selected_district.sigungu_code if selected_district else None,
+        work_condition_ids=context.preferred_work_condition_ids,
+        certification_ids=context.verified_certification_ids,
     )
     missing_fields = _missing_fields(draft)
     next_question = _next_question(missing_fields, context)
+    example_answers = _example_answers(missing_fields, context)
     experience_hint = (
         f"이전에 {context.experience_keywords[0]} 경험이 있으시군요. "
         if context.experience_keywords
@@ -65,6 +84,7 @@ def start_agent(context: AgentContext) -> MessageResponse:
         search_draft=draft,
         missing_fields=missing_fields,
         next_question=next_question,
+        example_answers=example_answers,
         ready_to_search=False,
         next_action="CONTINUE_CONVERSATION",
     )
@@ -89,8 +109,10 @@ def run_agent(
         f"프로필 관심 지역: {context.model_dump_json(by_alias=True, include={'interest_districts'})}\n"
         f"프로필 경력 키워드: {json.dumps(context.experience_keywords, ensure_ascii=False)}\n"
         f"보유 자격증: {json.dumps(context.certification_names, ensure_ascii=False)}\n"
+        f"보유 자격증 ID: {json.dumps(context.verified_certification_ids, ensure_ascii=False)}\n"
         f"선호 근무 시간: {json.dumps(context.preferred_work_times, ensure_ascii=False)}\n"
         f"선호 근무 조건: {json.dumps(context.preferred_work_conditions, ensure_ascii=False)}\n"
+        f"선호 근무 조건 ID: {json.dumps(context.preferred_work_condition_ids, ensure_ascii=False)}\n"
         f"이전 검색 초안: {draft.model_dump_json(by_alias=True)}"
     )
 
@@ -101,6 +123,7 @@ def run_agent(
     missing_fields = _missing_fields(updated_draft)
     ready_to_search = not missing_fields
     next_question = None if ready_to_search else _next_question(missing_fields, context)
+    example_answers = [] if ready_to_search else _example_answers(missing_fields, context)
     reply = extraction.acknowledgement
     if ready_to_search:
         reply = f"{reply} 조건을 바탕으로 공고 목록을 보여드릴게요."
@@ -112,6 +135,7 @@ def run_agent(
         search_draft=updated_draft,
         missing_fields=missing_fields,
         next_question=next_question,
+        example_answers=example_answers,
         ready_to_search=ready_to_search,
         next_action="SHOW_JOB_RESULTS" if ready_to_search else "CONTINUE_CONVERSATION",
     )
@@ -152,7 +176,9 @@ def _missing_fields(draft: SearchDraft) -> list[str]:
         missing_fields.append("district")
     if not draft.job_keywords and "jobKeywords" not in draft.unrestricted_fields:
         missing_fields.append("jobKeywords")
-    if not draft.work_time and "workTime" not in draft.unrestricted_fields:
+    if not (draft.work_start_from or draft.work_start_to) and "workDate" not in draft.unrestricted_fields:
+        missing_fields.append("workDate")
+    if not (draft.work_time or draft.work_start_time_from or draft.work_start_time_to) and "workTime" not in draft.unrestricted_fields:
         missing_fields.append("workTime")
     return missing_fields
 
@@ -166,13 +192,34 @@ def _merge_draft(previous: SearchDraft, extracted: SearchDraft) -> SearchDraft:
         unrestricted_fields.discard("jobKeywords")
     if extracted.work_time:
         unrestricted_fields.discard("workTime")
+    if extracted.work_start_time_from or extracted.work_start_time_to:
+        unrestricted_fields.discard("workTime")
+    if extracted.work_start_from or extracted.work_start_to:
+        unrestricted_fields.discard("workDate")
+    if extracted.work_condition_ids:
+        unrestricted_fields.discard("workConditions")
+    if extracted.certification_ids:
+        unrestricted_fields.discard("certifications")
+    if "workConditions" in extracted.unrestricted_fields:
+        work_condition_ids = []
+    else:
+        work_condition_ids = extracted.work_condition_ids or previous.work_condition_ids
+    if "certifications" in extracted.unrestricted_fields:
+        certification_ids = []
+    else:
+        certification_ids = extracted.certification_ids or previous.certification_ids
     return SearchDraft(
-        district_name=extracted.district_name or previous.district_name,
-        sigungu_code=extracted.sigungu_code or previous.sigungu_code,
-        job_keywords=extracted.job_keywords or previous.job_keywords,
-        work_time=extracted.work_time or previous.work_time,
-        work_start_within_days=extracted.work_start_within_days or previous.work_start_within_days,
+        district_name=None if "district" in unrestricted_fields else extracted.district_name or previous.district_name,
+        sigungu_code=None if "district" in unrestricted_fields else extracted.sigungu_code or previous.sigungu_code,
+        job_keywords=[] if "jobKeywords" in unrestricted_fields else extracted.job_keywords or previous.job_keywords,
+        work_time=None if "workTime" in unrestricted_fields else extracted.work_time or previous.work_time,
+        work_start_from=None if "workDate" in unrestricted_fields else extracted.work_start_from or previous.work_start_from,
+        work_start_to=None if "workDate" in unrestricted_fields else extracted.work_start_to or previous.work_start_to,
+        work_start_time_from=None if "workTime" in unrestricted_fields else extracted.work_start_time_from or previous.work_start_time_from,
+        work_start_time_to=None if "workTime" in unrestricted_fields else extracted.work_start_time_to or previous.work_start_time_to,
         preferred_conditions=extracted.preferred_conditions or previous.preferred_conditions,
+        work_condition_ids=work_condition_ids,
+        certification_ids=certification_ids,
         unrestricted_fields=sorted(unrestricted_fields),
     )
 
@@ -183,6 +230,14 @@ def _next_question(missing_fields: list[str], context: AgentContext) -> str:
         names = ", ".join(district.district_name for district in context.interest_districts)
         return f"등록하신 관심 지역 중 어디에서 일하고 싶으세요? ({names})"
     return QUESTION_BY_FIELD[missing_fields[0]]
+
+
+def _example_answers(missing_fields: list[str], context: AgentContext) -> list[str]:
+    """다음 질문에 표시할 고정 예시 또는 관심 지역명을 반환한다."""
+    field = missing_fields[0]
+    if field == "district":
+        return [district.district_name for district in context.interest_districts]
+    return EXAMPLE_ANSWERS_BY_FIELD[field]
 
 
 def _apply_known_district_code(draft: SearchDraft, context: AgentContext) -> None:

@@ -1,3 +1,4 @@
+from datetime import datetime, time
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -20,8 +21,18 @@ class AgentContext(BaseModel):
     interest_districts: list[AgentDistrict] = Field(default_factory=list, alias="interestDistricts", max_length=10)
     experience_keywords: list[str] = Field(default_factory=list, alias="experienceKeywords", max_length=20)
     certification_names: list[str] = Field(default_factory=list, alias="certificationNames", max_length=30)
+    verified_certification_ids: list[int] = Field(
+        default_factory=list,
+        alias="verifiedCertificationIds",
+        max_length=30,
+    )
     preferred_work_times: list[str] = Field(default_factory=list, alias="preferredWorkTimes", max_length=20)
     preferred_work_conditions: list[str] = Field(default_factory=list, alias="preferredWorkConditions", max_length=20)
+    preferred_work_condition_ids: list[int] = Field(
+        default_factory=list,
+        alias="preferredWorkConditionIds",
+        max_length=20,
+    )
 
 
 class SearchDraft(BaseModel):
@@ -33,9 +44,16 @@ class SearchDraft(BaseModel):
     sigungu_code: str | None = Field(default=None, alias="sigunguCode", pattern=r"^\d{5}$")
     job_keywords: list[str] = Field(default_factory=list, alias="jobKeywords", max_length=10)
     work_time: str | None = Field(default=None, alias="workTime", max_length=100)
-    work_start_within_days: int | None = Field(default=None, alias="workStartWithinDays", ge=1, le=365)
+    work_start_from: datetime | None = Field(default=None, alias="workStartFrom")
+    work_start_to: datetime | None = Field(default=None, alias="workStartTo")
+    work_start_time_from: time | None = Field(default=None, alias="workStartTimeFrom")
+    work_start_time_to: time | None = Field(default=None, alias="workStartTimeTo")
     preferred_conditions: list[str] = Field(default_factory=list, alias="preferredConditions", max_length=10)
-    unrestricted_fields: list[Literal["district", "jobKeywords", "workTime"]] = Field(
+    work_condition_ids: list[int] = Field(default_factory=list, alias="workConditionIds", max_length=20)
+    certification_ids: list[int] = Field(default_factory=list, alias="certificationIds", max_length=30)
+    unrestricted_fields: list[Literal[
+        "district", "jobKeywords", "workDate", "workTime", "workConditions", "certifications"
+    ]] = Field(
         default_factory=list,
         alias="unrestrictedFields",
     )
@@ -91,6 +109,11 @@ class MessageResponse(BaseModel):
     search_draft: SearchDraft = Field(alias="searchDraft", description="누적된 공고 검색 조건입니다.")
     missing_fields: list[str] = Field(alias="missingFields", description="아직 필요한 조건 목록입니다.")
     next_question: str | None = Field(alias="nextQuestion", description="다음에 물어볼 고정 질문입니다.")
+    example_answers: list[str] = Field(
+        default_factory=list,
+        alias="exampleAnswers",
+        description="다음 질문에 표시할 선택 예시입니다. 사용자는 직접 입력할 수도 있습니다.",
+    )
     ready_to_search: bool = Field(alias="readyToSearch", description="공고 목록으로 이동 가능한지 여부입니다.")
     next_action: Literal["CONTINUE_CONVERSATION", "SHOW_JOB_RESULTS"] = Field(alias="nextAction")
 
