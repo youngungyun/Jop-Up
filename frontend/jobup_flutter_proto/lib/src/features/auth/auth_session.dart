@@ -400,11 +400,6 @@ class AuthSessionController extends Notifier<AuthSession> {
     unawaited(logout());
   }
 
-  // 강제로 로그인 실패 상태를 만드는 Mock 메서드
-  void simulateLoginFailure() {
-    state = const AuthSession(stage: AuthStage.loginFailure);
-  }
-
   void _debugAuth(String message) {
     if (kDebugMode) {
       debugPrint('[Auth] $message');

@@ -26,19 +26,8 @@ extension VoiceAssistantStatePresentation on VoiceAssistantState {
     VoiceAssistantState.apology => '죄송해요. 결과를 찾지 못했어요',
   };
 
-  String get previewLabel => switch (this) {
-    VoiceAssistantState.idle => '대기',
-    VoiceAssistantState.listening => '듣기',
-    VoiceAssistantState.searching => '검색',
-    VoiceAssistantState.answering => '답변',
-    VoiceAssistantState.apology => '사과',
-  };
-
   ValueKey<String> get imageKey =>
       ValueKey<String>('voice-assistant-image-$name');
-
-  ValueKey<String> get previewKey =>
-      ValueKey<String>('voice-assistant-preview-$name');
 
   ValueKey<String> get motionKey =>
       ValueKey<String>('voice-assistant-motion-$name');

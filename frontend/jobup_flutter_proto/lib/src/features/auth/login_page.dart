@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/app_frame.dart';
@@ -88,15 +87,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const SizedBox(height: 24),
-                Container(
-                  width: 56,
-                  height: 56,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE6F1FB),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: const Icon(Icons.work_outline, color: blue, size: 28),
+                Image.asset(
+                  'assets/images/jobup_mark.png',
+                  height: 96,
+                  excludeFromSemantics: true,
                 ),
                 const SizedBox(height: 14),
                 Text(
@@ -150,24 +144,6 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                   '로그인하면 이용약관에 동의합니다.',
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.bodySmall,
-                ),
-                const SizedBox(height: 24),
-                TextButton(
-                  onPressed: () => ref
-                      .read(authSessionProvider.notifier)
-                      .simulateLoginFailure(),
-                  child: const Text(
-                    '🛠 테스트: 로그인 실패 화면 보기',
-                    style: TextStyle(color: Colors.grey),
-                  ),
-                ),
-                TextButton(
-                  onPressed: () =>
-                      Navigator.pushNamed(context, '/access-denied'),
-                  child: const Text(
-                    '🛠 테스트: 접근 제한 화면 보기',
-                    style: TextStyle(color: Colors.grey),
-                  ),
                 ),
               ],
             ),
@@ -262,8 +238,8 @@ class _RoleSegmentedButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SegmentedButton<UserRole>(
     segments: const [
-      ButtonSegment(value: UserRole.worker, label: Text('구직자')),
-      ButtonSegment(value: UserRole.employer, label: Text('구인자')),
+      ButtonSegment(value: UserRole.worker, label: Text('일 구해요')),
+      ButtonSegment(value: UserRole.employer, label: Text('사람 구해요')),
     ],
     selected: {role},
     onSelectionChanged: (selection) => onChanged(selection.single),
@@ -401,12 +377,10 @@ class RecruiterSignUpPage extends ConsumerStatefulWidget {
 class _RecruiterSignUpPageState extends ConsumerState<RecruiterSignUpPage> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
-  final _businessNumberController = TextEditingController();
 
   @override
   void dispose() {
     _nameController.dispose();
-    _businessNumberController.dispose();
     super.dispose();
   }
 
@@ -429,34 +403,6 @@ class _RecruiterSignUpPageState extends ConsumerState<RecruiterSignUpPage> {
               emptyMessage: '성명을 입력해 주세요.',
               invalidMessage: '성명 형식에 맞지 않습니다.',
             ),
-          ),
-          const SizedBox(height: 16),
-          ExpansionTile(
-            tilePadding: EdgeInsets.zero,
-            title: const Text('사업자 정보 (선택)'),
-            subtitle: const Text('입력하지 않아도 가입할 수 있어요.'),
-            children: [
-              TextField(decoration: _signUpFieldDecoration(label: '상호')),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _businessNumberController,
-                decoration: _signUpFieldDecoration(
-                  label: '사업자등록번호',
-                  helperText: '숫자 10자리',
-                ),
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                autovalidateMode: AutovalidateMode.onUserInteraction,
-                validator: (value) {
-                  if (value == null || value.isEmpty) return null;
-                  return value.length == 10 ? null : '사업자등록번호 형식에 맞지 않습니다.';
-                },
-              ),
-              const SizedBox(height: 12),
-              TextField(decoration: _signUpFieldDecoration(label: '대표자명')),
-              const SizedBox(height: 12),
-              TextField(decoration: _signUpFieldDecoration(label: '사업장 주소')),
-            ],
           ),
           const SizedBox(height: 28),
           FilledButton(

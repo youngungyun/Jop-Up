@@ -4,7 +4,6 @@ import '../../../app/app_providers.dart';
 import '../../auth/auth_session.dart';
 import '../data/http_interest_district_repository.dart';
 import '../data/interest_district_repository.dart';
-import '../data/mock_interest_district_repository.dart';
 import '../models/district_option.dart';
 import '../models/interest_district.dart';
 
@@ -14,15 +13,8 @@ final currentMemberIdProvider = Provider<int?>(
 );
 
 final interestDistrictRepositoryProvider = Provider<InterestDistrictRepository>(
-  (ref) {
-    final config = ref.watch(appConfigProvider);
-    if (config.useMockInterestDistricts || config.useMockInterestFeed) {
-      return MockInterestDistrictRepository();
-    }
-    return HttpInterestDistrictRepository(
-      apiClient: ref.watch(apiClientProvider),
-    );
-  },
+  (ref) =>
+      HttpInterestDistrictRepository(apiClient: ref.watch(apiClientProvider)),
   name: 'interestDistrictRepositoryProvider',
 );
 

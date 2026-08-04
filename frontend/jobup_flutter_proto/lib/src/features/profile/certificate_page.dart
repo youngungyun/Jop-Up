@@ -201,6 +201,9 @@ class _CertificatePageState extends ConsumerState<CertificatePage> {
             DropdownButtonFormField<int>(
               key: ValueKey(selectedValue),
               initialValue: selectedValue,
+              // 자격증 이름이 길면 드롭다운이 최장 항목 폭으로 부풀어 화면을
+              // 넘친다. 남은 폭에 맞추고, 넘치는 이름은 말줄임으로 자른다.
+              isExpanded: true,
               decoration: InputDecoration(
                 labelText: '자격증 고르기',
                 helperText: unavailableNotice,
@@ -209,7 +212,7 @@ class _CertificatePageState extends ConsumerState<CertificatePage> {
                   .map(
                     (item) => DropdownMenuItem<int>(
                       value: item.id,
-                      child: Text(item.name),
+                      child: Text(item.name, overflow: TextOverflow.ellipsis),
                     ),
                   )
                   .toList(growable: false),
