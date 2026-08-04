@@ -13,7 +13,6 @@ import com.ssafy.jobup.domain.attendance.record.service.AttendanceRecordService;
 import com.ssafy.jobup.domain.jobpost.entity.JobPost;
 import com.ssafy.jobup.domain.jobpost.entity.JobPostStatus;
 import com.ssafy.jobup.domain.jobpost.repository.JobPostRepository;
-import com.ssafy.jobup.domain.notification.NotificationSender;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,7 +30,6 @@ public class ApplicationService {
     private final JobPostRepository jobPostRepository;
     private final SuccessionService successionService;
     private final AttendanceRecordService recordService;
-    private final NotificationSender notificationSender;
 
     @Transactional
     public ApplicationResponse apply(ApplicationCreateRequest req) {
@@ -94,19 +92,10 @@ public class ApplicationService {
         }
         ApplicationStatus before = application.getStatus();
         application.cancel();
-        // 신뢰 시스템 취소 통지(임박 취소 페널티)는 범위에서 제외하기로 결정 (26.08.03, 담당 부재)
+        // TODO: 신뢰 시스템에 취소 통지 (임박 취소 페널티 판정은 그쪽 책임 — 시그니처 협의 예정)
         if (before == ApplicationStatus.CONFIRMED || before == ApplicationStatus.OFFERED) {
             // 자리(예약 포함)를 쥔 채 취소 → 릴레이로 이관. cancel() 변경분은 릴레이 내 벌크의 flush가 먼저 밀어냄
             successionService.relayVacancy(application.getJobPostId(), now);
-        } else if (before == ApplicationStatus.WAITING) {
-            // 대기 중 이탈 — 뒤에 섰던 대기자들의 순번이 당겨짐. 화면 갱신 신호(휘발성)
-            List<Long> waitingIds = applicationRepository
-                    .findByJobPostIdAndStatusIn(
-                            application.getJobPostId(), List.of(ApplicationStatus.WAITING))
-                    .stream().map(Application::getMemberId).toList();
-            if (!waitingIds.isEmpty()) {
-                notificationSender.notifyQueueChanged(waitingIds, application.getJobPostId());
-            }
         }
         // 근무 기록 엔티티 삭제
         recordService.deleteAttendanceRecord(application.getMemberId(), application.getJobPostId());
@@ -147,26 +136,6 @@ public class ApplicationService {
             // OFFERED가 아니었음 (이미 만료돼 WAITING으로 갔거나 확정됨)
             throw new OfferNotAcceptableException();
         }
-    }
-
-    /**
-     * 공고 취소에 따른 일괄 정리 — 살아있는 신청(확정·대기·제안) 전부 취소.
-     * 근무 자체가 소멸했으므로 승계 릴레이는 태우지 않는다.
-     * @return 취소된 신청들의 회원 id (취소 알림 수신자 목록)
-     */
-    @Transactional
-    public List<Long> cancelAllForJobPost(Long jobPostId) {
-        List<Application> affected = applicationRepository.findByJobPostIdAndStatusIn(
-                jobPostId, List.of(ApplicationStatus.CONFIRMED, ApplicationStatus.WAITING,
-                        ApplicationStatus.OFFERED));
-        affected.forEach(application -> {
-            boolean wasConfirmed = application.getStatus() == ApplicationStatus.CONFIRMED;
-            application.cancel();
-            if (wasConfirmed) {
-                recordService.deleteAttendanceRecord(application.getMemberId(), jobPostId);
-            }
-        });
-        return affected.stream().map(Application::getMemberId).toList();
     }
 
     /** 내 대기 목록 (대기 탭) — WAITING + OFFERED. OFFERED가 수락 가능 항목. */

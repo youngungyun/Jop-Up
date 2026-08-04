@@ -5,7 +5,6 @@ class AppConfig {
     this.useMockAuth = false,
     this.useMockInterestFeed = false,
     this.useMockInterestDistricts = false,
-    this.useMockSurvey = false,
     this.demoJobSigunguCode = '',
     this.enableNotifications = false,
   });
@@ -19,10 +18,6 @@ class AppConfig {
     );
     const mockInterestDistrictsRequested = bool.fromEnvironment(
       'USE_MOCK_INTEREST_DISTRICTS',
-      defaultValue: false,
-    );
-    const mockSurveyRequested = bool.fromEnvironment(
-      'USE_MOCK_SURVEY',
       defaultValue: false,
     );
     const demoJobSigunguCode = String.fromEnvironment('DEMO_JOB_SIGUNGU_CODE');
@@ -42,7 +37,6 @@ class AppConfig {
       useMockInterestFeed: mockInterestFeedRequested && !isReleaseMode,
       useMockInterestDistricts:
           mockInterestDistrictsRequested && !isReleaseMode,
-      useMockSurvey: mockSurveyRequested && !isReleaseMode,
       demoJobSigunguCode: demoJobSigunguCode,
       enableNotifications: notificationsRequested && !mockAuthRequested,
     );
@@ -53,7 +47,6 @@ class AppConfig {
   final bool useMockAuth;
   final bool useMockInterestFeed;
   final bool useMockInterestDistricts;
-  final bool useMockSurvey;
   final String demoJobSigunguCode;
   final bool enableNotifications;
 }

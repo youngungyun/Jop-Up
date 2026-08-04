@@ -22,7 +22,7 @@ void main() {
     expect(find.text('하남물류센터\n연락처 인증 완료'), findsOneWidget);
 
     await debugStep(tester, '신청 전 확인 화면 이동', () async {
-      await tester.tap(find.widgetWithText(FilledButton, '일 신청하기').last);
+      await tester.tap(find.widgetWithText(FilledButton, '이 일 신청하기'));
     });
 
     expect(find.text('신청 전 확인'), findsOneWidget);
@@ -55,7 +55,7 @@ void main() {
     await scrollTo(tester, find.text(jobTitle));
     await tester.tap(find.text(jobTitle).first);
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(FilledButton, '일 신청하기').last);
+    await tester.tap(find.widgetWithText(FilledButton, '이 일 신청하기'));
     await tester.pumpAndSettle();
 
     await debugStep(tester, '신청 취소 후 목록 화면 복귀', () async {

@@ -14,7 +14,7 @@ public class CertificationCatalogService {
     private final CertificationRepository certificationRepository;
 
     public List<CertificationCatalogResponse> getCertificationList() {
-        return certificationRepository.findAllByOrderByNameAsc()
+        return certificationRepository.findAll()
                 .stream()
                 .map(CertificationCatalogResponse::fromEntity)
                 .toList();

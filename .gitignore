@@ -9,11 +9,9 @@ env
 # dataSources에는 DB 접속 정보와 스키마가 캐시된다.
 .idea/
 *.iml
-# Gradle 로컬 설정(기기별 SDK 경로 등). 커밋 금지 — Gradle sync로 재생성된다.
-**/local.properties
 /notes/
 # Firebase runtime credentials must never be committed.
 **/firebase-service-account*.json
 **/google-services.json
-AI/venv
+
 .DS_Store

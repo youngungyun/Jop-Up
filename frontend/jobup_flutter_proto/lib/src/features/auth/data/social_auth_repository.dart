@@ -55,7 +55,7 @@ class KakaoNaverSocialAuthRepository implements SocialAuthRepository {
     } catch (error) {
       _debugAuth(
         'Social login failed: provider=${provider.name}, '
-        'errorType=${error.runtimeType}, detail=$error',
+        'errorType=${error.runtimeType}',
       );
       rethrow;
     }

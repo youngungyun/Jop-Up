@@ -16,18 +16,12 @@ pipeline {
             defaultValue: true,
             description: 'Upload the signed APK to private S3 storage for public CloudFront delivery.'
         )
-        booleanParam(
-            name: 'PUBLISH_AI_IMAGE',
-            defaultValue: true,
-            description: 'Build and publish the local GPU worker image to ECR.'
-        )
     }
 
     environment {
         AWS_REGION = 'ap-northeast-2'
         AWS_ACCOUNT_ID = '033026137964'
         ECR_REPOSITORY = 'jobup-backend'
-        AI_ECR_REPOSITORY = 'jobup-ai-worker'
         ECS_CLUSTER = 'jobup-dev'
         ECS_SERVICE = 'jobup-backend'
         CF_STACK = 'jobup-dev-ecs'
@@ -46,7 +40,6 @@ pipeline {
                     ).trim()
                     env.ECR_REGISTRY = "${env.AWS_ACCOUNT_ID}.dkr.ecr.${env.AWS_REGION}.amazonaws.com"
                     env.ECR_IMAGE = "${env.ECR_REGISTRY}/${env.ECR_REPOSITORY}"
-                    env.AI_ECR_IMAGE = "${env.ECR_REGISTRY}/${env.AI_ECR_REPOSITORY}"
                 }
             }
         }
@@ -79,42 +72,6 @@ pipeline {
 
                         docker push "$ECR_IMAGE:$IMAGE_TAG"
                         docker push "$ECR_IMAGE:dev"
-                    '''
-                }
-            }
-        }
-
-        stage('AI worker image') {
-            when {
-                beforeAgent true
-                expression { params.PUBLISH_AI_IMAGE }
-            }
-            agent any
-            steps {
-                withCredentials([
-                    usernamePassword(
-                        credentialsId: 'jobup-aws-deployer',
-                        usernameVariable: 'AWS_ACCESS_KEY_ID',
-                        passwordVariable: 'AWS_SECRET_ACCESS_KEY',
-                    ),
-                ]) {
-                    sh '''
-                        set +x
-                        docker run --rm \
-                          -e AWS_ACCESS_KEY_ID \
-                          -e AWS_SECRET_ACCESS_KEY \
-                          -e AWS_DEFAULT_REGION="$AWS_REGION" \
-                          "$AWS_CLI_IMAGE" ecr get-login-password \
-                          | docker login --username AWS --password-stdin "$ECR_REGISTRY"
-
-                        docker build --pull \
-                          -f AI/Dockerfile \
-                          -t "$AI_ECR_IMAGE:$IMAGE_TAG" \
-                          -t "$AI_ECR_IMAGE:dev" \
-                          AI
-
-                        docker push "$AI_ECR_IMAGE:$IMAGE_TAG"
-                        docker push "$AI_ECR_IMAGE:dev"
                     '''
                 }
             }

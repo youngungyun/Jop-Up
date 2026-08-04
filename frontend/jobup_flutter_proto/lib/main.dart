@@ -22,7 +22,6 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
   var firebaseAvailable = false;
   try {
     await Firebase.initializeApp();

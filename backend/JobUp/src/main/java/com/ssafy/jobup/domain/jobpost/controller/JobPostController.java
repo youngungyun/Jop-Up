@@ -10,7 +10,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
-import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -22,8 +21,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.net.URI;
-import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.util.List;
 
 /**
@@ -77,36 +74,15 @@ public class JobPostController {
     })
     @GetMapping
     public List<JobPostResponse> list(
-            @Parameter(description = "시군구 코드 5자리", example = "29200") @RequestParam(name = "sigunguCode") String sigunguCode) {
+            @Parameter(description = "시군구 코드 5자리", example = "29200") @RequestParam String sigunguCode) {
         return jobPostService.listBySigungu(sigunguCode);
     }
 
     // 내 피드 — 구직자용, 관심구역 전체의 모집 중 공고 (F08)
     // employerId처럼 memberId도 인증(JWT) 도입 전 임시 파라미터.
-    @Operation(
-            summary = "[구직자] 관심 지역 공고 피드 조회",
-            description = "관심 지역의 모집 중 공고를 조건으로 검색합니다. 근무 가능 기간과 시간대는 공고의 "
-                    + "근무 기간 및 일일 근무 시간대가 겹치는 경우에만 반환합니다. "
-                    + "workStartTo는 종료일 다음 날 00:00:00처럼 제외 범위로 전달합니다."
-    )
     @GetMapping("/feed")
-    public List<JobPostResponse> feed(
-            @RequestParam(name = "memberId") Long memberId,
-            @RequestParam(name = "keyword", required = false) String keyword,
-            @RequestParam(name = "workConditionIds", required = false) List<Long> workConditionIds,
-            @RequestParam(name = "certificationIds", required = false) List<Long> certificationIds,
-            @RequestParam(name = "workStartFrom", required = false)
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime workStartFrom,
-            @RequestParam(name = "workStartTo", required = false)
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime workStartTo,
-            @RequestParam(name = "workStartTimeFrom", required = false)
-            @DateTimeFormat(iso = DateTimeFormat.ISO.TIME) LocalTime workStartTimeFrom,
-            @RequestParam(name = "workStartTimeTo", required = false)
-            @DateTimeFormat(iso = DateTimeFormat.ISO.TIME) LocalTime workStartTimeTo
-    ) {
-        return jobPostService.searchByMemberInterest(
-                memberId, keyword, workConditionIds, certificationIds,
-                workStartFrom, workStartTo, workStartTimeFrom, workStartTimeTo);
+    public List<JobPostResponse> feed(@RequestParam Long memberId) {
+        return jobPostService.listByMemberInterest(memberId);
     }
 
     // 내 공고 목록 — 구인자용, 모든 상태 포함 (F05)
@@ -122,7 +98,7 @@ public class JobPostController {
     })
     @GetMapping("/my")
     public List<JobPostResponse> listMine(
-            @Parameter(description = "구인자 회원 ID", example = "1") @RequestParam(name = "employerId") Long employerId) {
+            @Parameter(description = "구인자 회원 ID", example = "1") @RequestParam Long employerId) {
         return jobPostService.listByEmployer(employerId);
     }
 

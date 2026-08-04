@@ -1,7 +1,6 @@
 package com.ssafy.jobup.domain.jobpost.dto;
 
 import java.time.LocalDateTime;
-import java.util.List;
 
 /**
  * 공고 수정 요청 (F05). PUT이므로 전체 교체 — 아래 필드를 모두 보내야 한다.
@@ -23,9 +22,6 @@ public record JobPostUpdateRequest(
         String sido,
         String sigungu,
         Integer recruitCount,
-        LocalDateTime applicationDeadline,
-        List<Long> workConditionIds,
-        List<Long> requiredCertificationIds,
-        List<Long> preferredCertificationIds
+        LocalDateTime applicationDeadline
 ) {
 }

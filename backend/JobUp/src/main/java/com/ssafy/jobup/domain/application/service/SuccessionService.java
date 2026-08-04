@@ -14,7 +14,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.List;
 
 /**
  * 승계 릴레이 (F17). 공석은 즉시 반납되지 않고 대기 선두에게 5분짜리 제안으로 이어진다.
@@ -58,14 +57,6 @@ public class SuccessionService {
         log.info("승계 제안: applicationId={}, memberId={}, jobPostId={}, 마감={}",
                 head.getId(), head.getMemberId(), jobPostId, expiresAt);
         notificationSender.notifySuccessionOffer(head.getMemberId(), jobPostId, expiresAt);
-
-        // 선두 승격으로 남은 대기자 전원의 순번이 당겨짐 — 화면 갱신 신호(휘발성)
-        List<Long> waitingIds = applicationRepository
-                .findByJobPostIdAndStatusIn(jobPostId, List.of(ApplicationStatus.WAITING))
-                .stream().map(Application::getMemberId).toList();
-        if (!waitingIds.isEmpty()) {
-            notificationSender.notifyQueueChanged(waitingIds, jobPostId);
-        }
     }
 
     /** 만료 처리 + 릴레이 계속. 수락과의 레이스는 tryExpireOffer(조건부 UPDATE)가 판정. */

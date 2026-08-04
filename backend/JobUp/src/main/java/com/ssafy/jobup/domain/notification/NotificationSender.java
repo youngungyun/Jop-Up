@@ -40,15 +40,4 @@ public interface NotificationSender {
      * @param jobPostId 모집 인원이 부족한 공고 ID
      */
     void notifyUnfilledWarning(Long employerId, Long jobPostId);
-
-    /**
-     * 대기열 변동(이탈·승격)으로 순번이 바뀐 대기자들에게 화면 갱신 신호를 보낸다.
-     *
-     * <p><strong>휘발성:</strong> 알림이 아니라 갱신 트리거이므로 구현체는 내역 저장과
-     * FCM 발송 없이 SSE로만 전달해야 한다. 놓친 클라이언트는 다음 조회로 따라잡는다.</p>
-     *
-     * @param memberIds 순번이 영향받은 대기자 회원 ID 목록. 대상 계산은 호출 도메인의 책임이다.
-     * @param jobPostId 대기열이 움직인 공고 ID
-     */
-    void notifyQueueChanged(List<Long> memberIds, Long jobPostId);
 }

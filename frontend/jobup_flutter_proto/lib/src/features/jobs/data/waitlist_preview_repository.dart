@@ -11,7 +11,4 @@ abstract interface class WaitlistPreviewRepository {
 
   /// 승계 제안을 거절하고 다음 대기자에게 기회를 넘긴다.
   Future<void> rejectOffer(String id);
-
-  /// 대기 중인 신청을 취소한다(대기열에서 스스로 빠진다).
-  Future<void> cancelWaitlist(String id);
 }

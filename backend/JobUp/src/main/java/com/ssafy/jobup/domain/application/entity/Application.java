@@ -63,7 +63,6 @@ public class Application {
     /** 신청 취소 (F15). 확정·대기 어느 상태에서든 가능. 이미 취소면 멱등(성공 취급). */
     public void cancel() {
         changeStatusTo(ApplicationStatus.CANCELED);
-        this.offerExpiresAt = null;
     }
 
     /**
