@@ -207,7 +207,7 @@ Resources:
     Type: AWS::CloudFront::Distribution
     Properties:
       DistributionConfig:
-        Comment: Public HTTPS downloads for signed JobUp Android APKs.
+        Comment: Public HTTPS for the JobUp API and signed Android APK downloads.
         Enabled: true
         HttpVersion: http2and3
         IPV6Enabled: true
@@ -218,6 +218,11 @@ Resources:
             OriginAccessControlId: !GetAtt MobileApkOriginAccessControl.Id
             S3OriginConfig:
               OriginAccessIdentity: ''
+          - Id: BackendAlbOrigin
+            DomainName: !GetAtt LoadBalancer.DNSName
+            CustomOriginConfig:
+              HTTPPort: 80
+              OriginProtocolPolicy: http-only
         DefaultCacheBehavior:
           AllowedMethods:
             - GET
@@ -230,6 +235,24 @@ Resources:
           TargetOriginId: MobileApkBucketOrigin
           ViewerProtocolPolicy: redirect-to-https
         CacheBehaviors:
+          - PathPattern: api/*
+            AllowedMethods:
+              - DELETE
+              - GET
+              - HEAD
+              - OPTIONS
+              - PATCH
+              - POST
+              - PUT
+            CachedMethods:
+              - GET
+              - HEAD
+              - OPTIONS
+            CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+            OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+            Compress: false
+            TargetOriginId: BackendAlbOrigin
+            ViewerProtocolPolicy: redirect-to-https
           - PathPattern: releases/*
             AllowedMethods:
               - GET
@@ -252,7 +275,7 @@ Resources:
         - Key: env
           Value: !Ref EnvironmentName
         - Key: service
-          Value: jobup-mobile-apk
+          Value: jobup-edge
         - Key: project
           Value: jobup
 
@@ -639,7 +662,7 @@ Resources:
       PlatformVersion: LATEST
       EnableECSManagedTags: true
       PropagateTags: TASK_DEFINITION
-      HealthCheckGracePeriodSeconds: 180
+      HealthCheckGracePeriodSeconds: 300
       DeploymentConfiguration:
         MinimumHealthyPercent: 100
         MaximumPercent: 200
@@ -722,7 +745,7 @@ Outputs:
   LoadBalancerDnsName:
     Value: !GetAtt LoadBalancer.DNSName
   BackendBaseUrl:
-    Value: !Sub 'http://${LoadBalancer.DNSName}'
+    Value: !Sub 'https://${MobileApkDistribution.DomainName}'
   BackendSecurityGroupId:
     Value: !Ref BackendSecurityGroup
   DatadogForwarderFunctionArn:
