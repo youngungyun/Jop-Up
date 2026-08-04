@@ -11,6 +11,7 @@ import com.ssafy.jobup.domain.ai.exception.AiAgentServiceTimeoutException;
 import com.ssafy.jobup.domain.ai.exception.InvalidAiFileException;
 import com.ssafy.jobup.domain.jobpost.entity.IllegalStateTransitionException;
 import com.ssafy.jobup.domain.jobpost.entity.JobPostCancelNotAllowedException;
+import com.ssafy.jobup.domain.jobpost.exception.JobPostConditionInvalidException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -31,6 +32,13 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(NoSuchElementException.class)
     public ResponseEntity<Map<String, String>> handleNotFound(NoSuchElementException e) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(Map.of("message", e.getMessage()));
+    }
+
+    @ExceptionHandler(JobPostConditionInvalidException.class)
+    public ResponseEntity<Map<String, String>> handleInvalidJobPostCondition(
+            JobPostConditionInvalidException e) {
+        return ResponseEntity.badRequest()
                 .body(Map.of("message", e.getMessage()));
     }
 
