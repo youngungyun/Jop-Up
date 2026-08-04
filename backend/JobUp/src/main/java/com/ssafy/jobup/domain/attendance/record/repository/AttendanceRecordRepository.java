@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -45,4 +46,28 @@ public interface AttendanceRecordRepository extends JpaRepository<AttendanceReco
     int countByWorkerId(Long workerId);
 
     int countByWorkerIdAndStatus(Long workerId, AttendanceStatus status);
+
+    /**
+     * 상호 평가 설문을 아직 발송하지 않은, 퇴근 완료 후 일정 시간이 지난 근무 기록.
+     * (status=COMPLETED, checkOutAt이 기준 시각 이전, surveyRequestedAt이 null)
+     */
+    List<AttendanceRecord> findByStatusAndCheckOutAtLessThanEqualAndSurveyRequestedAtIsNull(
+            AttendanceStatus status, Instant threshold);
+
+    /**
+     * 설문 발송 후 응답 유효기간이 지났는데 아직 근로자·구인자 설문 중 하나라도 저장되지 않은 근무 기록.
+     * 두 설문이 모두 존재하면(직접 응답 또는 이전 자동 처리) 더 이상 대상에 잡히지 않는다.
+     */
+    @Query(
+    """
+    SELECT ar
+        FROM AttendanceRecord ar
+        WHERE ar.surveyRequestedAt <= :threshold
+        AND (
+            NOT EXISTS (SELECT 1 FROM WorkerSurvey ws WHERE ws.attendanceRecord = ar)
+            OR NOT EXISTS (SELECT 1 FROM EmployerSurvey es WHERE es.attendanceRecord = ar)
+        )
+    """
+    )
+    List<AttendanceRecord> findSurveyExpiredNeedingAutoFill(@Param("threshold") Instant threshold);
 }

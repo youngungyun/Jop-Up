@@ -137,6 +137,10 @@ public class NotificationDispatchListener {
                     "아직 인원이 부족해요",
                     "‘" + jobPostTitle + "’ 공고의 모집 인원을 확인해 주세요."
             );
+            case SURVEY_REQUEST -> new MessageContent(
+                    "근무 평가를 남겨주세요",
+                    "‘" + jobPostTitle + "’ 근무 상대 평가를 24시간 안에 남겨주세요."
+            );
             // dispatch 초입에서 SSE 전용 경로로 빠지므로 여기 도달할 수 없다.
             case QUEUE_UPDATE -> throw new IllegalStateException(
                     "QUEUE_UPDATE는 저장·문구 생성 대상이 아니다.");

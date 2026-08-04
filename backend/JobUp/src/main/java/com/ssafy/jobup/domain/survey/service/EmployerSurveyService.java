@@ -34,8 +34,9 @@ public class EmployerSurveyService {
             throw new SurveyAlreadySubmittedException();
         }
 
+        // 건너뛰기(skipped)는 응답 포기가 아니라 최고점으로 처리한다 — 미응답 만료 자동 처리와 동일.
         var survey = request.skipped()
-                ? EmployerSurvey.skip(record)
+                ? EmployerSurvey.autoMax(record)
                 : EmployerSurvey.submit(record, request.workedDiligently(),
                 request.wouldRehire(), request.arrivedOnTime());
 
