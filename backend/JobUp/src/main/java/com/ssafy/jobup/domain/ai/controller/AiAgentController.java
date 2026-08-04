@@ -7,6 +7,7 @@ import com.ssafy.jobup.global.security.UserPrincipal;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -20,12 +21,28 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/ai/agent")
 @RequiredArgsConstructor
-@Tag(name = "AI 에이전트", description = "프로필 기반 일자리 조건 수집 API")
+@SecurityRequirement(name = "bearerAuth")
+@Tag(
+        name = "AI 에이전트",
+        description = """
+                프론트는 FastAPI가 아닌 이 API만 호출합니다. Swagger의 Authorize에 access token을 입력한 뒤,
+                화면 진입 시 /start를 한 번 호출하고 이후 사용자 답변마다 /messages를 호출하세요.
+                /messages 요청에는 직전 응답의 searchDraft와 nextQuestion 값을 각각 searchDraft, lastQuestion으로 그대로 전달합니다.
+                nextAction이 SHOW_JOB_RESULTS이면 searchDraft를 검색 화면으로 넘겨 공고 목록을 조회합니다.
+                """
+)
 public class AiAgentController {
 
     private final AiAgentService aiAgentService;
 
-    @Operation(summary = "AI 에이전트 시작", description = "로그인 회원의 관심 지역과 모듈형 프로필을 반영한 첫 질문을 반환합니다.")
+    @Operation(
+            summary = "AI 에이전트 시작",
+            description = """
+                    AI 화면에 처음 진입할 때 호출합니다. 요청 본문은 없으며 로그인한 회원의 JWT에서 회원을 식별합니다.
+                    Spring이 관심 지역·경력·검증 자격증·선호 근무 조건을 자동으로 읽어 AI 컨텍스트로 전달합니다.
+                    응답의 reply를 표시하고, searchDraft와 nextQuestion을 로컬 대화 상태에 저장하세요.
+                    """
+    )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "에이전트 시작 성공"),
             @ApiResponse(responseCode = "401", description = "액세스 토큰이 없거나 유효하지 않음"),
@@ -37,7 +54,15 @@ public class AiAgentController {
         return aiAgentService.start(principal.memberId());
     }
 
-    @Operation(summary = "AI 에이전트 답변 전달", description = "사용자 답변과 직전 검색 초안을 바탕으로 다음 질문 또는 공고 목록 이동 신호를 반환합니다.")
+    @Operation(
+            summary = "AI 에이전트 답변 전달",
+            description = """
+                    사용자가 답변을 입력할 때마다 호출합니다. message에는 새 답변을 넣고,
+                    searchDraft와 lastQuestion에는 직전 응답의 값을 그대로 넣습니다.
+                    응답의 nextQuestion과 exampleAnswers로 다음 입력 UI를 구성하세요.
+                    nextAction이 SHOW_JOB_RESULTS이면 대화를 종료하고 searchDraft 조건으로 공고 목록 화면으로 이동하세요.
+                    """
+    )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "대화 처리 성공"),
             @ApiResponse(responseCode = "401", description = "액세스 토큰이 없거나 유효하지 않음"),
