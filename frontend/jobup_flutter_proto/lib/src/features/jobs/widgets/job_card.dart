@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../shared/widgets/common_widgets.dart';
 import '../job_application_flow.dart';
 import '../models/job.dart';
 import '../providers/job_application_providers.dart';
@@ -58,9 +59,12 @@ class JobCard extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: 4),
-              Text(job.title, style: Theme.of(context).textTheme.titleMedium),
+              WordWrapText(
+                job.title,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
               const SizedBox(height: 4),
-              Text(job.time),
+              WordWrapText(job.time),
               const Divider(height: 26),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,

@@ -24,3 +24,10 @@ final walletBalanceProvider = FutureProvider.autoDispose<WalletBalanceMetric>(
   (ref) => ref.watch(memberMetricsRepositoryProvider).getMyWalletBalance(),
   name: 'walletBalanceProvider',
 );
+
+final workCountSummaryProvider =
+    FutureProvider.autoDispose<WorkCountSummaryMetric>(
+      (ref) =>
+          ref.watch(memberMetricsRepositoryProvider).getMyWorkCountSummary(),
+      name: 'workCountSummaryProvider',
+    );
