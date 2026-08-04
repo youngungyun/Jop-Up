@@ -554,32 +554,44 @@ class _ApplicationConfirmation extends ConsumerWidget {
       padding: const EdgeInsets.all(20),
       child: Column(
         children: [
-          const SizedBox(height: 18),
-          Text(
-            job.isWaitlistOnly ? '이 일자리에 대기 신청할까요?' : '이 일자리를 신청할까요?',
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.headlineMedium,
+          // 시니어용으로 폰트를 키우면 작은 화면에서 세로가 넘칠 수 있어,
+          // 안내 영역은 스크롤 가능하게 두고 버튼만 하단에 고정한다.
+          Expanded(
+            child: SingleChildScrollView(
+              child: Column(
+                children: [
+                  const SizedBox(height: 18),
+                  Text(
+                    job.isWaitlistOnly
+                        ? '이 일자리에 대기 신청할까요?'
+                        : '이 일자리를 신청할까요?',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.headlineMedium,
+                  ),
+                  const SizedBox(height: 10),
+                  const Text(
+                    '신청 결과는 확정, 대기 또는 신청 불가로 안내돼요.',
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 24),
+                  SummaryCard(job),
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFDAD2),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: const Text(
+                      '꼭 알아두세요\n근무 직전에 취소하거나 나오지 않으면 서버 정책에 따라 활동이 제한될 수 있어요.',
+                      style: TextStyle(height: 1.5),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
-          const SizedBox(height: 10),
-          const Text(
-            '신청 결과는 확정, 대기 또는 신청 불가로 안내돼요.',
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 24),
-          SummaryCard(job),
           const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: const Color(0xFFFFDAD2),
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: const Text(
-              '꼭 알아두세요\n근무 직전에 취소하거나 나오지 않으면 서버 정책에 따라 활동이 제한될 수 있어요.',
-              style: TextStyle(height: 1.5),
-            ),
-          ),
-          const Spacer(),
           FilledButton(
             onPressed: () =>
                 ref.read(jobApplicationProvider.notifier).submit(job),
@@ -684,11 +696,18 @@ class _ApplicationResultPageState
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(automaticallyImplyLeading: false),
-    body: Padding(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        children: [
-          const Spacer(),
+    // 시니어용으로 폰트를 키우면 작은 화면에서 세로가 넘칠 수 있다. 내용이
+    // 화면보다 작으면 Spacer로 가운데 정렬, 넘치면 스크롤되도록 감싼다.
+    body: LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: constraints.maxHeight),
+          child: IntrinsicHeight(
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                children: [
+                  const Spacer(),
           if (widget.waitlistPosition case final position?)
             SlotNumberBadge(
               target: position,
@@ -773,6 +792,10 @@ class _ApplicationResultPageState
             ),
           ),
         ],
+              ),
+            ),
+          ),
+        ),
       ),
     ),
   );
@@ -928,10 +951,18 @@ class SummaryCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(job.title, style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 9),
+          // 시니어 가독성을 위해 하얀 박스 안 문구를 전반적으로 키운다.
+          Text(
+            job.title,
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+              fontSize: 24,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 12),
           Text(
             '${job.day} · ${job.time}\n${job.place}\n${job.pay} — 퇴근 확인 즉시 지급',
+            style: const TextStyle(fontSize: 18, height: 1.6),
           ),
         ],
       ),

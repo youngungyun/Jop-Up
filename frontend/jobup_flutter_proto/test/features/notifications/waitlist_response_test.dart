@@ -256,4 +256,7 @@ class _OfferedWaitlistRepository implements WaitlistPreviewRepository {
   Future<void> rejectOffer(String id) async {
     rejectedId = id;
   }
+
+  @override
+  Future<void> cancelWaitlist(String id) async {}
 }

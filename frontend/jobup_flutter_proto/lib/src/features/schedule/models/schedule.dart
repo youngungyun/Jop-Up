@@ -24,12 +24,18 @@ class Schedule {
     required this.endAt,
     required this.pay,
     required this.status,
+    this.jobPostId,
     this.travelLabel,
     this.payoutLabel,
     this.workHoursLabel,
   });
 
   final String id;
+
+  /// 이 일정이 어느 공고(job_post)인지. 목록·상세의 '이미 신청함' 판정에 쓴다.
+  /// 정산에서 온 지난 근무 등 공고 매칭이 없는 항목은 null.
+  final String? jobPostId;
+
   final String jobTitle;
   final DateTime startAt;
   final DateTime endAt;
@@ -67,6 +73,7 @@ class Schedule {
 
   factory Schedule.fromJson(Map<String, Object?> json) => Schedule(
     id: '${json['id']}',
+    jobPostId: json['jobPostId'] == null ? null : '${json['jobPostId']}',
     jobTitle: json['jobTitle'] as String? ?? '',
     startAt: DateTime.parse(json['startAt'] as String),
     endAt: DateTime.parse(json['endAt'] as String),
