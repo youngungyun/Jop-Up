@@ -43,7 +43,6 @@ public class OAuthSignupService {
      * @throws AlreadyExistsMemberException 같은 역할로 이미 가입된 계정
      * @throws RoleMismatchException        같은 계정이 다른 역할로 가입되어 있는 경우
      */
-    @Transactional(readOnly = true)
     public VerifyResponse verify(VerifyRequest request) throws
             AlreadyExistsMemberException, RoleMismatchException {
         ResolvedOAuthAccount resolved = accountResolver.resolve(request.provider(), request.token());

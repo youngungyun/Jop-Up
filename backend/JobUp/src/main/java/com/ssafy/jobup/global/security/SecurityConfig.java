@@ -1,5 +1,6 @@
 package com.ssafy.jobup.global.security;
 
+import jakarta.servlet.DispatcherType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -34,7 +35,8 @@ public class SecurityConfig {
                 .formLogin(form -> form.disable())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth ->
-                        auth.requestMatchers("/api/profile/me/**").authenticated()
+                        auth.dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
+                            .requestMatchers("/api/profile/me/**").authenticated()
                             .requestMatchers("/api/ai/**").authenticated()
                             .requestMatchers("/api/member/me/**").authenticated()
                             .requestMatchers("/api/ai/agent/**").authenticated()

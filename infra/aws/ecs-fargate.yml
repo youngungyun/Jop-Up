@@ -517,6 +517,12 @@ Resources:
               Value: !Sub 'jdbc:mysql://${DatabaseHost}:3306/jobup?serverTimezone=Asia/Seoul&useUnicode=true&characterEncoding=UTF-8&sslMode=REQUIRED'
             - Name: SPRING_JPA_SHOW_SQL
               Value: 'false'
+            - Name: SPRING_JPA_OPEN_IN_VIEW
+              Value: 'false'
+            - Name: SPRING_DATASOURCE_HIKARI_LEAK_DETECTION_THRESHOLD
+              Value: '60000'
+            - Name: SPRING_DATASOURCE_HIKARI_CONNECTION_TIMEOUT
+              Value: '10000'
             - Name: LOGGING_LEVEL_ORG_HIBERNATE_SQL
               Value: INFO
             - Name: LOGGING_LEVEL_ORG_HIBERNATE_ORM_JDBC_BIND
