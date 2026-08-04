@@ -113,6 +113,31 @@ class WaitlistPreviewsController extends AsyncNotifier<List<WaitlistPreview>> {
     }
   }
 
+  /// 대기 중인 신청을 스스로 취소한다. 대기중·수락가능 어느 상태든 가능.
+  Future<bool> cancel(String id) async {
+    final current = state.value;
+    if (_isAccepting || current == null) return false;
+
+    final target = current.where((preview) => preview.id == id).firstOrNull;
+    if (target == null) return false;
+
+    _isAccepting = true;
+    try {
+      final repository = ref.read(waitlistPreviewRepositoryProvider);
+      await repository.cancelWaitlist(id);
+      ref.read(activeJobApplicationsProvider.notifier).removeByApplicationId(id);
+      state = AsyncData(
+        List.unmodifiable(current.where((preview) => preview.id != id)),
+      );
+      return true;
+    } catch (error, stackTrace) {
+      state = AsyncError(error, stackTrace);
+      return false;
+    } finally {
+      _isAccepting = false;
+    }
+  }
+
   Future<bool> rejectOffer(String id) async {
     final current = state.value;
     if (_isAccepting || current == null) return false;
