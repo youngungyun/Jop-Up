@@ -5,6 +5,7 @@ import '../../app/app_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/common_widgets.dart';
 import '../address/providers/interest_district_providers.dart';
+import '../survey/survey_pending_page.dart';
 import 'models/profile_tutorial_step.dart';
 import 'providers/certificate_providers.dart';
 import 'providers/introduction_providers.dart';
@@ -237,6 +238,23 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                   child: const Text('정산 내역 보기'),
                 ),
               ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 24),
+        const SectionTitle(kicker: '근무 후', title: '평가'),
+        const SizedBox(height: 10),
+        Card(
+          margin: EdgeInsets.zero,
+          child: ListTile(
+            leading: const Icon(Icons.rate_review_outlined, color: blue),
+            title: const Text('평가 대기'),
+            subtitle: const Text('완료한 근무의 상호 평가를 남겨요'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const SurveyPendingPage(),
+              ),
             ),
           ),
         ),
