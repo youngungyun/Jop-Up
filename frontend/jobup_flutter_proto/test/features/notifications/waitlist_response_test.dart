@@ -1,6 +1,3 @@
-@Skip('목업 문구 결합 — CI 제외. 로컬: --run-skipped')
-library;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
