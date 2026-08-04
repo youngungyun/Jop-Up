@@ -18,20 +18,37 @@ class AgentContext(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    interest_districts: list[AgentDistrict] = Field(default_factory=list, alias="interestDistricts", max_length=10)
-    experience_keywords: list[str] = Field(default_factory=list, alias="experienceKeywords", max_length=20)
-    certification_names: list[str] = Field(default_factory=list, alias="certificationNames", max_length=30)
+    interest_districts: list[AgentDistrict] = Field(
+        default_factory=list, alias="interestDistricts", max_length=10,
+        description="Spring이 사용자 프로필에서 조회한 관심 지역 목록",
+    )
+    experience_keywords: list[str] = Field(
+        default_factory=list, alias="experienceKeywords", max_length=20,
+        description="Spring이 사용자 프로필에서 조회한 경력 키워드",
+    )
+    certification_names: list[str] = Field(
+        default_factory=list, alias="certificationNames", max_length=30,
+        description="검증 완료된 보유 자격증명",
+    )
     verified_certification_ids: list[int] = Field(
         default_factory=list,
         alias="verifiedCertificationIds",
         max_length=30,
+        description="검증 완료된 보유 자격증 ID",
     )
-    preferred_work_times: list[str] = Field(default_factory=list, alias="preferredWorkTimes", max_length=20)
-    preferred_work_conditions: list[str] = Field(default_factory=list, alias="preferredWorkConditions", max_length=20)
+    preferred_work_times: list[str] = Field(
+        default_factory=list, alias="preferredWorkTimes", max_length=20,
+        description="사용자가 프로필에서 설정한 선호 근무 시간",
+    )
+    preferred_work_conditions: list[str] = Field(
+        default_factory=list, alias="preferredWorkConditions", max_length=20,
+        description="사용자가 프로필에서 설정한 선호 근무 조건",
+    )
     preferred_work_condition_ids: list[int] = Field(
         default_factory=list,
         alias="preferredWorkConditionIds",
         max_length=20,
+        description="선호 근무 조건 ID",
     )
 
 
@@ -40,22 +57,23 @@ class SearchDraft(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    district_name: str | None = Field(default=None, alias="districtName", max_length=100)
-    sigungu_code: str | None = Field(default=None, alias="sigunguCode", pattern=r"^\d{5}$")
-    job_keywords: list[str] = Field(default_factory=list, alias="jobKeywords", max_length=10)
-    work_time: str | None = Field(default=None, alias="workTime", max_length=100)
-    work_start_from: datetime | None = Field(default=None, alias="workStartFrom")
-    work_start_to: datetime | None = Field(default=None, alias="workStartTo")
-    work_start_time_from: time | None = Field(default=None, alias="workStartTimeFrom")
-    work_start_time_to: time | None = Field(default=None, alias="workStartTimeTo")
-    preferred_conditions: list[str] = Field(default_factory=list, alias="preferredConditions", max_length=10)
-    work_condition_ids: list[int] = Field(default_factory=list, alias="workConditionIds", max_length=20)
-    certification_ids: list[int] = Field(default_factory=list, alias="certificationIds", max_length=30)
+    district_name: str | None = Field(default=None, alias="districtName", max_length=100, description="선택한 지역명")
+    sigungu_code: str | None = Field(default=None, alias="sigunguCode", pattern=r"^\d{5}$", description="선택한 시군구 코드")
+    job_keywords: list[str] = Field(default_factory=list, alias="jobKeywords", max_length=10, description="업무 검색 키워드")
+    work_time: str | None = Field(default=None, alias="workTime", max_length=100, description="사용자가 말한 시간대 설명")
+    work_start_from: datetime | None = Field(default=None, alias="workStartFrom", description="근무 가능 기간 시작")
+    work_start_to: datetime | None = Field(default=None, alias="workStartTo", description="근무 가능 기간 종료 제외 시각")
+    work_start_time_from: time | None = Field(default=None, alias="workStartTimeFrom", description="근무 가능 시간대 시작")
+    work_start_time_to: time | None = Field(default=None, alias="workStartTimeTo", description="근무 가능 시간대 종료")
+    preferred_conditions: list[str] = Field(default_factory=list, alias="preferredConditions", max_length=10, description="사용자가 말한 선호 근무 조건")
+    work_condition_ids: list[int] = Field(default_factory=list, alias="workConditionIds", max_length=20, description="선택한 근무 조건 ID")
+    certification_ids: list[int] = Field(default_factory=list, alias="certificationIds", max_length=30, description="선택한 자격증 ID")
     unrestricted_fields: list[Literal[
         "district", "jobKeywords", "workDate", "workTime", "workConditions", "certifications"
     ]] = Field(
         default_factory=list,
         alias="unrestrictedFields",
+        description="무관으로 선택해 재질문하지 않을 조건 필드",
     )
 
 
@@ -91,7 +109,7 @@ class AgentStartRequest(AgentContext):
 class InternalMessageRequest(MessageRequest):
     """Spring이 FastAPI 내부 에이전트 API에 전달하는 대화 요청이다."""
 
-    context: AgentContext
+    context: AgentContext = Field(description="Spring이 최신 프로필로 조립한 사용자 컨텍스트")
     search_draft: SearchDraft = Field(
         default_factory=SearchDraft,
         alias="searchDraft",
@@ -118,7 +136,10 @@ class MessageResponse(BaseModel):
         description="다음 질문에 표시할 선택 예시입니다. 사용자는 직접 입력할 수도 있습니다.",
     )
     ready_to_search: bool = Field(alias="readyToSearch", description="공고 목록으로 이동 가능한지 여부입니다.")
-    next_action: Literal["CONTINUE_CONVERSATION", "SHOW_JOB_RESULTS"] = Field(alias="nextAction")
+    next_action: Literal["CONTINUE_CONVERSATION", "SHOW_JOB_RESULTS"] = Field(
+        alias="nextAction",
+        description="CONTINUE_CONVERSATION이면 대화 유지, SHOW_JOB_RESULTS이면 공고 목록 화면으로 이동",
+    )
 
 
 class OCRResponse(BaseModel):
