@@ -37,6 +37,7 @@ public class SecurityConfig {
                         auth.requestMatchers("/api/profile/me/**").authenticated()
                             .requestMatchers("/api/ai/**").authenticated()
                             .requestMatchers("/api/member/me/**").authenticated()
+                            .requestMatchers("/api/ai/agent/**").authenticated()
                             .requestMatchers("/api/device-tokens/**").authenticated()
                             .requestMatchers("/api/notifications/**").authenticated()
                             .requestMatchers(HttpMethod.GET, "/api/job-posts/*/code").hasAuthority("EMPLOYER")

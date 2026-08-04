@@ -14,7 +14,8 @@ Flutter 앱  ──>  Spring (:8080)  ──>  FastAPI (:8000)
 | --- | --- | --- |
 | `POST /api/ocr` | 자격증 이미지·PDF에서 자격증명 추출 | PaddleOCR |
 | `POST /api/stt` | 음성 파일을 한국어 텍스트로 변환 | faster-whisper `medium` |
-| `POST /api/agent/messages` | 사용자 질문에 LLM 답변 | `gpt-4o-mini` (SSAFY GMS 경유) |
+| `POST /api/internal/agent/start` | Spring이 전달한 프로필 컨텍스트로 첫 질문 생성 | `gpt-4o-mini` (SSAFY GMS 경유) |
+| `POST /api/internal/agent/messages` | 조건을 누적하고 다음 질문 또는 목록 이동 신호 반환 | `gpt-4o-mini` (SSAFY GMS 경유) |
 
 ### 입력 제약
 
@@ -46,15 +47,15 @@ pip install -r requirements.txt
 
 ```
 GMS_API_KEY=
-SPRING_API_URL=http://localhost:8080
+AI_INTERNAL_API_KEY=
 GPU_CONCURRENCY=2
 ```
 
 | 키 | 기본값 | 설명 |
 | --- | --- | --- |
-| `GMS_API_KEY` | (없음) | 에이전트용 LLM 키. 비우면 `/agent/messages`가 503을 반환한다. OCR·STT는 영향 없다 |
+| `GMS_API_KEY` | (없음) | 에이전트용 LLM 키. 비우면 내부 에이전트 API가 503을 반환한다. OCR·STT는 영향 없다 |
 | `GMS_BASE_URL` | `https://gms.ssafy.io/gmsapi/api.openai.com/v1` | LLM 엔드포인트 |
-| `SPRING_API_URL` | `http://localhost:8080` | Spring 서버 주소 |
+| `AI_INTERNAL_API_KEY` | (없음) | Spring의 `AI_INTERNAL_API_KEY`와 같은 서버 간 공유 키 |
 | `GPU_CONCURRENCY` | `2` | OCR·STT 동시 실행 상한 |
 
 ### 3. 서버
