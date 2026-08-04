@@ -1,5 +1,6 @@
 import json
-from datetime import datetime
+import re
+from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from openai import OpenAI, OpenAIError
@@ -24,14 +25,18 @@ SYSTEM_PROMPT = """당신은 시니어를 돕는 JobUp 일자리 조건 수집 �
 여러 관심 지역이 제공된 경우에는 관심 지역들의 지역명을 정확히 사용하세요.
 상대 날짜(예: 3일 이내)는 현재 한국 시각을 기준으로 절대 날짜·시간 범위로 변환하세요.
 workStartFrom은 포함, workStartTo는 제외 기준입니다. 날짜 단위 요청은 시작일 00:00:00부터 종료일 다음 날 00:00:00 미만으로 기록하세요.
+"N일 이내", "N일 안"은 오늘부터 N일 뒤 00:00:00 미만의 범위입니다. 예를 들어 현재가 2026-08-04일 때 "3일 이내"는 workStartFrom="2026-08-04T00:00:00", workStartTo="2026-08-07T00:00:00"입니다.
 예를 들어 현재가 2026-08-04일 때 "3일 후부터 5일 후 사이"는 workStartFrom="2026-08-07T00:00:00", workStartTo="2026-08-10T00:00:00"입니다.
 시간대는 workStartTimeFrom, workStartTimeTo에 HH:MM:SS 형식으로 기록하세요. 오전은 06:00:00~12:00:00, 오후는 12:00:00~18:00:00, 저녁은 18:00:00~23:59:59, 새벽은 00:00:00~06:00:00으로 변환하세요.
 사용자 메시지는 보통 아래 "직전 질문"에 대한 답변입니다. 한 단어짜리 답변이나 애매한 표현은 직전 질문이 어떤 필드를 물었는지에 맞춰 해석하세요.
 사용자가 직전 질문에 대해 "괜찮아", "아무거나", "상관없어", "무관"처럼 제한이 없다고 답하면, 그 질문의 필드는 조건 없음으로 처리하세요. 해당 값은 null 또는 빈 배열로 두고, searchDraft.unrestrictedFields에 해당 필드명(district, jobKeywords, workDate, workTime)을 넣으세요. 조건 없음은 미입력이 아니므로 같은 질문을 다시 하지 마세요.
 사용자가 근무 조건 또는 자격증 조건이 무관하다고 말하면 searchDraft.unrestrictedFields에 각각 workConditions 또는 certifications를 넣고, 해당 ID 목록은 빈 배열로 두세요.
+updatedFields에는 이번 사용자 메시지에서 실제로 언급하거나 변경한 필드만 넣으세요. 프로필, 이전 검색 초안, 직전 질문에 있던 값을 다시 적는 경우에는 updatedFields에 넣지 마세요.
+unrestrictedFields에도 이번 메시지에서 새로 무관으로 지정한 필드만 넣고, 이전 검색 초안의 값을 그대로 복사하지 마세요.
 반드시 아래 JSON 객체만 반환하세요.
 {
   "acknowledgement": "사용자 답변을 짧게 확인하는 문장",
+  "updatedFields": ["이번 메시지에서 변경한 필드명"],
   "searchDraft": {
     "districtName": "지역 이름 또는 null",
     "sigunguCode": "제공된 시군구 코드 또는 null",
@@ -57,7 +62,7 @@ QUESTION_BY_FIELD = {
 
 EXAMPLE_ANSWERS_BY_FIELD = {
     "jobKeywords": ["카페 서빙", "주방 보조", "매장 정리"],
-    "workDate": ["이번 주말", "다음 주 월요일", "3일 뒤부터 5일 뒤까지"],
+    "workDate": ["이번 주말", "3일 이내", "3일 뒤부터 5일 뒤까지"],
     "workTime": ["오전", "오후", "저녁"],
 }
 
@@ -117,8 +122,9 @@ def run_agent(
     )
 
     extraction = _extract_search_draft(client, developer_message, message)
+    extraction = _normalize_relative_work_date(extraction, message, get_current_kst())
 
-    updated_draft = _merge_draft(draft, extraction.search_draft)
+    updated_draft = _merge_draft(draft, extraction.search_draft, extraction.updated_fields)
     _apply_known_district_code(updated_draft, context)
     missing_fields = _missing_fields(updated_draft)
     ready_to_search = not missing_fields
@@ -183,31 +189,64 @@ def _missing_fields(draft: SearchDraft) -> list[str]:
     return missing_fields
 
 
-def _merge_draft(previous: SearchDraft, extracted: SearchDraft) -> SearchDraft:
+def _normalize_relative_work_date(
+    extraction: SearchDraftExtraction,
+    message: str,
+    current_time: datetime,
+) -> SearchDraftExtraction:
+    """N일 이내·안 표현을 오늘부터의 제외형 날짜 범위로 고정한다."""
+    match = re.search(r"(?<!\d)([1-9]\d*)\s*일\s*(?:이내|안(?:에)?)", message)
+    if not match:
+        return extraction
+
+    start_date = current_time.astimezone(KST).date()
+    end_date = start_date + timedelta(days=int(match.group(1)))
+    normalized_draft = extraction.search_draft.model_copy(update={
+        "work_start_from": datetime.combine(start_date, time.min),
+        "work_start_to": datetime.combine(end_date, time.min),
+    })
+    return extraction.model_copy(update={
+        "search_draft": normalized_draft,
+        "updated_fields": sorted(set(extraction.updated_fields) | {"workDate"}),
+    })
+
+
+def _merge_draft(
+    previous: SearchDraft,
+    extracted: SearchDraft,
+    updated_fields: list[str] | None = None,
+) -> SearchDraft:
     """새 답변에서 얻은 값만 이전 검색 초안에 반영한다."""
     unrestricted_fields = set(previous.unrestricted_fields) | set(extracted.unrestricted_fields)
-    if extracted.district_name or extracted.sigungu_code:
+    changed_fields = (
+        set(updated_fields) | set(extracted.unrestricted_fields)
+        if updated_fields is not None
+        else {"district", "jobKeywords", "workDate", "workTime", "workConditions", "certifications"}
+    )
+    if "district" in changed_fields and (extracted.district_name or extracted.sigungu_code):
         unrestricted_fields.discard("district")
-    if extracted.job_keywords:
+    if "jobKeywords" in changed_fields and extracted.job_keywords:
         unrestricted_fields.discard("jobKeywords")
-    if extracted.work_time:
+    if "workTime" in changed_fields and extracted.work_time:
         unrestricted_fields.discard("workTime")
-    if extracted.work_start_time_from or extracted.work_start_time_to:
+    if "workTime" in changed_fields and (extracted.work_start_time_from or extracted.work_start_time_to):
         unrestricted_fields.discard("workTime")
-    if extracted.work_start_from or extracted.work_start_to:
+    if "workDate" in changed_fields and (extracted.work_start_from or extracted.work_start_to):
         unrestricted_fields.discard("workDate")
-    if extracted.work_condition_ids:
-        unrestricted_fields.discard("workConditions")
-    if extracted.certification_ids:
-        unrestricted_fields.discard("certifications")
-    if "workConditions" in extracted.unrestricted_fields:
+    if "workConditions" in changed_fields and "workConditions" not in extracted.unrestricted_fields:
+        if extracted.work_condition_ids:
+            unrestricted_fields.discard("workConditions")
+    if "certifications" in changed_fields and "certifications" not in extracted.unrestricted_fields:
+        if extracted.certification_ids:
+            unrestricted_fields.discard("certifications")
+    if "workConditions" in changed_fields and "workConditions" in extracted.unrestricted_fields:
         work_condition_ids = []
     else:
-        work_condition_ids = extracted.work_condition_ids or previous.work_condition_ids
-    if "certifications" in extracted.unrestricted_fields:
+        work_condition_ids = [] if "workConditions" in unrestricted_fields else extracted.work_condition_ids or previous.work_condition_ids
+    if "certifications" in changed_fields and "certifications" in extracted.unrestricted_fields:
         certification_ids = []
     else:
-        certification_ids = extracted.certification_ids or previous.certification_ids
+        certification_ids = [] if "certifications" in unrestricted_fields else extracted.certification_ids or previous.certification_ids
     return SearchDraft(
         district_name=None if "district" in unrestricted_fields else extracted.district_name or previous.district_name,
         sigungu_code=None if "district" in unrestricted_fields else extracted.sigungu_code or previous.sigungu_code,

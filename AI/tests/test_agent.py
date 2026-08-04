@@ -2,7 +2,7 @@ import json
 from types import SimpleNamespace
 
 from app import agent
-from app.schemas import AgentContext, AgentDistrict, SearchDraft
+from app.schemas import AgentContext, AgentDistrict, SearchDraft, SearchDraftExtraction
 
 
 class FakeCompletions:
@@ -14,6 +14,7 @@ class FakeCompletions:
         return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(
             content=json.dumps({
                 "acknowledgement": "평일 오전에 식당 일을 찾으시는군요.",
+                "updatedFields": ["jobKeywords", "workDate", "workTime"],
                 "searchDraft": {
                     "districtName": "광주 북구",
                     "sigunguCode": "29200",
@@ -111,6 +112,37 @@ def test_unrestricted_condition_clears_profile_tag_ids():
 
     assert draft.work_condition_ids == []
     assert draft.certification_ids == []
+
+
+def test_unrestricted_certification_is_not_restored_by_an_unrelated_answer():
+    draft = agent._merge_draft(
+        SearchDraft(unrestricted_fields=["certifications"]),
+        SearchDraft(certification_ids=[2]),
+        updated_fields=["jobKeywords"],
+    )
+
+    assert draft.certification_ids == []
+    assert draft.unrestricted_fields == ["certifications"]
+
+
+def test_relative_days_within_uses_today_as_the_start():
+    extraction = SearchDraftExtraction(
+        acknowledgement="확인했습니다.",
+        updated_fields=["workDate"],
+        search_draft=SearchDraft(
+            work_start_from="2026-08-07T00:00:00",
+            work_start_to="2026-08-10T00:00:00",
+        ),
+    )
+
+    result = agent._normalize_relative_work_date(
+        extraction,
+        "3일 이내에 시작할 수 있는 일이면 좋겠어요.",
+        agent.datetime(2026, 8, 4, 9, 0, tzinfo=agent.KST),
+    )
+
+    assert result.search_draft.work_start_from.isoformat() == "2026-08-04T00:00:00"
+    assert result.search_draft.work_start_to.isoformat() == "2026-08-07T00:00:00"
 
 
 def test_unrestricted_time_clears_time_range():

@@ -65,6 +65,9 @@ class SearchDraftExtraction(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     acknowledgement: str = Field(min_length=1, max_length=200)
+    updated_fields: list[Literal[
+        "district", "jobKeywords", "workDate", "workTime", "workConditions", "certifications"
+    ]] = Field(default_factory=list, alias="updatedFields")
     search_draft: SearchDraft = Field(alias="searchDraft")
 
 
