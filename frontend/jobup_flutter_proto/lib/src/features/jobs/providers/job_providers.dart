@@ -4,15 +4,10 @@ import '../../../app/app_providers.dart';
 import '../../auth/auth_session.dart';
 import '../data/http_job_repository.dart';
 import '../data/job_repository.dart';
-import '../data/mock_job_repository.dart';
 import '../models/job.dart';
 
 final jobRepositoryProvider = Provider<JobRepository>((ref) {
   final config = ref.watch(appConfigProvider);
-  if (config.useMockInterestFeed) {
-    return const MockJobRepository();
-  }
-
   final memberId = ref.watch(
     authSessionProvider.select((session) => session.memberId),
   );
