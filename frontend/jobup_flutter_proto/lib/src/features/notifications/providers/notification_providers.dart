@@ -8,6 +8,7 @@ import '../../../app/app_tab_controller.dart';
 import '../../../shared/server_time.dart';
 import '../../jobs/providers/waitlist_preview_providers.dart';
 import '../../schedule/providers/schedule_providers.dart';
+import '../../survey/providers/mutual_survey_providers.dart';
 import '../data/notification_device_service.dart';
 import '../data/notification_repository.dart';
 import '../data/notification_sse_client.dart';
@@ -287,6 +288,8 @@ final notificationArrivalHandlerProvider = Provider<NotificationEventHandler>((
         ref.invalidate(waitlistPreviewsProvider);
       case AppNotificationType.successionOffer:
         ref.invalidate(waitlistPreviewsProvider);
+      case AppNotificationType.surveyRequest:
+        ref.invalidate(pendingSurveysProvider);
       case AppNotificationType.unfilledWarning:
       case AppNotificationType.unknown:
         break;
