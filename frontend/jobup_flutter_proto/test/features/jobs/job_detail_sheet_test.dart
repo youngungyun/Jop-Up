@@ -26,7 +26,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(jobs.first.title), findsOneWidget);
-    expect(find.text('일 신청하기'), findsOneWidget);
+    expect(find.text('이 일 신청하기'), findsOneWidget);
   });
 
   testWidgets('공고 상세 조회 실패 후 다시 시도할 수 있다', (tester) async {
@@ -68,7 +68,7 @@ void main() {
     expect(find.text('대기 신청 가능'), findsOneWidget);
     expect(find.text('자리가 나면 순서대로 알려드려요.'), findsOneWidget);
 
-    final applyButton = find.widgetWithText(FilledButton, '대기열 신청하기');
+    final applyButton = find.widgetWithText(FilledButton, '대기 신청하기');
     await tester.ensureVisible(applyButton);
     await tester.tap(applyButton);
     await tester.pumpAndSettle();

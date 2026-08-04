@@ -30,20 +30,9 @@ final confirmedSchedulesProvider =
 
 class ConfirmedSchedulesController extends AsyncNotifier<List<Schedule>> {
   @override
-  Future<List<Schedule>> build() async {
+  Future<List<Schedule>> build() {
     final repository = ref.watch(scheduleRepositoryProvider);
-    final schedules = await repository.getConfirmedSchedules();
-    // 이미 확정한 공고는 목록·상세에서 '이미 신청한 공고예요'로 막혀야 한다.
-    // 대기 목록과 같은 방식으로 신청 상태 map에 기록한다(앱 재시작 후에도
-    // 확정한 공고에 다시 신청 버튼이 열리지 않도록).
-    final applications = ref.read(activeJobApplicationsProvider.notifier);
-    for (final schedule in schedules) {
-      final jobPostId = schedule.jobPostId;
-      if (jobPostId != null) {
-        applications.record(jobId: jobPostId, applicationId: schedule.id);
-      }
-    }
-    return schedules;
+    return repository.getConfirmedSchedules();
   }
 
   void retry() => ref.invalidateSelf();

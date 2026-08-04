@@ -1,8 +1,5 @@
 package com.ssafy.jobup.domain.jobpost.entity;
 
-import com.ssafy.jobup.domain.profile.certification.entity.Certification;
-import com.ssafy.jobup.domain.profile.workpreference.entity.WorkCondition;
-import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -10,7 +7,6 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Builder;
@@ -20,8 +16,6 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
 
 @Entity
 @Table(name = "job_post")
@@ -85,16 +79,6 @@ public class JobPost {
     @Column(nullable = false, length = 20)
     private JobPostStatus status;
 
-    // 미충원 경고 발송 시각 — NULL이면 미발송. 스케줄러의 중복 발송 방지 기록
-    @Column(name = "unfilled_warned_at")
-    private LocalDateTime unfilledWarnedAt;
-
-    @OneToMany(mappedBy = "jobPost", cascade = CascadeType.ALL, orphanRemoval = true)
-    private final List<JobPostWorkCondition> jobPostWorkConditions = new ArrayList<>();
-
-    @OneToMany(mappedBy = "jobPost", cascade = CascadeType.ALL, orphanRemoval = true)
-    private final List<JobPostCertification> jobPostCertifications = new ArrayList<>();
-
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
@@ -147,30 +131,6 @@ public class JobPost {
         this.sigungu = sigungu;
         this.recruitCount = recruitCount;
         this.applicationDeadline = applicationDeadline;
-    }
-
-    /** 공고의 근무 조건 태그를 요청값으로 완전히 교체합니다. */
-    public void replaceWorkConditions(List<WorkCondition> workConditions) {
-        jobPostWorkConditions.clear();
-        workConditions.forEach(condition ->
-                jobPostWorkConditions.add(JobPostWorkCondition.create(this, condition)));
-    }
-
-    /** 공고의 필수·우대 자격증 태그를 요청값으로 완전히 교체합니다. */
-    public void replaceCertifications(
-            List<Certification> requiredCertifications,
-            List<Certification> preferredCertifications
-    ) {
-        jobPostCertifications.clear();
-        requiredCertifications.forEach(certification -> jobPostCertifications.add(
-                JobPostCertification.create(this, certification, CertificationRequirementType.REQUIRED)));
-        preferredCertifications.forEach(certification -> jobPostCertifications.add(
-                JobPostCertification.create(this, certification, CertificationRequirementType.PREFERRED)));
-    }
-
-    /** 미충원 경고 발송 기록 — 공고당 1회만 나가게 하는 잠금. */
-    public void markUnfilledWarned(LocalDateTime now) {
-        this.unfilledWarnedAt = now;
     }
 
     // 공고 마감. 구인자가 직접 부르는 게 아니라, 모집 마감기한이 지나면 시스템이 전환한다.

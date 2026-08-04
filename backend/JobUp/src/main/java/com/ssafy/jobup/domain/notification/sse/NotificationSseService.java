@@ -32,7 +32,6 @@ public class NotificationSseService {
 
     private static final String EVENT_NOTIFICATION = "notification";
     private static final String EVENT_HEARTBEAT = "heartbeat";
-    private static final String EVENT_QUEUE_UPDATE = "queue-update";
 
     private final NotificationQueryService notificationQueryService;
     private final ConcurrentHashMap<Long, Set<SseEmitter>> emitters = new ConcurrentHashMap<>();
@@ -80,20 +79,6 @@ public class NotificationSseService {
             return;
         }
         memberEmitters.forEach(emitter -> sendNotification(memberId, emitter, notification));
-    }
-
-    /**
-     * 대기열 변동 신호를 회원의 모든 연결로 전달한다. 휘발성 이벤트라 SSE id를 붙이지
-     * 않으며(Last-Event-ID 복구 대상 아님), 놓친 클라이언트는 다음 조회 때 따라잡는다.
-     */
-    public void sendQueueUpdate(Long memberId, Long jobPostId) {
-        Set<SseEmitter> memberEmitters = emitters.get(memberId);
-        if (memberEmitters == null) {
-            return;
-        }
-        memberEmitters.forEach(emitter -> send(memberId, emitter, SseEmitter.event()
-                .name(EVENT_QUEUE_UPDATE)
-                .data(java.util.Map.of("jobPostId", jobPostId))));
     }
 
     /**

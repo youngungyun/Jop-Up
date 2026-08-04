@@ -4,7 +4,6 @@ enum AppNotificationType {
   successionOffer,
   jobPostCanceled,
   unfilledWarning,
-  surveyRequest,
   unknown;
 
   static AppNotificationType fromWire(String value) {
@@ -12,7 +11,6 @@ enum AppNotificationType {
       'SUCCESSION_OFFER' => successionOffer,
       'JOB_POST_CANCELED' => jobPostCanceled,
       'UNFILLED_WARNING' => unfilledWarning,
-      'SURVEY_REQUEST' => surveyRequest,
       _ => unknown,
     };
   }

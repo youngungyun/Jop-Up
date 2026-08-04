@@ -1,7 +1,6 @@
 package com.ssafy.jobup.domain.jobpost.dto;
 
 import java.time.LocalDateTime;
-import java.util.List;
 
 /**
  * 공고 생성 요청 (F04). record라 필드가 곧 요청 JSON의 키가 된다.
@@ -21,9 +20,6 @@ public record JobPostCreateRequest(
         String sido,
         String sigungu,
         Integer recruitCount,
-        LocalDateTime applicationDeadline,
-        List<Long> workConditionIds,
-        List<Long> requiredCertificationIds,
-        List<Long> preferredCertificationIds
+        LocalDateTime applicationDeadline
 ) {
 }

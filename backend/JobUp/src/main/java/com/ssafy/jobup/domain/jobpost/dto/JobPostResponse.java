@@ -2,12 +2,8 @@ package com.ssafy.jobup.domain.jobpost.dto;
 
 import com.ssafy.jobup.domain.jobpost.entity.JobPost;
 import com.ssafy.jobup.domain.jobpost.entity.JobPostStatus;
-import com.ssafy.jobup.domain.jobpost.entity.CertificationRequirementType;
-import com.ssafy.jobup.domain.profile.certification.dto.response.CertificationCatalogResponse;
-import com.ssafy.jobup.domain.profile.workpreference.dto.response.WorkConditionResponse;
 
 import java.time.LocalDateTime;
-import java.util.List;
 
 /**
  * 공고 응답 (F09/F11). 엔티티를 그대로 노출하지 않고 필요한 필드만 담는다.
@@ -31,10 +27,7 @@ public record JobPostResponse(
         Integer remainingCount,
         LocalDateTime applicationDeadline,
         JobPostStatus status,
-        LocalDateTime createdAt,
-        List<WorkConditionResponse> workConditions,
-        List<CertificationCatalogResponse> requiredCertifications,
-        List<CertificationCatalogResponse> preferredCertifications
+        LocalDateTime createdAt
 ) {
     public static JobPostResponse from(JobPost p) {
         return new JobPostResponse(
@@ -55,18 +48,7 @@ public record JobPostResponse(
                 p.getRecruitCount() - p.getFilledCount(), // 잔여 = 정원 - 확정
                 p.getApplicationDeadline(),
                 p.getStatus(),
-                p.getCreatedAt(),
-                p.getJobPostWorkConditions().stream()
-                        .map(item -> WorkConditionResponse.fromEntity(item.getWorkCondition()))
-                        .toList(),
-                p.getJobPostCertifications().stream()
-                        .filter(item -> item.getRequirementType() == CertificationRequirementType.REQUIRED)
-                        .map(item -> CertificationCatalogResponse.fromEntity(item.getCertification()))
-                        .toList(),
-                p.getJobPostCertifications().stream()
-                        .filter(item -> item.getRequirementType() == CertificationRequirementType.PREFERRED)
-                        .map(item -> CertificationCatalogResponse.fromEntity(item.getCertification()))
-                        .toList()
+                p.getCreatedAt()
         );
     }
 }

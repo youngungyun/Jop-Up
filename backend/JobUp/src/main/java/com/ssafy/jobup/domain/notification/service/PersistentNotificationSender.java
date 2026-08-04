@@ -60,17 +60,6 @@ public class PersistentNotificationSender implements NotificationSender {
         ));
     }
 
-    /** 순번 변동 대기자 전원에게 보내는 휘발성 갱신 신호 이벤트를 만든다 (저장·FCM 없음). */
-    @Override
-    public void notifyQueueChanged(List<Long> memberIds, Long jobPostId) {
-        publish(new NotificationDispatchEvent(
-                NotificationType.QUEUE_UPDATE,
-                memberIds,
-                jobPostId,
-                null
-        ));
-    }
-
     private void publish(NotificationDispatchEvent event) {
         try {
             eventPublisher.publishEvent(event);

@@ -1,15 +1,14 @@
 import asyncio
-import secrets
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from fastapi import APIRouter, File, Form, Header, HTTPException, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 
 from app.OCR import extract_certificate_names, extract_text
 from app.STT import transcribe
-from app.agent import run_agent, start_agent
-from app.config import AI_INTERNAL_API_KEY, GPU_CONCURRENCY
-from app.schemas import AgentStartRequest, InternalMessageRequest, MessageResponse, OCRResponse, STTResponse
+from app.agent import run_agent
+from app.config import GPU_CONCURRENCY
+from app.schemas import MessageRequest, MessageResponse, OCRResponse, STTResponse
 
 router = APIRouter()
 
@@ -34,48 +33,19 @@ ALLOWED_AUDIO_TYPES = {
 ALLOWED_AUDIO_SUFFIXES = {".aac", ".flac", ".m4a", ".mp3", ".ogg", ".opus", ".wav", ".webm"}
 
 @router.post(
-    "/internal/agent/start",
+    "/agent/messages",
     response_model=MessageResponse,
     tags=["AI 에이전트"],
-    summary="내부 AI 에이전트 시작",
-    description="Spring이 인증된 사용자 프로필로 조립한 컨텍스트를 전달하면 첫 질문과 검색 조건 초안을 반환합니다.",
-    responses={401: {"description": "서비스 키가 없거나 유효하지 않음"}, 503: {"description": "서비스 키 설정 누락"}},
+    summary="AI 에이전트에게 질문하기",
+    description="사용자 질문을 LLM에 전달하고 한국어 답변을 반환합니다.",
+    responses={503: {"description": "LLM API 키 미설정, 외부 LLM 호출 실패 또는 빈 응답"}},
 )
-async def start_agent_session(request: AgentStartRequest, service_key: str | None = Header(default=None, alias="X-AI-Service-Key")):
-    """에이전트 진입 시 첫 질문을 반환한다."""
-    _verify_service_key(service_key)
-    return start_agent(request)
-
-
-@router.post(
-    "/internal/agent/messages",
-    response_model=MessageResponse,
-    tags=["AI 에이전트"],
-    summary="내부 AI 에이전트 대화",
-    description="Spring이 전달한 사용자 컨텍스트, 답변, 검색 초안을 바탕으로 다음 질문 또는 공고 목록 이동 신호를 반환합니다.",
-    responses={401: {"description": "서비스 키가 없거나 유효하지 않음"}, 503: {"description": "서비스 키 설정 누락, LLM API 키 미설정 또는 외부 LLM 호출 실패"}},
-)
-async def create_message(request: InternalMessageRequest, service_key: str | None = Header(default=None, alias="X-AI-Service-Key")):
+async def create_message(request: MessageRequest):
     """사용자 메시지에 대한 LLM 답변을 반환한다."""
-    _verify_service_key(service_key)
     try:
-        return await asyncio.to_thread(
-            run_agent,
-            request.message,
-            request.search_draft,
-            request.context,
-            request.last_question,
-        )
+        return {"reply": await asyncio.to_thread(run_agent, request.message)}
     except RuntimeError as error:
         raise HTTPException(status_code=503, detail="AI 응답을 준비하지 못했습니다.") from error
-
-
-def _verify_service_key(service_key: str | None) -> None:
-    """Spring 외 호출을 막기 위해 서버 간 공유 키를 검증한다."""
-    if not AI_INTERNAL_API_KEY:
-        raise HTTPException(status_code=503, detail="AI 내부 서비스 키가 설정되지 않았습니다.")
-    if service_key is None or not secrets.compare_digest(service_key, AI_INTERNAL_API_KEY):
-        raise HTTPException(status_code=401, detail="유효하지 않은 AI 내부 서비스 키입니다.")
 
 
 @router.post(
