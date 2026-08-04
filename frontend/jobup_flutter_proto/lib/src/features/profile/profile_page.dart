@@ -95,6 +95,11 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     final trustScore = ref.watch(trustScoreProvider);
     final walletBalance = ref.watch(walletBalanceProvider);
 
+    // 숫자 자리에 오류 문구를 길게 넣으면 세 칸이 무너지므로 '-'로 줄인다.
+    final workCount = ref.watch(workCountSummaryProvider);
+    final workCountLabel = workCount.value?.workCountLabel ?? '-';
+    final completionRateLabel = workCount.value?.completionRateLabel ?? '-';
+
     // 안내가 떠 있는 동안에는 목록 아래에 여백을 더한다. 짚어 주는 항목을
     // 화면 위쪽까지 굴려 올려야 그 아래에 말풍선이 들어간다.
     final tutorialVisible = ref.watch(
@@ -151,15 +156,16 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
           ],
         ),
         const SizedBox(height: 18),
-        const Card(
+        Card(
           child: Padding(
-            padding: EdgeInsets.symmetric(vertical: 18),
+            padding: const EdgeInsets.symmetric(vertical: 18),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
-                Metric('일한 횟수', '12번'),
-                Metric('근무 완료', '100%'),
-                Metric('다시 함께', '11곳'),
+                Metric('일한 횟수', workCountLabel),
+                Metric('근무 완료', completionRateLabel),
+                // TODO: 재고용 업체 수는 서버 집계 API가 없어 아직 고정값이다.
+                const Metric('다시 함께', '11곳'),
               ],
             ),
           ),

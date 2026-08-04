@@ -26,4 +26,17 @@ class HttpMemberMetricsRepository implements MemberMetricsRepository {
     }
     return WalletBalanceMetric((data['balance'] as num?)?.toInt() ?? 0);
   }
+
+  @override
+  Future<WorkCountSummaryMetric> getMyWorkCountSummary() async {
+    final response = await apiClient.get('/api/record/me/summary');
+    final data = response.data;
+    if (data is! Map<String, Object?>) {
+      throw const FormatException('근무 횟수 응답 형식이 올바르지 않습니다.');
+    }
+    return WorkCountSummaryMetric(
+      workCount: (data['workCount'] as num?)?.toInt() ?? 0,
+      completedWorkCount: (data['completedWorkCount'] as num?)?.toInt() ?? 0,
+    );
+  }
 }

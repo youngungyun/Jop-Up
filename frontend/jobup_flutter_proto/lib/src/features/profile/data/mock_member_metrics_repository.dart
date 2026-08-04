@@ -11,4 +11,8 @@ class MockMemberMetricsRepository implements MemberMetricsRepository {
   @override
   Future<WalletBalanceMetric> getMyWalletBalance() async =>
       const WalletBalanceMetric(486000);
+
+  @override
+  Future<WorkCountSummaryMetric> getMyWorkCountSummary() async =>
+      const WorkCountSummaryMetric(workCount: 12, completedWorkCount: 12);
 }
