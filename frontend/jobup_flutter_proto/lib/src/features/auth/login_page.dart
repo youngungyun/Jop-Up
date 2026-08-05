@@ -263,8 +263,8 @@ class _RoleSelectionPageState extends ConsumerState<RoleSelectionPage> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       leading: IconButton(
-        tooltip: '회원가입으로 돌아가기',
-        onPressed: () => ref.read(authSessionProvider.notifier).openSignUp(),
+        tooltip: '로그인으로 돌아가기',
+        onPressed: () => ref.read(authSessionProvider.notifier).backToLogin(),
         icon: const Icon(Icons.arrow_back),
       ),
       title: const Text('어떻게 이용하시겠어요?'),

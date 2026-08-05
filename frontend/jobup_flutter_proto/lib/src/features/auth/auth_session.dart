@@ -32,6 +32,7 @@ class AuthSession {
     this.role,
     this.memberId,
     this.signupToken,
+    this.providerToken,
     this.isNewMember = false,
   });
 
@@ -40,6 +41,13 @@ class AuthSession {
   final AuthProvider? provider;
   final UserRole? role;
   final int? memberId;
+
+  /// 미가입 사용자가 로그인으로 들어와 역할을 고르기 전까지 들고 있는 소셜 토큰.
+  ///
+  /// 역할이 정해져야 가입 검증([AuthRepository.verifySignup])을 부를 수 있어서다
+  /// (signupToken이 역할을 담고, 가입 시 역할이 일치해야 한다). 저장하지 않고
+  /// 가입 흐름 동안에만 메모리에 둔다.
+  final String? providerToken;
 
   /// 이번 세션이 방금 마친 회원가입에서 온 것인지.
   ///
@@ -160,42 +168,19 @@ class AuthSessionController extends Notifier<AuthSession> {
       if (error is ApiException &&
           error.statusCode == 404 &&
           providerToken != null) {
-        phase = 'backend-signup-verify';
-        try {
-          final signupToken = await ref
-              .read(authRepositoryProvider)
-              .verifySignup(
-                role: role,
-                provider: provider,
-                providerToken: providerToken,
-              );
-          state = AuthSession(
-            stage: AuthStage.profileEntry,
-            provider: provider,
-            role: role,
-            signupToken: signupToken,
-          );
-          _debugAuth(
-            'Unregistered login continued to signup: '
-            'provider=${provider.name}, role=${role.name}',
-          );
-          return;
-        } catch (signupError, signupStackTrace) {
-          _debugAuthFailure(
-            flow: 'login-to-signup',
-            phase: phase,
-            provider: provider,
-            role: role,
-            error: signupError,
-            stackTrace: signupStackTrace,
-          );
-          state = AuthSession(
-            stage: AuthStage.loginFailure,
-            provider: provider,
-            role: role,
-          );
-          return;
-        }
+        // 미가입 사용자다. 로그인 요청이 역할을 정해 주지 않으므로(소셜 토큰만
+        // 보낸다), 여기서 자동으로 구직자로 가입시키지 않고 역할 선택 단계로
+        // 보낸다. 역할이 정해진 뒤에야 그 역할로 가입 검증(verifySignup)을 한다
+        // (signupToken이 역할을 담고, 가입 시 역할이 일치해야 하기 때문).
+        state = AuthSession(
+          stage: AuthStage.roleSelection,
+          provider: provider,
+          providerToken: providerToken,
+        );
+        _debugAuth(
+          'Unregistered login → role selection: provider=${provider.name}',
+        );
+        return;
       }
       _debugAuthFailure(
         flow: 'login',
@@ -261,9 +246,58 @@ class AuthSessionController extends Notifier<AuthSession> {
     }
   }
 
-  void selectRole(UserRole role) {
+  Future<void> selectRole(UserRole role) async {
     final provider = state.provider;
     if (provider == null) return;
+
+    final providerToken = state.providerToken;
+    // 로그인으로 들어온 미가입 흐름: 이제 역할이 정해졌으니 그 역할로 가입을
+    // 검증해 signupToken을 받는다. 그래야 이어지는 정보 입력·가입에서 역할이
+    // 어긋나지 않는다.
+    if (providerToken != null) {
+      state = AuthSession(
+        stage: AuthStage.loading,
+        provider: provider,
+        role: role,
+        providerToken: providerToken,
+      );
+      try {
+        final signupToken = await ref
+            .read(authRepositoryProvider)
+            .verifySignup(
+              role: role,
+              provider: provider,
+              providerToken: providerToken,
+            );
+        state = AuthSession(
+          stage: AuthStage.profileEntry,
+          provider: provider,
+          role: role,
+          signupToken: signupToken,
+        );
+        _debugAuth(
+          'Role selected, signup verified: '
+          'provider=${provider.name}, role=${role.name}',
+        );
+      } catch (error, stackTrace) {
+        _debugAuthFailure(
+          flow: 'role-selection-verify',
+          phase: 'backend-signup-verify',
+          provider: provider,
+          role: role,
+          error: error,
+          stackTrace: stackTrace,
+        );
+        state = AuthSession(
+          stage: AuthStage.loginFailure,
+          provider: provider,
+          role: role,
+        );
+      }
+      return;
+    }
+
+    // 이미 가입 검증을 마친 경우(signupToken 보유): 그대로 정보 입력으로 간다.
     state = AuthSession(
       stage: AuthStage.profileEntry,
       provider: provider,

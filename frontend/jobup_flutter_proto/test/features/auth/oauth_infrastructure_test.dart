@@ -50,7 +50,7 @@ void main() {
     expect(tokens.refreshToken, 'refresh-token');
   });
 
-  test('미가입 사용자의 로그인 404를 회원가입 정보 입력 단계로 연결한다', () async {
+  test('미가입 사용자의 로그인 404는 역할 선택 단계로 보낸다(자동 가입 안 함)', () async {
     final repository = _MissingMemberAuthRepository();
     final container = ProviderContainer(
       overrides: [
@@ -75,13 +75,25 @@ void main() {
         .read(authSessionProvider.notifier)
         .beginLogin(AuthProvider.kakao, UserRole.worker);
 
-    final session = container.read(authSessionProvider);
-    expect(session.stage, AuthStage.profileEntry);
-    expect(session.provider, AuthProvider.kakao);
-    expect(session.role, UserRole.worker);
-    expect(session.signupToken, 'signup-token');
+    // 역할을 아직 안 골랐으므로 역할 선택 단계에 머문다. verifySignup은 역할이
+    // 정해진 뒤에 부르므로 이 시점에는 아직 호출되지 않는다.
+    final afterLogin = container.read(authSessionProvider);
+    expect(afterLogin.stage, AuthStage.roleSelection);
+    expect(afterLogin.provider, AuthProvider.kakao);
     expect(repository.loginCalls, 1);
+    expect(repository.verifySignupCalls, 0);
+
+    // 구인자를 고르면 그 역할로 가입 검증 후 정보 입력 단계로 넘어간다.
+    await container
+        .read(authSessionProvider.notifier)
+        .selectRole(UserRole.employer);
+
+    final afterRole = container.read(authSessionProvider);
+    expect(afterRole.stage, AuthStage.profileEntry);
+    expect(afterRole.role, UserRole.employer);
+    expect(afterRole.signupToken, 'signup-token');
     expect(repository.verifySignupCalls, 1);
+    expect(repository.lastVerifyRole, UserRole.employer);
   });
 
   test('회원가입 검증 후 signup token을 반환한다', () async {
@@ -352,6 +364,7 @@ class _MissingMemberAuthRepository extends MockAuthRepository
     implements AuthRepository {
   int loginCalls = 0;
   int verifySignupCalls = 0;
+  UserRole? lastVerifyRole;
 
   @override
   Future<AuthTokens> login({
@@ -370,6 +383,7 @@ class _MissingMemberAuthRepository extends MockAuthRepository
     required String providerToken,
   }) async {
     verifySignupCalls++;
+    lastVerifyRole = role;
     return 'signup-token';
   }
 }
