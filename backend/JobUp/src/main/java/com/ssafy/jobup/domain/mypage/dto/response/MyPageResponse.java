@@ -16,6 +16,8 @@ import java.util.List;
 public record MyPageResponse(
         @Schema(description = "멤버 이름")
         String name,
+        @Schema(description = "이메일")
+        String email,
         @Schema(description = "근무 횟수 요약")
         WorkCountSummaryResponse workCountSummary,
         @Schema(description = "신뢰 점수")
