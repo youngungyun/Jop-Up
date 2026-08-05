@@ -1,14 +1,14 @@
 from fastapi.testclient import TestClient
 
-from app import api
+from app import agent_api, api
 from app.main import app
 from app.schemas import AgentContext, MessageResponse, SearchDraft
 
 
 def test_message_returns_llm_reply(monkeypatch):
-    monkeypatch.setattr(api, "AI_INTERNAL_API_KEY", "test-key")
+    monkeypatch.setattr(agent_api, "AI_INTERNAL_API_KEY", "test-key")
     monkeypatch.setattr(
-        api,
+        agent_api,
         "run_agent",
         lambda *_args: MessageResponse(
             reply="근무 가능한 시간대를 알려주세요.",
@@ -36,7 +36,7 @@ def test_message_returns_llm_reply(monkeypatch):
 
 
 def test_agent_start_uses_spring_profile(monkeypatch):
-    monkeypatch.setattr(api, "AI_INTERNAL_API_KEY", "test-key")
+    monkeypatch.setattr(agent_api, "AI_INTERNAL_API_KEY", "test-key")
 
     response = TestClient(app).post(
         "/api/internal/agent/start",
