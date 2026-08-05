@@ -96,6 +96,22 @@ class JobUpApp extends ConsumerWidget {
           bodyLarge: TextStyle(fontSize: 16, height: 1.5, color: ink),
           bodyMedium: TextStyle(fontSize: 14, height: 1.45, color: muted),
         ),
+        // Material 3은 앱바 배경을 비워 두면 스크롤할 때 surfaceTint(강조색)를
+        // 덧씌운다. 화면 위로 올리면 흰색, 내리면 강조색으로 물들어 헤더 색이
+        // 오락가락한다. 파랑일 때는 티가 안 났지만 구인자 붉은색에서는 눈에
+        // 띈다. 배경을 못 박고 틴트를 꺼서 어느 위치에서든 같게 둔다.
+        appBarTheme: const AppBarTheme(
+          backgroundColor: paper,
+          foregroundColor: ink,
+          surfaceTintColor: Colors.transparent,
+          scrolledUnderElevation: 0,
+          elevation: 0,
+          titleTextStyle: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w800,
+            color: ink,
+          ),
+        ),
         // 흰 카드와 배경(paper)은 밝기 차이가 거의 없어서, 테두리가 없으면
         // 카드가 배경에 녹아 어디서 끊기는지 안 보인다. 그림자 대신 옅은 선으로
         // 경계를 준다.
