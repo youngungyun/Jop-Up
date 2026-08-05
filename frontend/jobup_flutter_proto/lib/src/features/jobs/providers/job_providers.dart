@@ -94,45 +94,61 @@ class SelectedJobCertificationIdsController extends Notifier<Set<int>> {
   }
 }
 
-/// 홈에서 고른 근무 시간대. 피드의 `workStartTimeFrom`/`workStartTimeTo`로
-/// 넘어간다. 피드가 시각 범위를 하나만 받으므로 하나만 고른다(없으면 전체).
-final selectedJobTimeBucketProvider =
-    NotifierProvider<SelectedJobTimeBucketController, JobTimeBucket?>(
-      SelectedJobTimeBucketController.new,
-      name: 'selectedJobTimeBucketProvider',
+/// 홈에서 고른 근무 시간대들. 여러 개를 켤 수 있다. 피드가 시각 범위를 하나만
+/// 받아 서버로는 못 넘기므로, 지역처럼 앱에서 공고의 시작 시각으로 거른다
+/// (고른 시간대 중 하나라도 맞으면 노출 — OR).
+final selectedJobTimeBucketsProvider =
+    NotifierProvider<SelectedJobTimeBucketsController, Set<JobTimeBucket>>(
+      SelectedJobTimeBucketsController.new,
+      name: 'selectedJobTimeBucketsProvider',
     );
 
-class SelectedJobTimeBucketController extends Notifier<JobTimeBucket?> {
+class SelectedJobTimeBucketsController extends Notifier<Set<JobTimeBucket>> {
   @override
-  JobTimeBucket? build() => null;
+  Set<JobTimeBucket> build() => const {};
 
-  void select(JobTimeBucket? bucket) {
-    state = bucket;
+  void toggle(JobTimeBucket bucket) {
+    final next = {...state};
+    if (!next.remove(bucket)) next.add(bucket);
+    state = next;
+  }
+
+  void setAll(Set<JobTimeBucket> buckets) {
+    state = {...buckets};
   }
 
   void clear() {
-    state = null;
+    state = const {};
   }
 }
 
-/// 홈에서 고른 근무 날짜(하루). 그 날 일하는 공고만 보여준다. 피드의
-/// `workStartFrom`(포함)/`workStartTo`(제외)로 그 하루 범위를 넘긴다.
-final selectedJobDateProvider =
-    NotifierProvider<SelectedJobDateController, DateTime?>(
-      SelectedJobDateController.new,
-      name: 'selectedJobDateProvider',
+/// 홈에서 고른 근무 날짜들. 여러 날을 켤 수 있다. 그 날짜 중 하루에 일하는
+/// 공고를 보여준다. 피드가 날짜 범위를 하나만 받아 서버로는 못 넘기므로 앱에서
+/// 공고 시작일로 거른다(OR).
+final selectedJobDatesProvider =
+    NotifierProvider<SelectedJobDatesController, Set<DateTime>>(
+      SelectedJobDatesController.new,
+      name: 'selectedJobDatesProvider',
     );
 
-class SelectedJobDateController extends Notifier<DateTime?> {
+class SelectedJobDatesController extends Notifier<Set<DateTime>> {
   @override
-  DateTime? build() => null;
+  Set<DateTime> build() => const {};
 
-  void select(DateTime? date) {
-    state = date == null ? null : DateTime(date.year, date.month, date.day);
+  /// 시각은 버리고 '그 날'로 맞춘다. 같은 날을 다시 고르면 뺀다.
+  void toggle(DateTime date) {
+    final day = DateTime(date.year, date.month, date.day);
+    final next = {...state};
+    if (!next.remove(day)) next.add(day);
+    state = next;
+  }
+
+  void setAll(Set<DateTime> dates) {
+    state = {for (final d in dates) DateTime(d.year, d.month, d.day)};
   }
 
   void clear() {
-    state = null;
+    state = const {};
   }
 }
 
@@ -234,16 +250,34 @@ final jobDistrictOptionsProvider =
       return options;
     }, name: 'jobDistrictOptionsProvider');
 
-/// 화면에 실제로 보여줄 공고 목록. 서버가 준 [jobListProvider] 결과에 지역
-/// 필터(클라이언트)를 얹는다. 지역은 피드가 못 거르므로 여기서 좁힌다.
+/// 화면에 실제로 보여줄 공고 목록. 서버가 준 [jobListProvider] 결과에 피드가
+/// 표현 못 하는 필터(지역·근무 시간대·날짜)를 앱에서 얹는다. 각 필터는 고른 것
+/// 중 하나라도 맞으면 통과(OR)하고, 서로 다른 필터끼리는 모두 만족해야 한다.
 final visibleJobListProvider = Provider<AsyncValue<List<Job>>>((ref) {
   final jobs = ref.watch(jobListProvider);
   final districts = ref.watch(selectedJobDistrictsProvider);
-  if (districts.isEmpty) return jobs;
+  final timeBuckets = ref.watch(selectedJobTimeBucketsProvider);
+  final dates = ref.watch(selectedJobDatesProvider);
+  if (districts.isEmpty && timeBuckets.isEmpty && dates.isEmpty) return jobs;
   return jobs.whenData(
-    (list) => list
-        .where((job) => districts.containsKey(job.sigunguCode))
-        .toList(growable: false),
+    (list) => list.where((job) {
+      if (districts.isNotEmpty && !districts.containsKey(job.sigunguCode)) {
+        return false;
+      }
+      final start = job.workStartAt;
+      // 시작 일시를 모르는 공고(목업 등)는 시간대·날짜로 걸러내지 않는다.
+      if (start != null) {
+        if (timeBuckets.isNotEmpty &&
+            !timeBuckets.any((bucket) => bucket.matchesStart(start))) {
+          return false;
+        }
+        if (dates.isNotEmpty &&
+            !dates.contains(DateTime(start.year, start.month, start.day))) {
+          return false;
+        }
+      }
+      return true;
+    }).toList(growable: false),
   );
 }, name: 'visibleJobListProvider');
 
@@ -252,40 +286,20 @@ class JobListController extends AsyncNotifier<List<Job>> {
   Future<List<Job>> build() {
     final conditionIds = ref.watch(selectedJobConditionIdsProvider);
     final certificationIds = ref.watch(selectedJobCertificationIdsProvider);
-    final timeBucket = ref.watch(selectedJobTimeBucketProvider);
-    final date = ref.watch(selectedJobDateProvider);
     final repository = ref.watch(jobRepositoryProvider);
-    // 켠 조건은 카테고리별로 서버 검색으로 넘긴다(근무 조건·자격증·시간대·날짜).
-    // 서버가 그 조건을 모두 갖춘 공고만 돌려준다. 아무것도 안 켜면 조건 없이
-    // 전체 피드를 받는다.
+    // 근무 조건·자격증만 서버 검색으로 넘긴다. 시간대·날짜·지역은 여러 개를
+    // 고를 수 있는데 피드가 그걸 표현하지 못해, 앱에서 거른다
+    // ([visibleJobListProvider]).
     // 홈 목록은 AI 조건을 타지 않는다. AI 결과는 전용 화면에서만 보여준다.
     final hasFilters =
-        conditionIds.isNotEmpty ||
-        certificationIds.isNotEmpty ||
-        timeBucket != null ||
-        date != null;
+        conditionIds.isNotEmpty || certificationIds.isNotEmpty;
     final search = hasFilters
         ? JobSearchFilters(
             workConditionIds: conditionIds.toList(),
             certificationIds: certificationIds.toList(),
-            workStartTimeFrom: timeBucket?.from,
-            workStartTimeTo: timeBucket?.to,
-            // 그 하루: [그날 00:00, 다음날 00:00). 서버는 타임존 없는
-            // LocalDateTime을 쓰므로 문자열로 그대로 넘긴다.
-            workStartFrom: date == null ? null : _isoStartOfDay(date),
-            workStartTo: date == null
-                ? null
-                : _isoStartOfDay(date.add(const Duration(days: 1))),
           )
         : JobSearchFilters.none;
     return repository.getJobs(search: search);
-  }
-
-  String _isoStartOfDay(DateTime date) {
-    final year = date.year.toString().padLeft(4, '0');
-    final month = date.month.toString().padLeft(2, '0');
-    final day = date.day.toString().padLeft(2, '0');
-    return '$year-$month-${day}T00:00:00';
   }
 
   void retry() {

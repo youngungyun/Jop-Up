@@ -40,6 +40,7 @@ class Job {
     this.employerDisplayName = '',
     this.employerVerified = false,
     this.employerId,
+    this.workStartAt,
   });
 
   final String id;
@@ -64,6 +65,10 @@ class Job {
 
   /// 구인자 프로필 조회에 쓰는 회원 ID. 목업 공고에는 없어서 null이 될 수 있다.
   final int? employerId;
+
+  /// 근무 시작 일시. 근무 시간대·날짜 필터(클라이언트)가 이 값으로 공고를 고른다.
+  /// 목업 등 시작 일시를 모르는 공고는 null이며, 그런 공고는 걸러내지 않는다.
+  final DateTime? workStartAt;
 
   String get remainingSlotsLabel => '$remainingSlots자리 남음';
   String get recruitStatusLabel => '정원 $recruitCount명 · $remainingSlots자리 남음';

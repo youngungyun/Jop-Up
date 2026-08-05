@@ -55,7 +55,7 @@ void main() {
     await tester.tap(find.text('운전면허').last);
     await tester.pumpAndSettle();
 
-    // 근무 조건(칩) + 근무 시간(단일 선택 칩).
+    // 근무 조건(칩) + 근무 시간(칩).
     await tapVisible(tester, find.text('서서 하는 일'));
     await tapVisible(tester, find.text('오전'));
 
@@ -71,5 +71,19 @@ void main() {
     // 지역 필터는 앱에서 좁힌다: 세 건 중 수완동 한 건으로 줄어든다.
     // (카드 자체는 목록 아래라 lazy ListView가 아직 안 그리므로 건수로 확인.)
     expect(find.text('1개의 일자리를 찾았어요'), findsOneWidget);
+  });
+
+  testWidgets('근무 시간대를 여러 개 동시에 고를 수 있다', (tester) async {
+    await boot(tester);
+    await openJobsTab(tester);
+
+    await tapVisible(tester, find.text('필터'));
+    await tapVisible(tester, find.text('오전'));
+    await tapVisible(tester, find.text('오후'));
+    await tapVisible(tester, find.textContaining('적용하기'));
+
+    // 단일 선택이 아니라 둘 다 활성 칩으로 남아야 한다.
+    expect(find.text('오전'), findsOneWidget);
+    expect(find.text('오후'), findsOneWidget);
   });
 }

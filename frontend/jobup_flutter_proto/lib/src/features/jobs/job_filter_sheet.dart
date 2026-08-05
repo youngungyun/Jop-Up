@@ -52,8 +52,8 @@ class _JobFilterSheetState extends ConsumerState<_JobFilterSheet> {
   late Map<String, String> _districts; // 시군구 코드 → 이름
   late Set<int> _certificationIds;
   late Set<int> _conditionIds;
-  JobTimeBucket? _timeBucket;
-  DateTime? _date;
+  late Set<JobTimeBucket> _timeBuckets;
+  late Set<DateTime> _dates;
 
   // 검색으로 추가하는 필터의 입력창. 하나 고르면 입력을 비워 다음을 바로 칠 수
   // 있게 한다. Autocomplete가 내부에서 만들어 주므로 참조만 붙잡아 둔다.
@@ -69,24 +69,24 @@ class _JobFilterSheetState extends ConsumerState<_JobFilterSheet> {
     _districts = {...ref.read(selectedJobDistrictsProvider)};
     _certificationIds = {...ref.read(selectedJobCertificationIdsProvider)};
     _conditionIds = {...ref.read(selectedJobConditionIdsProvider)};
-    _timeBucket = ref.read(selectedJobTimeBucketProvider);
-    _date = ref.read(selectedJobDateProvider);
+    _timeBuckets = {...ref.read(selectedJobTimeBucketsProvider)};
+    _dates = {...ref.read(selectedJobDatesProvider)};
   }
 
   int get _total =>
       _districts.length +
       _certificationIds.length +
       _conditionIds.length +
-      (_timeBucket == null ? 0 : 1) +
-      (_date == null ? 0 : 1);
+      _timeBuckets.length +
+      _dates.length;
 
   void _reset() {
     setState(() {
       _districts = {};
       _certificationIds = {};
       _conditionIds = {};
-      _timeBucket = null;
-      _date = null;
+      _timeBuckets = {};
+      _dates = {};
       _districtSearchController?.clear();
       _certSearchController?.clear();
     });
@@ -98,23 +98,29 @@ class _JobFilterSheetState extends ConsumerState<_JobFilterSheet> {
         .read(selectedJobCertificationIdsProvider.notifier)
         .setAll(_certificationIds);
     ref.read(selectedJobConditionIdsProvider.notifier).setAll(_conditionIds);
-    ref.read(selectedJobTimeBucketProvider.notifier).select(_timeBucket);
-    ref.read(selectedJobDateProvider.notifier).select(_date);
+    ref.read(selectedJobTimeBucketsProvider.notifier).setAll(_timeBuckets);
+    ref.read(selectedJobDatesProvider.notifier).setAll(_dates);
     Navigator.of(context).pop();
   }
 
+  // 여러 날짜를 고를 수 있다. 고른 날은 아래에 칩으로 쌓인다.
   Future<void> _pickDate() async {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final picked = await showDatePicker(
       context: context,
-      initialDate: _date ?? today,
+      initialDate: today,
       firstDate: today,
       lastDate: today.add(const Duration(days: 180)),
-      helpText: '근무 날짜 선택',
+      helpText: '근무 날짜 추가',
     );
     if (picked == null) return;
-    setState(() => _date = DateTime(picked.year, picked.month, picked.day));
+    setState(
+      () => _dates = {
+        ..._dates,
+        DateTime(picked.year, picked.month, picked.day),
+      },
+    );
   }
 
   @override
@@ -225,7 +231,7 @@ class _JobFilterSheetState extends ConsumerState<_JobFilterSheet> {
                       const SizedBox(height: 22),
                       _SectionTitle('근무 시간'),
                       const SizedBox(height: 12),
-                      // 피드가 시각 범위를 하나만 받으므로 시간대는 하나만 고른다.
+                      // 여러 시간대를 켤 수 있다(하나라도 맞으면 노출).
                       Wrap(
                         spacing: 8,
                         runSpacing: 8,
@@ -233,44 +239,47 @@ class _JobFilterSheetState extends ConsumerState<_JobFilterSheet> {
                           for (final bucket in JobTimeBucket.values)
                             _KeywordChip(
                               label: bucket.label,
-                              selected: _timeBucket == bucket,
-                              onTap: () => setState(
-                                () => _timeBucket = _timeBucket == bucket
-                                    ? null
-                                    : bucket,
-                              ),
+                              selected: _timeBuckets.contains(bucket),
+                              onTap: () => setState(() {
+                                if (!_timeBuckets.remove(bucket)) {
+                                  _timeBuckets.add(bucket);
+                                }
+                              }),
                             ),
                         ],
                       ),
                       const SizedBox(height: 22),
                       _SectionTitle('날짜'),
                       const SizedBox(height: 12),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: _date == null
-                            ? OutlinedButton.icon(
-                                onPressed: _pickDate,
-                                icon: const Icon(
-                                  Icons.calendar_today,
-                                  size: 18,
-                                ),
-                                label: const Text('날짜 선택'),
-                              )
-                            : InputChip(
-                                avatar: const Icon(
-                                  Icons.calendar_today,
-                                  size: 18,
-                                ),
-                                label: Text('${_date!.month}월 ${_date!.day}일'),
-                                onDeleted: () => setState(() => _date = null),
-                                onPressed: _pickDate,
-                                backgroundColor: blueSoft,
-                                labelStyle: const TextStyle(
-                                  color: ink,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                                side: const BorderSide(color: blue),
+                      // 여러 날짜를 더할 수 있다. 고른 날은 칩으로 쌓이고 X로 뺀다.
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          for (final date in _dates.toList()..sort())
+                            InputChip(
+                              avatar: const Icon(
+                                Icons.calendar_today,
+                                size: 18,
                               ),
+                              label: Text('${date.month}월 ${date.day}일'),
+                              onDeleted: () => setState(
+                                () => _dates = {..._dates}..remove(date),
+                              ),
+                              backgroundColor: blueSoft,
+                              labelStyle: const TextStyle(
+                                color: ink,
+                                fontWeight: FontWeight.w700,
+                              ),
+                              side: const BorderSide(color: blue),
+                            ),
+                          OutlinedButton.icon(
+                            onPressed: _pickDate,
+                            icon: const Icon(Icons.add, size: 18),
+                            label: const Text('날짜 추가'),
+                          ),
+                        ],
                       ),
                     ],
                   ),
