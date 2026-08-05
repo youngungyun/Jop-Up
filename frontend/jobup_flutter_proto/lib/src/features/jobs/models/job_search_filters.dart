@@ -4,6 +4,7 @@
 /// 없으므로 별도 모델로 둔다. 값은 서버가 준 문자열 그대로 쓴다.
 class JobSearchFilters {
   const JobSearchFilters({
+    this.sigunguCode,
     this.keyword,
     this.workConditionIds = const [],
     this.certificationIds = const [],
@@ -16,6 +17,7 @@ class JobSearchFilters {
 
   static const none = JobSearchFilters();
 
+  final String? sigunguCode;
   final String? keyword;
   final List<int> workConditionIds;
   final List<int> certificationIds;
@@ -30,11 +32,12 @@ class JobSearchFilters {
 
   /// 어떤 조건으로 찾은 목록인지 사람이 읽을 수 있게 적은 것.
   ///
-  /// 화면 표시 전용이라 [toQuery]에는 실리지 않는다. 서버에 못 넘기는 지역명처럼
-  /// 쿼리에 없는 조건도 여기에는 담긴다.
+  /// 화면 표시 전용이라 [toQuery]에는 실리지 않는다. 지역명처럼 서버에는 코드를
+  /// 보내고 화면에서는 사람이 읽을 이름을 보여주는 조건을 여기에 담는다.
   final List<String> summary;
 
   bool get isEmpty =>
+      (sigunguCode == null || sigunguCode!.isEmpty) &&
       (keyword == null || keyword!.isEmpty) &&
       workConditionIds.isEmpty &&
       certificationIds.isEmpty &&
@@ -46,6 +49,8 @@ class JobSearchFilters {
   /// 값이 없는 항목은 빼고 쿼리로 만든다. 리스트는 ApiClient가
   /// `?workConditionIds=1&workConditionIds=2` 형태로 직렬화한다.
   Map<String, Object?> toQuery() => {
+    if (sigunguCode != null && sigunguCode!.isNotEmpty)
+      'sigunguCode': sigunguCode,
     if (keyword != null && keyword!.isNotEmpty) 'keyword': keyword,
     if (workConditionIds.isNotEmpty) 'workConditionIds': workConditionIds,
     if (certificationIds.isNotEmpty) 'certificationIds': certificationIds,
