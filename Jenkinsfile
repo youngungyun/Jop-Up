@@ -243,6 +243,30 @@ pipeline {
                         }
                     }
                 }
+
+                stage('AI Agent Image Build') {
+                    when {
+                        beforeAgent true
+                        anyOf {
+                            changeset 'AI/app/agent*.py'
+                            changeset 'AI/app/config.py'
+                            changeset 'AI/app/schemas.py'
+                            changeset 'AI/Dockerfile.agent'
+                            changeset 'AI/requirements.agent.txt'
+                            changeset 'Jenkinsfile'
+                            expression { currentBuild.changeSets.isEmpty() }
+                        }
+                    }
+                    agent any
+                    steps {
+                        sh '''
+                            docker build --pull \
+                              -f AI/Dockerfile.agent \
+                              -t jobup-ai-agent:ci \
+                              AI
+                        '''
+                    }
+                }
             }
         }
     }
