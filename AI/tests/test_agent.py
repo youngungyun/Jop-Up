@@ -72,6 +72,11 @@ def test_agent_returns_search_ready_when_required_conditions_are_collected(monke
     fake_client = SimpleNamespace(chat=SimpleNamespace(completions=completions))
     monkeypatch.setattr(agent, "GMS_API_KEY", "test-key")
     monkeypatch.setattr(agent, "OpenAI", lambda **_kwargs: fake_client)
+    monkeypatch.setattr(
+        agent,
+        "get_current_kst",
+        lambda: agent.datetime(2026, 8, 4, 9, 0, tzinfo=agent.KST),
+    )
 
     response = agent.run_agent(
         "평일 오전에 식당 일을 하고 싶어요. 3일 안에 시작할 수 있으면 좋겠어요.",

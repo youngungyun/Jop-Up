@@ -131,6 +131,25 @@ local AWS CLI profile named `jobup-ai-worker`. Never use an account root key or
 commit the generated key. See `AI/README_DEPLOY.md` for the Docker startup
 procedure.
 
+## Conversational AI sidecar
+
+The conversational FastAPI runtime is separate from the CUDA worker. Jenkins
+builds `AI/Dockerfile.agent` as a small CPU image and publishes it to the
+existing AI ECR repository with `agent-<commit>` and `agent-dev` tags. The
+backend ECS task runs that image as the `jobup-ai-agent` sidecar, so Spring can
+keep using `http://localhost:8000` without exposing the internal AI API through
+the public load balancer.
+
+Before updating the backend stack, create two single-value Secrets Manager
+secrets and pass their ARNs as `AiGmsApiKeySecretArn` and
+`AiInternalApiKeySecretArn`. The latter is injected into both Spring and the
+FastAPI sidecar. Never place either value in CloudFormation parameters,
+Jenkins logs, Docker build arguments, or source control.
+
+OCR and STT continue to use the S3/SQS local GPU worker described above. The
+CPU sidecar handles only `/api/internal/agent/start` and
+`/api/internal/agent/messages`.
+
 ## Notification runtime
 
 The notification backend uses one additional Secrets Manager secret whose

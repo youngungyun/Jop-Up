@@ -19,7 +19,7 @@ pipeline {
         booleanParam(
             name: 'PUBLISH_AI_IMAGE',
             defaultValue: true,
-            description: 'Build and publish the local GPU worker image to ECR.'
+            description: 'Build and publish the local GPU worker and conversational agent images to ECR.'
         )
     }
 
@@ -115,6 +115,42 @@ pipeline {
 
                         docker push "$AI_ECR_IMAGE:$IMAGE_TAG"
                         docker push "$AI_ECR_IMAGE:dev"
+                    '''
+                }
+            }
+        }
+
+        stage('AI agent image') {
+            when {
+                beforeAgent true
+                expression { params.PUBLISH_AI_IMAGE }
+            }
+            agent any
+            steps {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'jobup-aws-deployer',
+                        usernameVariable: 'AWS_ACCESS_KEY_ID',
+                        passwordVariable: 'AWS_SECRET_ACCESS_KEY',
+                    ),
+                ]) {
+                    sh '''
+                        set +x
+                        docker run --rm \
+                          -e AWS_ACCESS_KEY_ID \
+                          -e AWS_SECRET_ACCESS_KEY \
+                          -e AWS_DEFAULT_REGION="$AWS_REGION" \
+                          "$AWS_CLI_IMAGE" ecr get-login-password \
+                          | docker login --username AWS --password-stdin "$ECR_REGISTRY"
+
+                        docker build --pull \
+                          -f AI/Dockerfile.agent \
+                          -t "$AI_ECR_IMAGE:agent-$IMAGE_TAG" \
+                          -t "$AI_ECR_IMAGE:agent-dev" \
+                          AI
+
+                        docker push "$AI_ECR_IMAGE:agent-$IMAGE_TAG"
+                        docker push "$AI_ECR_IMAGE:agent-dev"
                     '''
                 }
             }
