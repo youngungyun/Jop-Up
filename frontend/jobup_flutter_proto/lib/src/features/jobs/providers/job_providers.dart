@@ -2,10 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/app_providers.dart';
 import '../../auth/auth_session.dart';
+import '../../profile/models/work_preference_option.dart';
+import '../../profile/providers/work_preference_providers.dart';
 import '../data/http_job_repository.dart';
 import '../data/job_repository.dart';
 import '../models/job.dart';
 import '../models/job_search_filters.dart';
+import '../models/job_time_bucket.dart';
 
 final jobRepositoryProvider = Provider<JobRepository>((ref) {
   final config = ref.watch(appConfigProvider);
@@ -22,10 +25,116 @@ final jobRepositoryProvider = Provider<JobRepository>((ref) {
   );
 }, name: 'jobRepositoryProvider');
 
-final jobFilterProvider = NotifierProvider<JobFilterController, JobFilter>(
-  JobFilterController.new,
-  name: 'jobFilterProvider',
-);
+/// 홈 상단 필터바에 나열하는 근무 조건 키워드 카탈로그(예: 실내 근무, 냉난방 완비).
+///
+/// 프로필의 근무 조건 선택과 같은 서버 카탈로그(`/api/work-condition`)를 읽는다.
+/// 사용자별 값이 아니라 전역 목록이라 여기서 한 번 받아 두고 홈에서 칩으로 편다.
+final jobConditionCatalogProvider = FutureProvider<List<WorkPreferenceOption>>((
+  ref,
+) {
+  final repository = ref.watch(workPreferenceRepositoryProvider);
+  return repository.getWorkConditionCatalog();
+}, name: 'jobConditionCatalogProvider');
+
+/// 홈에서 켠 근무 조건 필터의 ID들. 비어 있으면 '전체'.
+///
+/// 켠 조건은 서버 검색(`workConditionIds`)으로 넘어가고, 서버가 그 조건을
+/// 모두(AND) 갖춘 공고만 돌려준다. '전체'는 조건이 아니라 "고른 것 없음"이라
+/// 이 집합을 비우는 것으로 표현한다.
+final selectedJobConditionIdsProvider =
+    NotifierProvider<SelectedJobConditionIdsController, Set<int>>(
+      SelectedJobConditionIdsController.new,
+      name: 'selectedJobConditionIdsProvider',
+    );
+
+class SelectedJobConditionIdsController extends Notifier<Set<int>> {
+  @override
+  Set<int> build() => const {};
+
+  void toggle(int workConditionId) {
+    final next = {...state};
+    if (!next.remove(workConditionId)) next.add(workConditionId);
+    state = next;
+  }
+
+  /// 필터 시트에서 고른 결과를 한 번에 반영한다(칩마다 재조회하지 않으려고).
+  void setAll(Set<int> ids) {
+    state = {...ids};
+  }
+
+  void clear() {
+    state = const {};
+  }
+}
+
+/// 홈에서 켠 자격증 필터의 ID들. 근무 조건과 같은 방식으로 서버 검색
+/// (`certificationIds`)으로 넘어가고, 서버가 그 자격증을 요구하는 공고를 거른다.
+final selectedJobCertificationIdsProvider =
+    NotifierProvider<SelectedJobCertificationIdsController, Set<int>>(
+      SelectedJobCertificationIdsController.new,
+      name: 'selectedJobCertificationIdsProvider',
+    );
+
+class SelectedJobCertificationIdsController extends Notifier<Set<int>> {
+  @override
+  Set<int> build() => const {};
+
+  void toggle(int certificationId) {
+    final next = {...state};
+    if (!next.remove(certificationId)) next.add(certificationId);
+    state = next;
+  }
+
+  void setAll(Set<int> ids) {
+    state = {...ids};
+  }
+
+  void clear() {
+    state = const {};
+  }
+}
+
+/// 홈에서 고른 근무 시간대. 피드의 `workStartTimeFrom`/`workStartTimeTo`로
+/// 넘어간다. 피드가 시각 범위를 하나만 받으므로 하나만 고른다(없으면 전체).
+final selectedJobTimeBucketProvider =
+    NotifierProvider<SelectedJobTimeBucketController, JobTimeBucket?>(
+      SelectedJobTimeBucketController.new,
+      name: 'selectedJobTimeBucketProvider',
+    );
+
+class SelectedJobTimeBucketController extends Notifier<JobTimeBucket?> {
+  @override
+  JobTimeBucket? build() => null;
+
+  void select(JobTimeBucket? bucket) {
+    state = bucket;
+  }
+
+  void clear() {
+    state = null;
+  }
+}
+
+/// 홈에서 고른 근무 날짜(하루). 그 날 일하는 공고만 보여준다. 피드의
+/// `workStartFrom`(포함)/`workStartTo`(제외)로 그 하루 범위를 넘긴다.
+final selectedJobDateProvider =
+    NotifierProvider<SelectedJobDateController, DateTime?>(
+      SelectedJobDateController.new,
+      name: 'selectedJobDateProvider',
+    );
+
+class SelectedJobDateController extends Notifier<DateTime?> {
+  @override
+  DateTime? build() => null;
+
+  void select(DateTime? date) {
+    state = date == null ? null : DateTime(date.year, date.month, date.day);
+  }
+
+  void clear() {
+    state = null;
+  }
+}
 
 final jobListProvider = AsyncNotifierProvider<JobListController, List<Job>>(
   JobListController.new,
@@ -80,22 +189,103 @@ class JobSearchFiltersController extends Notifier<JobSearchFilters> {
   }
 }
 
-class JobFilterController extends Notifier<JobFilter> {
-  @override
-  JobFilter build() => JobFilter.all;
+/// 홈에서 고른 지역(시군구). 코드→이름. 피드가 지역 파라미터를 받지 않으므로
+/// 서버가 아니라 앱에서 결과를 좁힌다(관심 지역 피드 안에서 고른다).
+final selectedJobDistrictsProvider =
+    NotifierProvider<SelectedJobDistrictsController, Map<String, String>>(
+      SelectedJobDistrictsController.new,
+      name: 'selectedJobDistrictsProvider',
+    );
 
-  void select(JobFilter filter) {
-    state = filter;
+class SelectedJobDistrictsController extends Notifier<Map<String, String>> {
+  @override
+  Map<String, String> build() => const {};
+
+  void add(String sigunguCode, String label) {
+    state = {...state, sigunguCode: label};
+  }
+
+  void remove(String sigunguCode) {
+    state = {...state}..remove(sigunguCode);
+  }
+
+  void setAll(Map<String, String> districts) {
+    state = {...districts};
+  }
+
+  void clear() {
+    state = const {};
   }
 }
+
+/// 지역 필터의 후보. 지금 피드에 있는 공고들의 서로 다른 시군구만 모은다.
+/// 전국 목록 대신 실제 공고가 있는 지역만 검색·선택하게 한다.
+final jobDistrictOptionsProvider =
+    Provider<List<({String code, String label})>>((ref) {
+      final jobs = ref.watch(jobListProvider).value ?? const <Job>[];
+      final byCode = <String, String>{};
+      for (final job in jobs) {
+        if (job.sigunguCode.isNotEmpty) byCode[job.sigunguCode] = job.district;
+      }
+      final options = byCode.entries
+          .map((entry) => (code: entry.key, label: entry.value))
+          .toList();
+      options.sort((a, b) => a.label.compareTo(b.label));
+      return options;
+    }, name: 'jobDistrictOptionsProvider');
+
+/// 화면에 실제로 보여줄 공고 목록. 서버가 준 [jobListProvider] 결과에 지역
+/// 필터(클라이언트)를 얹는다. 지역은 피드가 못 거르므로 여기서 좁힌다.
+final visibleJobListProvider = Provider<AsyncValue<List<Job>>>((ref) {
+  final jobs = ref.watch(jobListProvider);
+  final districts = ref.watch(selectedJobDistrictsProvider);
+  if (districts.isEmpty) return jobs;
+  return jobs.whenData(
+    (list) => list
+        .where((job) => districts.containsKey(job.sigunguCode))
+        .toList(growable: false),
+  );
+}, name: 'visibleJobListProvider');
 
 class JobListController extends AsyncNotifier<List<Job>> {
   @override
   Future<List<Job>> build() {
-    final filter = ref.watch(jobFilterProvider);
+    final conditionIds = ref.watch(selectedJobConditionIdsProvider);
+    final certificationIds = ref.watch(selectedJobCertificationIdsProvider);
+    final timeBucket = ref.watch(selectedJobTimeBucketProvider);
+    final date = ref.watch(selectedJobDateProvider);
     final repository = ref.watch(jobRepositoryProvider);
+    // 켠 조건은 카테고리별로 서버 검색으로 넘긴다(근무 조건·자격증·시간대·날짜).
+    // 서버가 그 조건을 모두 갖춘 공고만 돌려준다. 아무것도 안 켜면 조건 없이
+    // 전체 피드를 받는다.
     // 홈 목록은 AI 조건을 타지 않는다. AI 결과는 전용 화면에서만 보여준다.
-    return repository.getJobs(filter: filter);
+    final hasFilters =
+        conditionIds.isNotEmpty ||
+        certificationIds.isNotEmpty ||
+        timeBucket != null ||
+        date != null;
+    final search = hasFilters
+        ? JobSearchFilters(
+            workConditionIds: conditionIds.toList(),
+            certificationIds: certificationIds.toList(),
+            workStartTimeFrom: timeBucket?.from,
+            workStartTimeTo: timeBucket?.to,
+            // 그 하루: [그날 00:00, 다음날 00:00). 서버는 타임존 없는
+            // LocalDateTime을 쓰므로 문자열로 그대로 넘긴다.
+            workStartFrom: date == null ? null : _isoStartOfDay(date),
+            workStartTo: date == null
+                ? null
+                : _isoStartOfDay(date.add(const Duration(days: 1))),
+          )
+        : JobSearchFilters.none;
+    return repository.getJobs(search: search);
+  }
+
+  String _isoStartOfDay(DateTime date) {
+    final year = date.year.toString().padLeft(4, '0');
+    final month = date.month.toString().padLeft(2, '0');
+    final day = date.day.toString().padLeft(2, '0');
+    return '$year-$month-${day}T00:00:00';
   }
 
   void retry() {
