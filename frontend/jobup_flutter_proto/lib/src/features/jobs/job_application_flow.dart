@@ -207,6 +207,29 @@ class _VoiceSheetContentState extends ConsumerState<_VoiceSheetContent> {
                     : _toggleRecording,
               ),
             ),
+            // 서버는 지역·일·날짜·시간 네 가지가 다 차야 결과로 넘어간다.
+            // 원하는 게 분명한 사람에게는 나머지 질문이 군더더기라, 지금까지
+            // 말한 조건만으로 바로 찾을 길을 열어 둔다. 아직 아무 말도 안 한
+            // 상태에서는 거를 조건이 없으니 첫 턴에는 내보내지 않는다.
+            if (!_isFirstTurn(conversation)) ...[
+              const SizedBox(height: 4),
+              SizedBox(
+                width: double.infinity,
+                child: TextButton(
+                  onPressed: _isBusy(conversation)
+                      ? null
+                      : () => _showJobResults(conversation.searchDraft),
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(0, 52),
+                    textStyle: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  child: const Text('여기까지만 말하고 찾아보기'),
+                ),
+              ),
+            ],
             const SizedBox(height: 10),
             Center(
               child: Text(
