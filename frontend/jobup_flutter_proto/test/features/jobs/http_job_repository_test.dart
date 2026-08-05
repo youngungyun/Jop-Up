@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jobup_flutter_proto/src/core/network/api_client.dart';
 import 'package:jobup_flutter_proto/src/features/jobs/data/http_job_repository.dart';
+import 'package:jobup_flutter_proto/src/features/jobs/models/job_search_filters.dart';
 
 void main() {
   test('현재 백엔드 공고 응답에서 선택 필드가 없어도 목록을 파싱한다', () async {
@@ -34,6 +35,21 @@ void main() {
 
     expect(jobs, hasLength(1));
     expect(jobs.single.district, '광산구');
+  });
+
+  test('AI 검색의 시군구 코드를 공고 feed 쿼리로 전달한다', () async {
+    final repository = HttpJobRepository(
+      apiClient: _JobPostApiClient(
+        expectedQuery: const {'memberId': 1, 'sigunguCode': '29170'},
+      ),
+      memberId: 1,
+    );
+
+    final jobs = await repository.getJobs(
+      search: const JobSearchFilters(sigunguCode: '29170'),
+    );
+
+    expect(jobs, hasLength(1));
   });
 
   test('공고 상세 API 응답을 Job으로 파싱한다', () async {
