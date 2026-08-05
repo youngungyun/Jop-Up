@@ -234,22 +234,6 @@ class SelectedJobDistrictsController extends Notifier<Map<String, String>> {
   }
 }
 
-/// 지역 필터의 후보. 지금 피드에 있는 공고들의 서로 다른 시군구만 모은다.
-/// 전국 목록 대신 실제 공고가 있는 지역만 검색·선택하게 한다.
-final jobDistrictOptionsProvider =
-    Provider<List<({String code, String label})>>((ref) {
-      final jobs = ref.watch(jobListProvider).value ?? const <Job>[];
-      final byCode = <String, String>{};
-      for (final job in jobs) {
-        if (job.sigunguCode.isNotEmpty) byCode[job.sigunguCode] = job.district;
-      }
-      final options = byCode.entries
-          .map((entry) => (code: entry.key, label: entry.value))
-          .toList();
-      options.sort((a, b) => a.label.compareTo(b.label));
-      return options;
-    }, name: 'jobDistrictOptionsProvider');
-
 /// 화면에 실제로 보여줄 공고 목록. 서버가 준 [jobListProvider] 결과에 피드가
 /// 표현 못 하는 필터(지역·근무 시간대·날짜)를 앱에서 얹는다. 각 필터는 고른 것
 /// 중 하나라도 맞으면 통과(OR)하고, 서로 다른 필터끼리는 모두 만족해야 한다.

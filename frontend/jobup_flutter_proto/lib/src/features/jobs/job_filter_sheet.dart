@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../address/models/district_option.dart';
+import '../address/providers/district_providers.dart';
 import '../profile/models/certificate.dart';
 import '../profile/models/work_preference_option.dart';
 import '../profile/providers/certificate_providers.dart';
@@ -125,7 +127,6 @@ class _JobFilterSheetState extends ConsumerState<_JobFilterSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final districtOptions = ref.watch(jobDistrictOptionsProvider);
     final certifications = ref.watch(certificateCatalogProvider);
     final conditions = ref.watch(jobConditionCatalogProvider);
 
@@ -186,7 +187,9 @@ class _JobFilterSheetState extends ConsumerState<_JobFilterSheet> {
                       _SectionTitle('지역'),
                       const SizedBox(height: 12),
                       _DistrictPicker(
-                        options: districtOptions,
+                        onSearch: (keyword) => ref
+                            .read(districtRepositoryProvider)
+                            .search(keyword: keyword),
                         selected: _districts,
                         onFieldController: (controller) =>
                             _districtSearchController = controller,
@@ -321,58 +324,57 @@ class _JobFilterSheetState extends ConsumerState<_JobFilterSheet> {
   }
 }
 
-/// 지역을 검색해 고르는 위젯. 지금 피드에 있는 시군구 중에서 이름으로 찾아
-/// 고르면 검색창 아래에 칩으로 쌓인다.
+/// 지역을 검색해 고르는 위젯. 지역명을 입력하면 전국 시군구를 검색해 드롭다운으로
+/// 보여주고, 고른 지역은 검색창 아래에 칩으로 쌓인다. 여러 지역을 더할 수 있다.
 class _DistrictPicker extends StatelessWidget {
   const _DistrictPicker({
-    required this.options,
+    required this.onSearch,
     required this.selected,
     required this.onFieldController,
     required this.onAdd,
     required this.onRemove,
   });
 
-  final List<({String code, String label})> options;
+  final Future<List<DistrictOption>> Function(String keyword) onSearch;
   final Map<String, String> selected;
   final ValueChanged<TextEditingController> onFieldController;
   final void Function(String code, String label) onAdd;
   final ValueChanged<String> onRemove;
 
   @override
-  Widget build(BuildContext context) {
-    if (options.isEmpty) {
-      return const Text('지금은 고를 수 있는 지역이 없어요.', style: TextStyle(color: muted));
-    }
-    final available = options
-        .where((option) => !selected.containsKey(option.code))
-        .toList(growable: false);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _SearchAddField<({String code, String label})>(
-          hintText: '지역 검색',
-          options: available,
-          labelOf: (option) => option.label,
-          onSelected: (option) => onAdd(option.code, option.label),
-          onController: onFieldController,
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      _SearchAddField<DistrictOption>(
+        hintText: '지역 검색 (예: 광산구)',
+        labelOf: (option) => option.label,
+        onSelected: (option) => onAdd(option.sigunguCode, option.label),
+        onController: onFieldController,
+        onSearch: (keyword) async {
+          if (keyword.trim().isEmpty) return const <DistrictOption>[];
+          final results = await onSearch(keyword.trim());
+          // 이미 고른 지역은 후보에서 뺀다.
+          return results.where(
+            (option) => !selected.containsKey(option.sigunguCode),
+          );
+        },
+      ),
+      if (selected.isNotEmpty) ...[
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final entry in selected.entries)
+              _SelectedChip(
+                label: entry.value,
+                onRemove: () => onRemove(entry.key),
+              ),
+          ],
         ),
-        if (selected.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final entry in selected.entries)
-                _SelectedChip(
-                  label: entry.value,
-                  onRemove: () => onRemove(entry.key),
-                ),
-            ],
-          ),
-        ],
       ],
-    );
-  }
+    ],
+  );
 }
 
 /// 자격증을 검색해 고르는 위젯. 검색창에 이름을 치면 드롭다운으로 후보가 뜨고,
@@ -444,29 +446,40 @@ class _CertificationPicker extends StatelessWidget {
 }
 
 /// 검색해서 고르는 필터의 공통 입력창. 입력하면 드롭다운으로 후보를 보여주고,
-/// 고르면 [onSelected]로 알린다. [options]는 이미 고른 항목을 뺀 목록이다.
+/// 고르면 [onSelected]로 알린다.
+///
+/// 후보는 두 가지 중 하나로 준다: 미리 받아 둔 [options](예: 자격증 카탈로그)를
+/// 그 자리에서 거르거나, 입력마다 [onSearch]로 서버에서 찾아 온다(예: 전국 지역).
 class _SearchAddField<T extends Object> extends StatelessWidget {
   const _SearchAddField({
     required this.hintText,
-    required this.options,
     required this.labelOf,
     required this.onSelected,
     required this.onController,
-  });
+    this.options,
+    this.onSearch,
+  }) : assert(options != null || onSearch != null);
 
   final String hintText;
-  final List<T> options;
   final String Function(T) labelOf;
   final ValueChanged<T> onSelected;
   final ValueChanged<TextEditingController> onController;
+
+  /// 미리 받아 둔 후보. 있으면 입력어로 클라이언트에서 거른다.
+  final List<T>? options;
+
+  /// 입력마다 서버에서 후보를 찾아 오는 비동기 검색. 있으면 [options] 대신 쓴다.
+  final Future<Iterable<T>> Function(String query)? onSearch;
 
   @override
   Widget build(BuildContext context) => Autocomplete<T>(
     displayStringForOption: labelOf,
     optionsBuilder: (value) {
       final query = value.text.trim();
-      if (query.isEmpty) return options;
-      return options.where((option) => labelOf(option).contains(query));
+      if (onSearch != null) return onSearch!(query);
+      final all = options ?? const [];
+      if (query.isEmpty) return all;
+      return all.where((option) => labelOf(option).contains(query));
     },
     onSelected: onSelected,
     fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted) {
