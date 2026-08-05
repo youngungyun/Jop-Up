@@ -152,6 +152,42 @@ class SelectedScheduleDateController extends Notifier<DateTime> {
   void moveWeeks(int delta) {
     state = state.add(Duration(days: 7 * delta));
   }
+
+  /// 달 단위로 넘긴다. 월 달력을 펼쳤을 때 좌우 화살표·스와이프가 이걸 쓴다.
+  ///
+  /// 고른 '일'은 되도록 유지하되, 넘긴 달에 그 날짜가 없으면(예: 1월 31일 →
+  /// 2월) 그 달의 마지막 날로 맞춘다.
+  void moveMonths(int delta) {
+    final current = state;
+    final firstOfTarget = DateTime(current.year, current.month + delta, 1);
+    final lastDay = DateTime(
+      firstOfTarget.year,
+      firstOfTarget.month + 1,
+      0,
+    ).day;
+    state = DateTime(
+      firstOfTarget.year,
+      firstOfTarget.month,
+      current.day <= lastDay ? current.day : lastDay,
+    );
+  }
+}
+
+/// 달력 띠를 주 단위로 접어 뒀는지, 달 전체로 펼쳤는지.
+///
+/// 띠의 제목을 누르면 주↔월이 토글된다. 펼침은 화면 표시 상태일 뿐이라
+/// 날짜 선택([selectedScheduleDateProvider])과 따로 둔다.
+final scheduleCalendarExpandedProvider =
+    NotifierProvider<ScheduleCalendarExpandedController, bool>(
+      ScheduleCalendarExpandedController.new,
+      name: 'scheduleCalendarExpandedProvider',
+    );
+
+class ScheduleCalendarExpandedController extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void toggle() => state = !state;
 }
 
 /// 달력에서 지금 펼쳐 놓은 주의 월요일.

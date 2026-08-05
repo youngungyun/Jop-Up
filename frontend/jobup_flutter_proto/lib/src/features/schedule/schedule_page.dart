@@ -6,6 +6,7 @@ import '../../shared/format.dart';
 import '../../shared/widgets/common_widgets.dart';
 import '../attendance/attendance_info_page.dart';
 import '../attendance/models/attendance.dart';
+import '../jobs/job_application_flow.dart';
 import '../jobs/models/waitlist_preview.dart';
 import '../jobs/providers/waitlist_preview_providers.dart';
 import '../settlement/providers/settlement_providers.dart';
@@ -126,7 +127,7 @@ class SchedulePage extends ConsumerWidget {
         .where((schedule) => isSameDay(schedule.day, date))
         .toList(growable: false);
 
-    if (ofDay.isEmpty) return [_RestDay(date: date)];
+    if (ofDay.isEmpty) return const [_RestDay()];
 
     return [
       for (final schedule in ofDay)
@@ -182,6 +183,8 @@ class _MonthHeader extends ConsumerWidget {
 /// 월요일부터 일요일까지 한 주를 보여주는 달력 띠.
 ///
 /// 좌우로 밀거나 화살표로 주를 넘긴다. 근무가 있는 날은 아래에 점이 붙는다.
+/// 가운데 제목을 누르면 그 달 전체 달력으로 펼쳐지고, 다시 누르면 접힌다.
+/// 펼친 상태에서는 화살표·스와이프가 주가 아니라 달 단위로 움직인다.
 class _WeekStrip extends ConsumerWidget {
   const _WeekStrip({required this.schedules});
 
@@ -192,7 +195,10 @@ class _WeekStrip extends ConsumerWidget {
     final weekStart = ref.watch(visibleWeekStartProvider);
     final selected = ref.watch(selectedScheduleDateProvider);
     final controller = ref.read(selectedScheduleDateProvider.notifier);
+    final expanded = ref.watch(scheduleCalendarExpandedProvider);
     final now = today();
+    // 한 주가 두 달에 걸치면 목요일이 속한 달을 그 주의 달로 본다(ISO 8601).
+    final anchor = weekStart.add(const Duration(days: 3));
 
     return Card(
       child: Padding(
@@ -205,55 +211,95 @@ class _WeekStrip extends ConsumerWidget {
             Row(
               children: [
                 IconButton(
-                  tooltip: '이전 주',
-                  onPressed: () => controller.moveWeeks(-1),
+                  tooltip: expanded ? '이전 달' : '이전 주',
+                  onPressed: () => expanded
+                      ? controller.moveMonths(-1)
+                      : controller.moveWeeks(-1),
                   icon: const Icon(Icons.chevron_left),
                 ),
                 Expanded(
-                  child: Text(
-                    _weekRangeLabel(weekStart),
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: muted,
-                      fontWeight: FontWeight.w700,
+                  // 제목을 누르면 주↔월을 오간다. 펼침 여부를 화살표로 알린다.
+                  child: InkWell(
+                    onTap: () => ref
+                        .read(scheduleCalendarExpandedProvider.notifier)
+                        .toggle(),
+                    borderRadius: BorderRadius.circular(8),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              expanded
+                                  ? '${anchor.year}년 ${anchor.month}월'
+                                  : _weekRangeLabel(weekStart),
+                              textAlign: TextAlign.center,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: muted,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(
+                            expanded ? Icons.expand_less : Icons.expand_more,
+                            size: 18,
+                            color: muted,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
                 IconButton(
-                  tooltip: '다음 주',
-                  onPressed: () => controller.moveWeeks(1),
+                  tooltip: expanded ? '다음 달' : '다음 주',
+                  onPressed: () => expanded
+                      ? controller.moveMonths(1)
+                      : controller.moveWeeks(1),
                   icon: const Icon(Icons.chevron_right),
                 ),
               ],
             ),
             const SizedBox(height: 6),
-            // 밀어서 주를 넘긴다. 손가락 방향과 달력이 움직이는 방향을 맞춘다.
-            GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onHorizontalDragEnd: (details) {
-                final velocity = details.primaryVelocity ?? 0;
-                if (velocity == 0) return;
-                controller.moveWeeks(velocity < 0 ? 1 : -1);
-              },
-              child: Row(
-                children: List.generate(weekdays.length, (index) {
-                  final date = weekStart.add(Duration(days: index));
-                  return Expanded(
-                    child: _DayCell(
-                      key: scheduleDayKey(date),
-                      date: date,
-                      weekdayLabel: weekdays[index],
-                      isSelected: isSameDay(date, selected),
-                      isToday: isSameDay(date, now),
-                      hasSchedule: schedules.any(
-                        (schedule) => isSameDay(schedule.day, date),
+            if (expanded)
+              _MonthGrid(
+                anchor: anchor,
+                schedules: schedules,
+                selected: selected,
+                now: now,
+                onSelect: controller.select,
+                onSwipe: controller.moveMonths,
+              )
+            else
+              // 밀어서 주를 넘긴다. 손가락 방향과 달력이 움직이는 방향을 맞춘다.
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onHorizontalDragEnd: (details) {
+                  final velocity = details.primaryVelocity ?? 0;
+                  if (velocity == 0) return;
+                  controller.moveWeeks(velocity < 0 ? 1 : -1);
+                },
+                child: Row(
+                  children: List.generate(weekdays.length, (index) {
+                    final date = weekStart.add(Duration(days: index));
+                    return Expanded(
+                      child: _DayCell(
+                        key: scheduleDayKey(date),
+                        date: date,
+                        weekdayLabel: weekdays[index],
+                        isSelected: isSameDay(date, selected),
+                        isToday: isSameDay(date, now),
+                        hasSchedule: schedules.any(
+                          (schedule) => isSameDay(schedule.day, date),
+                        ),
+                        onTap: () => controller.select(date),
                       ),
-                      onTap: () => controller.select(date),
-                    ),
-                  );
-                }),
+                    );
+                  }),
+                ),
               ),
-            ),
           ],
         ),
       ),
@@ -269,6 +315,86 @@ class _WeekStrip extends ConsumerWidget {
   }
 }
 
+/// 한 달 전체를 월~일 6줄로 그리는 달력.
+///
+/// 띠의 제목을 눌러 펼쳤을 때만 나타난다. 달의 앞뒤를 메우는 다른 달 날짜는
+/// 흐리게 두되 고를 수는 있게 한다 — 달 경계의 근무도 바로 짚을 수 있어야 한다.
+class _MonthGrid extends StatelessWidget {
+  const _MonthGrid({
+    required this.anchor,
+    required this.schedules,
+    required this.selected,
+    required this.now,
+    required this.onSelect,
+    required this.onSwipe,
+  });
+
+  final DateTime anchor;
+  final List<Schedule> schedules;
+  final DateTime selected;
+  final DateTime now;
+  final ValueChanged<DateTime> onSelect;
+  final ValueChanged<int> onSwipe;
+
+  @override
+  Widget build(BuildContext context) {
+    final firstOfMonth = DateTime(anchor.year, anchor.month, 1);
+    final gridStart = mondayOf(firstOfMonth);
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onHorizontalDragEnd: (details) {
+        final velocity = details.primaryVelocity ?? 0;
+        if (velocity == 0) return;
+        onSwipe(velocity < 0 ? 1 : -1);
+      },
+      child: Column(
+        children: [
+          // 요일 머리글은 한 줄만 둔다. 칸마다 요일을 붙이면 달 격자가 복잡해진다.
+          Row(
+            children: [
+              for (final label in weekdays)
+                Expanded(
+                  child: Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: muted,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          for (var week = 0; week < 6; week++)
+            Row(
+              children: List.generate(weekdays.length, (day) {
+                final date = gridStart.add(Duration(days: week * 7 + day));
+                return Expanded(
+                  child: _DayCell(
+                    key: scheduleDayKey(date),
+                    date: date,
+                    weekdayLabel: weekdays[day],
+                    isSelected: isSameDay(date, selected),
+                    isToday: isSameDay(date, now),
+                    hasSchedule: schedules.any(
+                      (schedule) => isSameDay(schedule.day, date),
+                    ),
+                    isOutsideMonth: date.month != anchor.month,
+                    showWeekday: false,
+                    onTap: () => onSelect(date),
+                  ),
+                );
+              }),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 class _DayCell extends StatelessWidget {
   const _DayCell({
     super.key,
@@ -278,6 +404,8 @@ class _DayCell extends StatelessWidget {
     required this.isToday,
     required this.hasSchedule,
     required this.onTap,
+    this.showWeekday = true,
+    this.isOutsideMonth = false,
   });
 
   final DateTime date;
@@ -287,12 +415,21 @@ class _DayCell extends StatelessWidget {
   final bool hasSchedule;
   final VoidCallback onTap;
 
+  /// 칸 안에 요일 글자를 넣을지. 주 띠에서는 켜고, 월 격자에서는 머리글로
+  /// 대신하므로 끈다.
+  final bool showWeekday;
+
+  /// 월 격자에서 앞뒤를 메우는 다른 달의 날짜인지. 흐리게 표시한다.
+  final bool isOutsideMonth;
+
   @override
   Widget build(BuildContext context) {
     final dayColor = isSelected
         ? Colors.white
         : isToday
         ? blue
+        : isOutsideMonth
+        ? muted.withValues(alpha: 0.55)
         : ink;
 
     return Semantics(
@@ -308,15 +445,17 @@ class _DayCell extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
           child: Column(
             children: [
-              Text(
-                weekdayLabel,
-                style: TextStyle(
-                  color: isSelected ? blue : muted,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
+              if (showWeekday) ...[
+                Text(
+                  weekdayLabel,
+                  style: TextStyle(
+                    color: isSelected ? blue : muted,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 4),
+                const SizedBox(height: 4),
+              ],
               Container(
                 width: 34,
                 height: 34,
@@ -344,7 +483,11 @@ class _DayCell extends StatelessWidget {
                     ? Icon(
                         Icons.circle,
                         size: 6,
-                        color: isSelected ? blue : blue.withValues(alpha: 0.7),
+                        color: isSelected
+                            ? blue
+                            : blue.withValues(
+                                alpha: isOutsideMonth ? 0.35 : 0.7,
+                              ),
                       )
                     : null,
               ),
@@ -356,26 +499,22 @@ class _DayCell extends StatelessWidget {
   }
 }
 
-/// 근무가 없는 날. 빈 화면 대신 쉬는 날이라고 말해 준다.
+/// 근무가 없는 날. 빈 화면 대신 예정된 일이 없다고 말해 준다.
 class _RestDay extends StatelessWidget {
-  const _RestDay({required this.date});
-
-  final DateTime date;
+  const _RestDay();
 
   @override
   Widget build(BuildContext context) {
-    final isToday = isSameDay(date, today());
-
     // 카드로 감싸지 않는다. 빈 날에 흰 박스를 두면 아무것도 없다는 사실보다
     // 박스가 먼저 눈에 들어온다.
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 40),
       child: Column(
         children: [
-          const Icon(Icons.wb_sunny_outlined, size: 44, color: blue),
+          const Icon(Icons.event_available_outlined, size: 44, color: blue),
           const SizedBox(height: 14),
           Text(
-            isToday ? '오늘은\n휴식일!' : '이 날은\n휴식일!',
+            '예정된 일이\n없습니다!',
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.headlineMedium,
           ),
@@ -431,9 +570,16 @@ class _ConfirmedScheduleCard extends ConsumerWidget {
               style: const TextStyle(color: Colors.white, height: 1.7),
             ),
             const SizedBox(height: 14),
-            FilledButton.tonal(
+            // 출근·퇴근 인증 버튼은 같은 흰 박스로 둔다. 파란 카드 위에서 더
+            // 밝게 보이도록 흰 테두리에 옅은 흰색을 채운다.
+            OutlinedButton(
               onPressed: () =>
                   _openAttendance(context, AttendanceStage.checkIn),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.white,
+                backgroundColor: Colors.white.withValues(alpha: 0.18),
+                side: const BorderSide(color: Colors.white),
+              ),
               child: const Text('출근 인증하기'),
             ),
             const SizedBox(height: 8),
@@ -442,17 +588,43 @@ class _ConfirmedScheduleCard extends ConsumerWidget {
                   _openAttendance(context, AttendanceStage.checkOut),
               style: OutlinedButton.styleFrom(
                 foregroundColor: Colors.white,
-                side: const BorderSide(color: Colors.white54),
+                backgroundColor: Colors.white.withValues(alpha: 0.18),
+                side: const BorderSide(color: Colors.white),
               ),
               child: const Text('퇴근 인증하기'),
             ),
             const SizedBox(height: 8),
-            TextButton(
-              onPressed: isCancelling
-                  ? null
-                  : () => _confirmCancellation(context, ref),
-              style: TextButton.styleFrom(foregroundColor: Colors.white),
-              child: Text(isCancelling ? '취소 처리 중...' : '신청 취소'),
+            // 취소와 상세는 한 줄에 양끝으로 둔다. 공고와 연결된 근무만 상세를
+            // 열 수 있어(정산에서 온 지난 근무는 공고가 없다), 상세 버튼이 없으면
+            // 취소만 왼쪽에 남는다. 취소는 되돌릴 수 없는 동작이라 빨간 박스로.
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                TextButton(
+                  onPressed: isCancelling
+                      ? null
+                      : () => _confirmCancellation(context, ref),
+                  style: TextButton.styleFrom(
+                    backgroundColor: const Color(0xFFD32F2F),
+                    foregroundColor: Colors.white,
+                    disabledBackgroundColor: Colors.white24,
+                    disabledForegroundColor: Colors.white70,
+                  ),
+                  child: Text(isCancelling ? '취소 처리 중...' : '신청 취소'),
+                ),
+                if (schedule.jobPostId case final jobPostId?)
+                  TextButton(
+                    onPressed: () => showJobSheet(context, jobPostId),
+                    style: TextButton.styleFrom(foregroundColor: Colors.white),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('자세히 보기'),
+                        Icon(Icons.chevron_right, size: 18),
+                      ],
+                    ),
+                  ),
+              ],
             ),
           ],
         ),
