@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/app_providers.dart';
+import '../../ai/providers/agent_providers.dart';
 import '../../auth/auth_session.dart';
 import '../data/http_interest_district_repository.dart';
 import '../data/interest_district_repository.dart';
@@ -66,6 +67,10 @@ class InterestDistrictActionController extends AsyncNotifier<void> {
         );
       }
       ref.invalidate(interestDistrictListProvider);
+      // AI 대화는 진입할 때 서버가 읽은 관심 지역으로 첫 질문과 선택지를 만들고,
+      // 그 상태가 세션 내내 남는다. 여기서 비우지 않으면 지역을 고쳐도 다음
+      // 진입에 수정 전 목록이 그대로 나온다.
+      ref.invalidate(agentConversationProvider);
       await ref.read(interestDistrictListProvider.future);
     });
   }
@@ -79,6 +84,10 @@ class InterestDistrictActionController extends AsyncNotifier<void> {
           .read(interestDistrictRepositoryProvider)
           .deleteInterestDistrict(id: id);
       ref.invalidate(interestDistrictListProvider);
+      // AI 대화는 진입할 때 서버가 읽은 관심 지역으로 첫 질문과 선택지를 만들고,
+      // 그 상태가 세션 내내 남는다. 여기서 비우지 않으면 지역을 고쳐도 다음
+      // 진입에 수정 전 목록이 그대로 나온다.
+      ref.invalidate(agentConversationProvider);
       await ref.read(interestDistrictListProvider.future);
     });
   }
