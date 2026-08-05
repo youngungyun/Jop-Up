@@ -43,6 +43,7 @@ dependencies:
   # 2.3.x의 JNI/AGP 9 built-in Kotlin은 flutter_naver_login 2.1.1과 충돌한다.
   path_provider_android: 2.2.23
   qr_flutter: ^4.1.0
+  mobile_scanner: ^7.0.0
   permission_handler: ^11.3.1
   record: ^7.1.1
   path_provider: ^2.1.6
