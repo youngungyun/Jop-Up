@@ -40,7 +40,9 @@ public class MyPageService {
 
     @Transactional(readOnly = true)
     public MyPageResponse getMyInfo(Long memberId) {
-        String name = memberService.getMyInfo(memberId).name();
+        var member = memberService.getMyInfo(memberId);
+        String name = member.name();
+        String email = member.email();
         WorkCountSummaryResponse workCountSummary = attendanceRecordService.getWorkCountSummary(memberId);
         Integer trustScore = trustScoreService.getMyTrustScore(memberId).trustScore();
         Long balance = walletService.getMyBalance(memberId).balance();
@@ -53,6 +55,7 @@ public class MyPageService {
 
         return MyPageResponse.builder()
                 .name(name)
+                .email(email)
                 .workCountSummary(workCountSummary)
                 .trustScore(trustScore)
                 .balance(balance)
