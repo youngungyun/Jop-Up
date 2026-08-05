@@ -238,6 +238,7 @@ class _InAppNotificationBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Material(
       color: Colors.white,
       elevation: 10,
@@ -251,12 +252,15 @@ class _InAppNotificationBanner extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Padding(
-                padding: EdgeInsets.only(top: 3),
+              Padding(
+                padding: const EdgeInsets.only(top: 3),
                 child: CircleAvatar(
                   radius: 20,
-                  backgroundColor: Color(0xFFDCE7FF),
-                  child: Icon(Icons.notifications_active, color: blue),
+                  backgroundColor: scheme.primaryContainer,
+                  child: Icon(
+                    Icons.notifications_active,
+                    color: scheme.primary,
+                  ),
                 ),
               ),
               const SizedBox(width: 12),
@@ -265,10 +269,10 @@ class _InAppNotificationBanner extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Text(
+                    Text(
                       '새 알림',
                       style: TextStyle(
-                        color: blue,
+                        color: scheme.primary,
                         fontSize: 12,
                         fontWeight: FontWeight.w800,
                       ),

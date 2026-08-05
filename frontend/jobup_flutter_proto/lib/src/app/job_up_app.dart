@@ -25,6 +25,14 @@ class JobUpApp extends ConsumerWidget {
         runtime.stop();
       }
     });
+    // 강조색만 역할에 따라 갈린다. 나머지 테마 값은 두 역할이 공유한다.
+    final role = ref.watch(
+      authSessionProvider.select((session) => session.role),
+    );
+    final palette = role == UserRole.employer
+        ? AppPalette.employer
+        : AppPalette.worker;
+
     return MaterialApp(
       title: '잡업 Job Up',
       debugShowCheckedModeBanner: false,
@@ -46,7 +54,16 @@ class JobUpApp extends ConsumerWidget {
       },
       theme: ThemeData(
         useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: blue, surface: paper),
+        colorScheme:
+            ColorScheme.fromSeed(
+              seedColor: palette.accent,
+              surface: paper,
+            ).copyWith(
+              primary: palette.accent,
+              onPrimary: Colors.white,
+              primaryContainer: palette.accentTint,
+              onPrimaryContainer: palette.onAccentTint,
+            ),
         scaffoldBackgroundColor: paper,
         fontFamilyFallback: const ['Pretendard', 'Noto Sans KR'],
         textTheme: const TextTheme(
@@ -99,21 +116,23 @@ class JobUpApp extends ConsumerWidget {
             (states) => TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w700,
-              color: states.contains(WidgetState.selected) ? blue : muted,
+              color: states.contains(WidgetState.selected)
+                  ? palette.accent
+                  : muted,
             ),
           ),
         ),
         listTileTheme: const ListTileThemeData(
           contentPadding: EdgeInsets.all(AppSizing.tilePadding),
         ),
-        chipTheme: const ChipThemeData(
-          padding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        chipTheme: ChipThemeData(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
           backgroundColor: paper,
-          selectedColor: blueSoft,
+          selectedColor: palette.accentTint,
           // 글자색을 비워 두면 기본값이 밝은 색이라 칩 배경과 겹쳐 글씨가
-          // 보이지 않는다. 선택 여부와 관계없이 배경이 흰색·연한 파랑이므로
+          // 보이지 않는다. 선택 여부와 관계없이 배경이 흰색·연한 강조색이므로
           // 두 경우 모두 진한 잉크색으로 고정한다.
-          labelStyle: TextStyle(
+          labelStyle: const TextStyle(
             fontSize: 15,
             fontWeight: FontWeight.w700,
             color: ink,
@@ -127,7 +146,7 @@ class JobUpApp extends ConsumerWidget {
         filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
             minimumSize: const Size.fromHeight(AppSizing.buttonHeight),
-            backgroundColor: blue,
+            backgroundColor: palette.accent,
             foregroundColor: Colors.white,
             // Material 기본 비활성색(onSurface 38%/12%)은 대비가 2:1도 안 돼
             // 글씨가 흐려진다. '이미 신청한 공고예요'처럼 비활성 버튼이

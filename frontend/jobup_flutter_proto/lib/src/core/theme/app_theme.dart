@@ -6,6 +6,46 @@ const ink = Color(0xFF1A1B20);
 const paper = Color(0xFFF9F9FF);
 const muted = Color(0xFF45464F);
 
+/// 역할별 강조색 한 벌.
+///
+/// 구직자와 구인자는 같은 테마를 쓰고 강조색만 갈린다. 회색조·글자색·여백을
+/// 공유해야 "다른 앱"이 아니라 "같은 앱의 다른 쪽"으로 읽힌다.
+class AppPalette {
+  const AppPalette({
+    required this.accent,
+    required this.accentTint,
+    required this.onAccentTint,
+  });
+
+  /// 주 버튼·선택 상태·강조 글자에 쓰는 색.
+  final Color accent;
+
+  /// 강조 영역의 옅은 배경.
+  final Color accentTint;
+
+  /// [accentTint] 위에 올리는 글자색.
+  final Color onAccentTint;
+
+  /// 구직자 — 기존 파랑 그대로.
+  static const worker = AppPalette(
+    accent: blue,
+    accentTint: blueSoft,
+    onAccentTint: Color(0xFF17325C),
+  );
+
+  /// 구인자 — 자줏빛 붉은 계열.
+  ///
+  /// 순수한 빨강은 피했다. 앱에는 이미 빨강이 두 가지 뜻으로 쓰인다 —
+  /// 입력 오류(`#BA1A1A`)와 남은 자리 부족(`#A53B2A`). 강조색이 그 둘과
+  /// 비슷하면 구인자 화면이 통째로 경고처럼 읽힌다. 자주 쪽으로 틀고
+  /// 채도를 낮춰 붉은 계열이면서도 경고색과 구분되게 했다.
+  static const employer = AppPalette(
+    accent: Color(0xFF9E3B4E),
+    accentTint: Color(0xFFF7DDE1),
+    onAccentTint: Color(0xFF5F1F2C),
+  );
+}
+
 /// 카드·입력칸 경계선. 흰 카드가 paper 배경에 묻히지 않을 만큼만 진하다.
 const line = Color(0xFFDCDDE5);
 

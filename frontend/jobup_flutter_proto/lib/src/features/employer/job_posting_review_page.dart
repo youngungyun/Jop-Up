@@ -166,9 +166,9 @@ class _JobPostingSavedSuccess extends StatelessWidget {
         child: Column(
           children: [
             const Spacer(),
-            const CircleAvatar(
+            CircleAvatar(
               radius: 42,
-              backgroundColor: blue,
+              backgroundColor: Theme.of(context).colorScheme.primary,
               child: Icon(Icons.check, size: 48, color: Colors.white),
             ),
             const SizedBox(height: 20),

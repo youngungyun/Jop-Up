@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/theme/app_theme.dart';
 import '../address/models/address.dart';
 import '../address/providers/address_providers.dart';
 import 'job_posting_review_page.dart';
@@ -290,6 +289,7 @@ class _JobPostingFormPageState extends State<JobPostingFormPage> {
               key: const Key('employer-form-title'),
               controller: _titleController,
               decoration: _fieldDecoration(
+                accent: Theme.of(context).colorScheme.primary,
                 label: '근무 내용 (필수)',
                 helperText: '예: 반찬가게 포장 보조',
               ),
@@ -303,6 +303,7 @@ class _JobPostingFormPageState extends State<JobPostingFormPage> {
               key: const Key('employer-form-description'),
               controller: _descriptionController,
               decoration: _fieldDecoration(
+                accent: Theme.of(context).colorScheme.primary,
                 label: '상세 설명 (필수)',
                 helperText: '할 일을 구체적으로 적어주세요',
               ),
@@ -362,6 +363,7 @@ class _JobPostingFormPageState extends State<JobPostingFormPage> {
               key: const Key('employer-form-pay-amount'),
               controller: _payAmountController,
               decoration: _fieldDecoration(
+                accent: Theme.of(context).colorScheme.primary,
                 label: '${_payType.label} 금액 (필수)',
                 helperText: '숫자만 입력해요 (원)',
               ),
@@ -379,6 +381,7 @@ class _JobPostingFormPageState extends State<JobPostingFormPage> {
               key: const Key('employer-form-capacity'),
               controller: _capacityController,
               decoration: _fieldDecoration(
+                accent: Theme.of(context).colorScheme.primary,
                 label: '모집 정원 (필수)',
                 helperText: '숫자만 입력해요 (명)',
               ),
@@ -397,6 +400,7 @@ class _JobPostingFormPageState extends State<JobPostingFormPage> {
             TextFormField(
               controller: _qualificationController,
               decoration: _fieldDecoration(
+                accent: Theme.of(context).colorScheme.primary,
                 label: '필수 자격 조건',
                 helperText: '입력하지 않아도 등록할 수 있어요',
               ),
@@ -408,6 +412,7 @@ class _JobPostingFormPageState extends State<JobPostingFormPage> {
               key: const Key('employer-form-trust-score'),
               controller: _trustScoreController,
               decoration: _fieldDecoration(
+                accent: Theme.of(context).colorScheme.primary,
                 label: '신뢰 점수 하한',
                 helperText: '0~100, 입력하지 않으면 제한이 없어요',
               ),
@@ -598,6 +603,7 @@ class _AddressSearchFieldState extends ConsumerState<_AddressSearchField> {
       controller: widget.controller,
       focusNode: _focusNode,
       decoration: _fieldDecoration(
+        accent: Theme.of(context).colorScheme.primary,
         label: '근무 장소 (필수)',
         helperText: '두 글자 이상 입력한 뒤 검색 결과에서 선택해 주세요',
       ),
@@ -691,10 +697,14 @@ class _WorkAtField extends StatelessWidget {
     onTap: onTap,
     borderRadius: BorderRadius.circular(4),
     child: InputDecorator(
-      decoration: _fieldDecoration(label: label).copyWith(
-        errorText: errorText,
-        suffixIcon: const Icon(Icons.calendar_today_outlined),
-      ),
+      decoration:
+          _fieldDecoration(
+            accent: Theme.of(context).colorScheme.primary,
+            label: label,
+          ).copyWith(
+            errorText: errorText,
+            suffixIcon: const Icon(Icons.calendar_today_outlined),
+          ),
       child: Text(text ?? placeholder),
     ),
   );
@@ -709,28 +719,28 @@ extension on DateTime {
   }
 }
 
-InputDecoration _fieldDecoration({required String label, String? helperText}) =>
-    InputDecoration(
-      labelText: label,
-      helperText: helperText,
-      border: const OutlineInputBorder(),
-      enabledBorder: const OutlineInputBorder(
-        borderSide: BorderSide(color: Colors.black26),
-      ),
-      focusedBorder: const OutlineInputBorder(
-        borderSide: BorderSide(color: blue, width: 2),
-      ),
-      errorBorder: const OutlineInputBorder(
-        borderSide: BorderSide(color: _formError, width: 2),
-      ),
-      focusedErrorBorder: const OutlineInputBorder(
-        borderSide: BorderSide(color: _formError, width: 2),
-      ),
-      errorStyle: const TextStyle(
-        color: _formError,
-        fontWeight: FontWeight.w600,
-      ),
-    );
+InputDecoration _fieldDecoration({
+  required String label,
+  required Color accent,
+  String? helperText,
+}) => InputDecoration(
+  labelText: label,
+  helperText: helperText,
+  border: const OutlineInputBorder(),
+  enabledBorder: const OutlineInputBorder(
+    borderSide: BorderSide(color: Colors.black26),
+  ),
+  focusedBorder: OutlineInputBorder(
+    borderSide: BorderSide(color: accent, width: 2),
+  ),
+  errorBorder: const OutlineInputBorder(
+    borderSide: BorderSide(color: _formError, width: 2),
+  ),
+  focusedErrorBorder: const OutlineInputBorder(
+    borderSide: BorderSide(color: _formError, width: 2),
+  ),
+  errorStyle: const TextStyle(color: _formError, fontWeight: FontWeight.w600),
+);
 
 const _formError = Color(0xFFBA1A1A);
 
