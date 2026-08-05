@@ -39,6 +39,7 @@ class Job {
     required this.qualifications,
     this.employerDisplayName = '',
     this.employerVerified = false,
+    this.employerId,
   });
 
   final String id;
@@ -60,6 +61,9 @@ class Job {
   final List<String> qualifications;
   final String employerDisplayName;
   final bool employerVerified;
+
+  /// 구인자 프로필 조회에 쓰는 회원 ID. 목업 공고에는 없어서 null이 될 수 있다.
+  final int? employerId;
 
   String get remainingSlotsLabel => '$remainingSlots자리 남음';
   String get recruitStatusLabel => '정원 $recruitCount명 · $remainingSlots자리 남음';
