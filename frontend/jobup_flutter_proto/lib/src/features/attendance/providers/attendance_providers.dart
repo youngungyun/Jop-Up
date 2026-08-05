@@ -25,6 +25,15 @@ final cameraPermissionRepositoryProvider = Provider<CameraPermissionRepository>(
   name: 'cameraPermissionRepositoryProvider',
 );
 
+/// QR 스캔 화면에서 실제 카메라 프리뷰(mobile_scanner)를 켤지 여부. 기본은 켬.
+///
+/// 위젯 테스트에는 네이티브 카메라 플러그인이 없어 스캐너를 시작할 수 없으므로,
+/// 테스트는 이 값을 false로 override해 시뮬레이션 버튼만 사용한다.
+final qrCameraEnabledProvider = Provider<bool>(
+  (ref) => true,
+  name: 'qrCameraEnabledProvider',
+);
+
 final cameraPermissionStatusProvider =
     AsyncNotifierProvider<CameraPermissionStatusController, CameraPermissionStatus>(
       CameraPermissionStatusController.new,

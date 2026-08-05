@@ -26,6 +26,9 @@ void main() {
             cameraPermissionRepositoryProvider.overrideWithValue(
               MockCameraPermissionRepository(),
             ),
+            // 위젯 테스트에는 카메라 플러그인이 없으므로 실제 프리뷰를 끄고
+            // 시뮬레이션 버튼으로 흐름을 검증한다.
+            qrCameraEnabledProvider.overrideWithValue(false),
           ],
           child: baseScope.child,
         ),
@@ -73,6 +76,7 @@ void main() {
                 initialStatus: CameraPermissionStatus.granted,
               ),
             ),
+            qrCameraEnabledProvider.overrideWithValue(false),
           ],
           child: baseScope.child,
         ),
@@ -120,6 +124,7 @@ void main() {
                 initialStatus: CameraPermissionStatus.granted,
               ),
             ),
+            qrCameraEnabledProvider.overrideWithValue(false),
           ],
           child: baseScope.child,
         ),
@@ -158,6 +163,7 @@ void main() {
                 initialStatus: CameraPermissionStatus.granted,
               ),
             ),
+            qrCameraEnabledProvider.overrideWithValue(false),
           ],
           child: baseScope.child,
         ),
