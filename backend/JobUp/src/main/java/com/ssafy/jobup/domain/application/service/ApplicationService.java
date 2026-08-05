@@ -201,7 +201,7 @@ public class ApplicationService {
                 .map(application -> {
                     JobPost jobPost = jobPostRepository.findById(application.getJobPostId()).orElseThrow();
                     return new ScheduleItemResponse(
-                            application.getId(), jobPost.getTitle(),
+                            application.getId(), application.getJobPostId(), jobPost.getTitle(),
                             jobPost.getWorkStartAt(), jobPost.getWorkEndAt(), jobPost.getPay(),
                             application.getStatus().name());
                 })

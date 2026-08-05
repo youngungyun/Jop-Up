@@ -20,7 +20,7 @@ class EmptyJobRepository implements JobRepository {
 
   @override
   Future<List<Job>> getJobs({
-    JobFilter filter = JobFilter.all,
+    Set<JobFilter> filters = const {},
     JobSearchFilters search = JobSearchFilters.none,
   }) async {
     return [];
@@ -35,7 +35,7 @@ class ErrorJobRepository implements JobRepository {
 
   @override
   Future<List<Job>> getJobs({
-    JobFilter filter = JobFilter.all,
+    Set<JobFilter> filters = const {},
     JobSearchFilters search = JobSearchFilters.none,
   }) async {
     throw Exception('네트워크 오류');
@@ -50,7 +50,7 @@ class DelayedJobRepository implements JobRepository {
 
   @override
   Future<List<Job>> getJobs({
-    JobFilter filter = JobFilter.all,
+    Set<JobFilter> filters = const {},
     JobSearchFilters search = JobSearchFilters.none,
   }) async {
     return completer.future;

@@ -27,6 +27,7 @@ class Job {
     required this.type,
     required this.day,
     required this.district,
+    this.sigunguCode = '',
     required this.title,
     required this.time,
     required this.pay,
@@ -44,6 +45,10 @@ class Job {
   final String type;
   final String day;
   final String district;
+
+  /// 시군구 코드 5자리. 지역 필터가 이 값으로 공고를 고른다. 없을 수 있다.
+  final String sigunguCode;
+
   final String title;
   final String time;
   final String pay;

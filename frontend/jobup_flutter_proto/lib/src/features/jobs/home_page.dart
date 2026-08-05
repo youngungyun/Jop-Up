@@ -3,8 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/app_router.dart';
 import '../../core/theme/app_theme.dart';
+import '../profile/providers/certificate_providers.dart';
 import 'job_application_flow.dart';
-import 'models/job.dart';
+import 'job_filter_sheet.dart';
 import 'providers/job_providers.dart';
 import 'widgets/job_card.dart';
 
@@ -16,8 +17,14 @@ class HomePage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final selectedFilter = ref.watch(jobFilterProvider);
-    final jobsState = ref.watch(jobListProvider);
+    final hasActiveFilters =
+        ref.watch(selectedJobDistrictsProvider).isNotEmpty ||
+        ref.watch(selectedJobConditionIdsProvider).isNotEmpty ||
+        ref.watch(selectedJobCertificationIdsProvider).isNotEmpty ||
+        ref.watch(selectedJobTimeBucketProvider) != null ||
+        ref.watch(selectedJobDateProvider) != null;
+    // 지역 필터(클라이언트)까지 얹은 최종 목록을 본다.
+    final jobsState = ref.watch(visibleJobListProvider);
 
     // 목록을 아래로 당기면 서버에서 다시 조회한다.
     // 다른 사용자가 공고를 올리거나 취소해도 화면이 낡은 채로 남지 않도록.
@@ -27,37 +34,7 @@ class HomePage extends ConsumerWidget {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: AppSizing.pagePadding,
         children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: JobFilter.values
-                  .map(
-                    (filter) => Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
-                        label: Text(filter.label),
-                        selected: selectedFilter == filter,
-                        backgroundColor: paper,
-                        selectedColor: blueSoft,
-                        labelStyle: const TextStyle(
-                          color: ink,
-                          fontWeight: FontWeight.w700,
-                        ),
-                        side: BorderSide(
-                          color: selectedFilter == filter
-                              ? blue
-                              : const Color(0xFFC5C6D0),
-                        ),
-                        showCheckmark: false,
-                        visualDensity: VisualDensity.compact,
-                        onSelected: (_) =>
-                            ref.read(jobFilterProvider.notifier).select(filter),
-                      ),
-                    ),
-                  )
-                  .toList(),
-            ),
-          ),
+          const _JobFilterControls(),
           const SizedBox(height: 8),
           Align(
             alignment: Alignment.centerRight,
@@ -77,10 +54,8 @@ class HomePage extends ConsumerWidget {
             data: (jobs) => jobs.isEmpty
                 ? [
                     _EmptyJobs(
-                      isFiltered: selectedFilter != JobFilter.all,
-                      onResetFilter: () => ref
-                          .read(jobFilterProvider.notifier)
-                          .select(JobFilter.all),
+                      isFiltered: hasActiveFilters,
+                      onResetFilter: () => _clearAllJobFilters(ref),
                       onRegisterInterestDistrict: () => Navigator.pushNamed(
                         context,
                         AppRoutes.profileInterestDistricts,
@@ -121,6 +96,152 @@ class HomePage extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// 홈 상단의 필터 컨트롤. '필터' 버튼으로 카테고리별 키워드 시트를 열고,
+/// 지금 켜 둔 키워드는 아래에 지울 수 있는 칩으로 보여준다.
+///
+/// 켠 조건은 카테고리별로 서버 검색(근무 조건→workConditionIds, 자격증→
+/// certificationIds)으로 넘어가 그 조건을 모두 갖춘 공고만 남는다.
+class _JobFilterControls extends ConsumerWidget {
+  const _JobFilterControls();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final districts = ref.watch(selectedJobDistrictsProvider);
+    final conditionIds = ref.watch(selectedJobConditionIdsProvider);
+    final certificationIds = ref.watch(selectedJobCertificationIdsProvider);
+    final timeBucket = ref.watch(selectedJobTimeBucketProvider);
+    final date = ref.watch(selectedJobDateProvider);
+    // 칩 이름은 카탈로그에서 찾는다. 아직 안 불러왔으면 시트를 열 때 채워지므로
+    // 임시로 카테고리 이름을 보여준다.
+    final conditionLabels = {
+      for (final option
+          in ref.watch(jobConditionCatalogProvider).value ?? const [])
+        option.id: option.details,
+    };
+    final certificationLabels = {
+      for (final item
+          in ref.watch(certificateCatalogProvider).value ?? const [])
+        item.id: item.name,
+    };
+    final total =
+        districts.length +
+        conditionIds.length +
+        certificationIds.length +
+        (timeBucket == null ? 0 : 1) +
+        (date == null ? 0 : 1);
+
+    // 이 목록의 맨 위 위젯은 너비 제약이 없는(unbounded) 상태로 그려진다
+    // (세로 ListView가 가로로는 무한 폭을 준다). OutlinedButton·TextButton 같은
+    // 버튼은 무한 너비에서 레이아웃이 깨지지만, 칩(Chip) 계열은 견딘다. 그래서
+    // 필터 진입도 버튼이 아니라 칩으로 두고, 칩들을 가로 스크롤에 흘려보낸다.
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          ActionChip(
+            avatar: const Icon(Icons.tune, size: 18),
+            label: Text(total == 0 ? '필터' : '필터 $total'),
+            onPressed: () => showJobFilterSheet(context),
+            backgroundColor: total == 0 ? paper : blueSoft,
+            side: BorderSide(
+              color: total == 0 ? const Color(0xFFC5C6D0) : blue,
+            ),
+            labelStyle: const TextStyle(color: ink, fontWeight: FontWeight.w700),
+            visualDensity: VisualDensity.compact,
+          ),
+          for (final entry in districts.entries)
+            Padding(
+              padding: const EdgeInsets.only(left: 8),
+              child: _ActiveFilterChip(
+                label: entry.value,
+                onRemoved: () => ref
+                    .read(selectedJobDistrictsProvider.notifier)
+                    .remove(entry.key),
+              ),
+            ),
+          for (final id in conditionIds)
+            Padding(
+              padding: const EdgeInsets.only(left: 8),
+              child: _ActiveFilterChip(
+                label: conditionLabels[id] ?? '근무 조건',
+                onRemoved: () => ref
+                    .read(selectedJobConditionIdsProvider.notifier)
+                    .toggle(id),
+              ),
+            ),
+          for (final id in certificationIds)
+            Padding(
+              padding: const EdgeInsets.only(left: 8),
+              child: _ActiveFilterChip(
+                label: certificationLabels[id] ?? '자격증',
+                onRemoved: () => ref
+                    .read(selectedJobCertificationIdsProvider.notifier)
+                    .toggle(id),
+              ),
+            ),
+          if (timeBucket != null)
+            Padding(
+              padding: const EdgeInsets.only(left: 8),
+              child: _ActiveFilterChip(
+                label: timeBucket.label,
+                onRemoved: () =>
+                    ref.read(selectedJobTimeBucketProvider.notifier).clear(),
+              ),
+            ),
+          if (date != null)
+            Padding(
+              padding: const EdgeInsets.only(left: 8),
+              child: _ActiveFilterChip(
+                label: '${date.month}월 ${date.day}일',
+                onRemoved: () =>
+                    ref.read(selectedJobDateProvider.notifier).clear(),
+              ),
+            ),
+          if (total > 0)
+            Padding(
+              padding: const EdgeInsets.only(left: 8),
+              child: ActionChip(
+                label: const Text('초기화'),
+                onPressed: () => _clearAllJobFilters(ref),
+                backgroundColor: paper,
+                side: const BorderSide(color: Color(0xFFC5C6D0)),
+                labelStyle: const TextStyle(color: muted),
+                visualDensity: VisualDensity.compact,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 홈의 모든 필터(지역·근무 조건·자격증·근무 시간·날짜)를 한 번에 비운다.
+void _clearAllJobFilters(WidgetRef ref) {
+  ref.read(selectedJobDistrictsProvider.notifier).clear();
+  ref.read(selectedJobConditionIdsProvider.notifier).clear();
+  ref.read(selectedJobCertificationIdsProvider.notifier).clear();
+  ref.read(selectedJobTimeBucketProvider.notifier).clear();
+  ref.read(selectedJobDateProvider.notifier).clear();
+}
+
+/// 지금 켜 둔 필터 키워드 하나. X를 누르면 그 조건만 뺀다.
+class _ActiveFilterChip extends StatelessWidget {
+  const _ActiveFilterChip({required this.label, required this.onRemoved});
+
+  final String label;
+  final VoidCallback onRemoved;
+
+  @override
+  Widget build(BuildContext context) => InputChip(
+    label: Text(label),
+    onDeleted: onRemoved,
+    backgroundColor: blueSoft,
+    labelStyle: const TextStyle(color: ink, fontWeight: FontWeight.w700),
+    side: const BorderSide(color: blue),
+    visualDensity: VisualDensity.compact,
+  );
 }
 
 class _JobsLoading extends StatelessWidget {

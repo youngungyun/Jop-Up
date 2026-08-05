@@ -216,7 +216,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
           child: Padding(
             padding: const EdgeInsets.all(18),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              // 보유 금액 카드의 내용은 오른쪽으로 정렬한다.
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 const Text(
                   '잡업 머니 · 현재 보유 금액',

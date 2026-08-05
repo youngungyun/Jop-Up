@@ -32,7 +32,7 @@ class HttpJobRepository implements JobRepository {
 
   @override
   Future<List<Job>> getJobs({
-    JobFilter filter = JobFilter.all,
+    Set<JobFilter> filters = const {},
     JobSearchFilters search = JobSearchFilters.none,
   }) async {
     // 데모 피드는 회원 관심지역이 아니라 고정 지역을 보는 경로라 검색 조건을
@@ -52,8 +52,11 @@ class HttpJobRepository implements JobRepository {
         .map(_toJob)
         .toList(growable: false);
 
-    if (filter == JobFilter.all) return jobs;
-    return jobs.where((job) => job.filters.contains(filter)).toList();
+    // 고른 조건을 모두 만족하는 공고만 남긴다(AND). 아무것도 안 골랐으면 전체.
+    if (filters.isEmpty) return jobs;
+    return jobs
+        .where((job) => filters.every((filter) => job.filters.contains(filter)))
+        .toList();
   }
 
   Job _toJob(Map<String, Object?> json) {
@@ -66,6 +69,7 @@ class HttpJobRepository implements JobRepository {
       type: '단기',
       day: _dayLabel(start),
       district: json['sigungu'] as String? ?? '',
+      sigunguCode: json['sigunguCode'] as String? ?? '',
       title: json['title'] as String? ?? '',
       time: _timeRangeLabel(start, end),
       pay: '${_withComma((json['pay'] as num?)?.toInt() ?? 0)}원',
