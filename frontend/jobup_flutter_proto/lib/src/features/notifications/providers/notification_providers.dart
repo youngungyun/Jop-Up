@@ -344,7 +344,11 @@ class NotificationRuntime {
     _memberId = memberId;
 
     try {
-      await deviceService.registerCurrentToken(memberId);
+      // 승계 제안·설문 요청 푸시는 알림 탭을 한 번도 열지 않아도 도착해야 한다.
+      // 특히 승계 제안은 시간 제한이 있어 놓치면 자리를 잃는다. 그래서 탭을
+      // 누를 때까지 미루지 않고 여기서 권한부터 묻는다 — 등록 자체가 허용된
+      // 뒤에만 되므로 요청과 등록은 한 묶음이어야 한다.
+      await requestPermissionAndRegister();
     } catch (_) {
       // Token registration is retried on refresh and next app startup.
     }
