@@ -29,3 +29,15 @@ nvidia-smi
 ```
 
 The worker requires only outbound HTTPS (TCP 443). Do not expose port 8000 on the router or Windows firewall.
+
+## AWS conversational agent
+
+The conversational agent does not require the local GPU. `Dockerfile.agent`
+packages only the internal agent routes and GMS client dependencies for the
+CPU-only ECS sidecar. The backend and sidecar share the same ECS task network,
+so Spring reaches it at `http://localhost:8000`.
+
+The sidecar requires `GMS_API_KEY` and `AI_INTERNAL_API_KEY` from Secrets
+Manager. Spring receives the same `AI_INTERNAL_API_KEY`. Keep OCR/STT on the
+local SQS worker; the agent image intentionally does not include those routes
+or CUDA libraries.
