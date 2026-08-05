@@ -19,4 +19,15 @@ enum JobTimeBucket {
 
   /// 시간대 끝 시각. `HH:MM:SS`.
   final String to;
+
+  /// 공고 시작 시각이 이 시간대에 드는지. 근무 시간대 필터(클라이언트)가 쓴다.
+  bool matchesStart(DateTime dateTime) {
+    final hour = dateTime.hour;
+    return switch (this) {
+      JobTimeBucket.morning => hour >= 6 && hour < 12,
+      JobTimeBucket.afternoon => hour >= 12 && hour < 18,
+      JobTimeBucket.evening => hour >= 18,
+      JobTimeBucket.dawn => hour < 6,
+    };
+  }
 }

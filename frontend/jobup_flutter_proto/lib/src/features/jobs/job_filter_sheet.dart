@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../address/models/district_option.dart';
+import '../address/providers/district_providers.dart';
 import '../profile/models/certificate.dart';
 import '../profile/models/work_preference_option.dart';
 import '../profile/providers/certificate_providers.dart';
@@ -52,8 +54,8 @@ class _JobFilterSheetState extends ConsumerState<_JobFilterSheet> {
   late Map<String, String> _districts; // 시군구 코드 → 이름
   late Set<int> _certificationIds;
   late Set<int> _conditionIds;
-  JobTimeBucket? _timeBucket;
-  DateTime? _date;
+  late Set<JobTimeBucket> _timeBuckets;
+  late Set<DateTime> _dates;
 
   // 검색으로 추가하는 필터의 입력창. 하나 고르면 입력을 비워 다음을 바로 칠 수
   // 있게 한다. Autocomplete가 내부에서 만들어 주므로 참조만 붙잡아 둔다.
@@ -69,24 +71,24 @@ class _JobFilterSheetState extends ConsumerState<_JobFilterSheet> {
     _districts = {...ref.read(selectedJobDistrictsProvider)};
     _certificationIds = {...ref.read(selectedJobCertificationIdsProvider)};
     _conditionIds = {...ref.read(selectedJobConditionIdsProvider)};
-    _timeBucket = ref.read(selectedJobTimeBucketProvider);
-    _date = ref.read(selectedJobDateProvider);
+    _timeBuckets = {...ref.read(selectedJobTimeBucketsProvider)};
+    _dates = {...ref.read(selectedJobDatesProvider)};
   }
 
   int get _total =>
       _districts.length +
       _certificationIds.length +
       _conditionIds.length +
-      (_timeBucket == null ? 0 : 1) +
-      (_date == null ? 0 : 1);
+      _timeBuckets.length +
+      _dates.length;
 
   void _reset() {
     setState(() {
       _districts = {};
       _certificationIds = {};
       _conditionIds = {};
-      _timeBucket = null;
-      _date = null;
+      _timeBuckets = {};
+      _dates = {};
       _districtSearchController?.clear();
       _certSearchController?.clear();
     });
@@ -98,28 +100,33 @@ class _JobFilterSheetState extends ConsumerState<_JobFilterSheet> {
         .read(selectedJobCertificationIdsProvider.notifier)
         .setAll(_certificationIds);
     ref.read(selectedJobConditionIdsProvider.notifier).setAll(_conditionIds);
-    ref.read(selectedJobTimeBucketProvider.notifier).select(_timeBucket);
-    ref.read(selectedJobDateProvider.notifier).select(_date);
+    ref.read(selectedJobTimeBucketsProvider.notifier).setAll(_timeBuckets);
+    ref.read(selectedJobDatesProvider.notifier).setAll(_dates);
     Navigator.of(context).pop();
   }
 
+  // 여러 날짜를 고를 수 있다. 고른 날은 아래에 칩으로 쌓인다.
   Future<void> _pickDate() async {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final picked = await showDatePicker(
       context: context,
-      initialDate: _date ?? today,
+      initialDate: today,
       firstDate: today,
       lastDate: today.add(const Duration(days: 180)),
-      helpText: '근무 날짜 선택',
+      helpText: '근무 날짜 추가',
     );
     if (picked == null) return;
-    setState(() => _date = DateTime(picked.year, picked.month, picked.day));
+    setState(
+      () => _dates = {
+        ..._dates,
+        DateTime(picked.year, picked.month, picked.day),
+      },
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final districtOptions = ref.watch(jobDistrictOptionsProvider);
     final certifications = ref.watch(certificateCatalogProvider);
     final conditions = ref.watch(jobConditionCatalogProvider);
 
@@ -180,7 +187,9 @@ class _JobFilterSheetState extends ConsumerState<_JobFilterSheet> {
                       _SectionTitle('지역'),
                       const SizedBox(height: 12),
                       _DistrictPicker(
-                        options: districtOptions,
+                        onSearch: (keyword) => ref
+                            .read(districtRepositoryProvider)
+                            .search(keyword: keyword),
                         selected: _districts,
                         onFieldController: (controller) =>
                             _districtSearchController = controller,
@@ -225,7 +234,7 @@ class _JobFilterSheetState extends ConsumerState<_JobFilterSheet> {
                       const SizedBox(height: 22),
                       _SectionTitle('근무 시간'),
                       const SizedBox(height: 12),
-                      // 피드가 시각 범위를 하나만 받으므로 시간대는 하나만 고른다.
+                      // 여러 시간대를 켤 수 있다(하나라도 맞으면 노출).
                       Wrap(
                         spacing: 8,
                         runSpacing: 8,
@@ -233,44 +242,47 @@ class _JobFilterSheetState extends ConsumerState<_JobFilterSheet> {
                           for (final bucket in JobTimeBucket.values)
                             _KeywordChip(
                               label: bucket.label,
-                              selected: _timeBucket == bucket,
-                              onTap: () => setState(
-                                () => _timeBucket = _timeBucket == bucket
-                                    ? null
-                                    : bucket,
-                              ),
+                              selected: _timeBuckets.contains(bucket),
+                              onTap: () => setState(() {
+                                if (!_timeBuckets.remove(bucket)) {
+                                  _timeBuckets.add(bucket);
+                                }
+                              }),
                             ),
                         ],
                       ),
                       const SizedBox(height: 22),
                       _SectionTitle('날짜'),
                       const SizedBox(height: 12),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: _date == null
-                            ? OutlinedButton.icon(
-                                onPressed: _pickDate,
-                                icon: const Icon(
-                                  Icons.calendar_today,
-                                  size: 18,
-                                ),
-                                label: const Text('날짜 선택'),
-                              )
-                            : InputChip(
-                                avatar: const Icon(
-                                  Icons.calendar_today,
-                                  size: 18,
-                                ),
-                                label: Text('${_date!.month}월 ${_date!.day}일'),
-                                onDeleted: () => setState(() => _date = null),
-                                onPressed: _pickDate,
-                                backgroundColor: blueSoft,
-                                labelStyle: const TextStyle(
-                                  color: ink,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                                side: const BorderSide(color: blue),
+                      // 여러 날짜를 더할 수 있다. 고른 날은 칩으로 쌓이고 X로 뺀다.
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          for (final date in _dates.toList()..sort())
+                            InputChip(
+                              avatar: const Icon(
+                                Icons.calendar_today,
+                                size: 18,
                               ),
+                              label: Text('${date.month}월 ${date.day}일'),
+                              onDeleted: () => setState(
+                                () => _dates = {..._dates}..remove(date),
+                              ),
+                              backgroundColor: blueSoft,
+                              labelStyle: const TextStyle(
+                                color: ink,
+                                fontWeight: FontWeight.w700,
+                              ),
+                              side: const BorderSide(color: blue),
+                            ),
+                          OutlinedButton.icon(
+                            onPressed: _pickDate,
+                            icon: const Icon(Icons.add, size: 18),
+                            label: const Text('날짜 추가'),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -312,58 +324,57 @@ class _JobFilterSheetState extends ConsumerState<_JobFilterSheet> {
   }
 }
 
-/// 지역을 검색해 고르는 위젯. 지금 피드에 있는 시군구 중에서 이름으로 찾아
-/// 고르면 검색창 아래에 칩으로 쌓인다.
+/// 지역을 검색해 고르는 위젯. 지역명을 입력하면 전국 시군구를 검색해 드롭다운으로
+/// 보여주고, 고른 지역은 검색창 아래에 칩으로 쌓인다. 여러 지역을 더할 수 있다.
 class _DistrictPicker extends StatelessWidget {
   const _DistrictPicker({
-    required this.options,
+    required this.onSearch,
     required this.selected,
     required this.onFieldController,
     required this.onAdd,
     required this.onRemove,
   });
 
-  final List<({String code, String label})> options;
+  final Future<List<DistrictOption>> Function(String keyword) onSearch;
   final Map<String, String> selected;
   final ValueChanged<TextEditingController> onFieldController;
   final void Function(String code, String label) onAdd;
   final ValueChanged<String> onRemove;
 
   @override
-  Widget build(BuildContext context) {
-    if (options.isEmpty) {
-      return const Text('지금은 고를 수 있는 지역이 없어요.', style: TextStyle(color: muted));
-    }
-    final available = options
-        .where((option) => !selected.containsKey(option.code))
-        .toList(growable: false);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _SearchAddField<({String code, String label})>(
-          hintText: '지역 검색',
-          options: available,
-          labelOf: (option) => option.label,
-          onSelected: (option) => onAdd(option.code, option.label),
-          onController: onFieldController,
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      _SearchAddField<DistrictOption>(
+        hintText: '지역 검색 (예: 광산구)',
+        labelOf: (option) => option.label,
+        onSelected: (option) => onAdd(option.sigunguCode, option.label),
+        onController: onFieldController,
+        onSearch: (keyword) async {
+          if (keyword.trim().isEmpty) return const <DistrictOption>[];
+          final results = await onSearch(keyword.trim());
+          // 이미 고른 지역은 후보에서 뺀다.
+          return results.where(
+            (option) => !selected.containsKey(option.sigunguCode),
+          );
+        },
+      ),
+      if (selected.isNotEmpty) ...[
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final entry in selected.entries)
+              _SelectedChip(
+                label: entry.value,
+                onRemove: () => onRemove(entry.key),
+              ),
+          ],
         ),
-        if (selected.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final entry in selected.entries)
-                _SelectedChip(
-                  label: entry.value,
-                  onRemove: () => onRemove(entry.key),
-                ),
-            ],
-          ),
-        ],
       ],
-    );
-  }
+    ],
+  );
 }
 
 /// 자격증을 검색해 고르는 위젯. 검색창에 이름을 치면 드롭다운으로 후보가 뜨고,
@@ -435,29 +446,40 @@ class _CertificationPicker extends StatelessWidget {
 }
 
 /// 검색해서 고르는 필터의 공통 입력창. 입력하면 드롭다운으로 후보를 보여주고,
-/// 고르면 [onSelected]로 알린다. [options]는 이미 고른 항목을 뺀 목록이다.
+/// 고르면 [onSelected]로 알린다.
+///
+/// 후보는 두 가지 중 하나로 준다: 미리 받아 둔 [options](예: 자격증 카탈로그)를
+/// 그 자리에서 거르거나, 입력마다 [onSearch]로 서버에서 찾아 온다(예: 전국 지역).
 class _SearchAddField<T extends Object> extends StatelessWidget {
   const _SearchAddField({
     required this.hintText,
-    required this.options,
     required this.labelOf,
     required this.onSelected,
     required this.onController,
-  });
+    this.options,
+    this.onSearch,
+  }) : assert(options != null || onSearch != null);
 
   final String hintText;
-  final List<T> options;
   final String Function(T) labelOf;
   final ValueChanged<T> onSelected;
   final ValueChanged<TextEditingController> onController;
+
+  /// 미리 받아 둔 후보. 있으면 입력어로 클라이언트에서 거른다.
+  final List<T>? options;
+
+  /// 입력마다 서버에서 후보를 찾아 오는 비동기 검색. 있으면 [options] 대신 쓴다.
+  final Future<Iterable<T>> Function(String query)? onSearch;
 
   @override
   Widget build(BuildContext context) => Autocomplete<T>(
     displayStringForOption: labelOf,
     optionsBuilder: (value) {
       final query = value.text.trim();
-      if (query.isEmpty) return options;
-      return options.where((option) => labelOf(option).contains(query));
+      if (onSearch != null) return onSearch!(query);
+      final all = options ?? const [];
+      if (query.isEmpty) return all;
+      return all.where((option) => labelOf(option).contains(query));
     },
     onSelected: onSelected,
     fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted) {
