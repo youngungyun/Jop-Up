@@ -48,6 +48,14 @@ Parameters:
   AiApiUrl:
     Type: String
     Default: http://localhost:8000
+  AiGmsApiKeySecretArn:
+    Type: String
+    Description: Secrets Manager secret containing the GMS API key for the conversational AI sidecar.
+    AllowedPattern: '^arn:aws:secretsmanager:ap-northeast-2:[0-9]{12}:secret:.+$'
+  AiInternalApiKeySecretArn:
+    Type: String
+    Description: Secrets Manager secret containing the shared Spring-to-FastAPI service key.
+    AllowedPattern: '^arn:aws:secretsmanager:ap-northeast-2:[0-9]{12}:secret:.+$'
   AiQueueEnabled:
     Type: String
     Default: 'false'
@@ -324,6 +332,21 @@ Resources:
         - Key: project
           Value: jobup
 
+  AiAgentLogGroup:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      LogGroupName: /ecs/jobup-dev-ai-agent
+      RetentionInDays: 14
+      Tags:
+        - Key: env
+          Value: !Ref EnvironmentName
+        - Key: service
+          Value: jobup-ai-agent
+        - Key: project
+          Value: jobup
+
   DatadogAgentLogGroup:
     Type: AWS::Logs::LogGroup
     DeletionPolicy: Retain
@@ -357,6 +380,25 @@ Resources:
       FilterName: datadog-jobup-dev-backend
       FilterPattern: ''
       LogGroupName: !Ref BackendLogGroup
+
+  AiAgentDatadogForwarderInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref DatadogForwarderArn
+      Principal: logs.amazonaws.com
+      SourceAccount: !Ref AWS::AccountId
+      SourceArn: !Sub 'arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:${AiAgentLogGroup}:*'
+
+  AiAgentDatadogLogSubscription:
+    Type: AWS::Logs::SubscriptionFilter
+    DependsOn:
+      - AiAgentDatadogForwarderInvokePermission
+    Properties:
+      DestinationArn: !Ref DatadogForwarderArn
+      FilterName: datadog-jobup-dev-ai-agent
+      FilterPattern: ''
+      LogGroupName: !Ref AiAgentLogGroup
 
   EcsCluster:
     Type: AWS::ECS::Cluster
@@ -479,6 +521,8 @@ Resources:
                 Resource:
                   - !Ref BackendSecretArn
                   - !Ref DatadogApiKeySecretArn
+                  - !Ref AiGmsApiKeySecretArn
+                  - !Ref AiInternalApiKeySecretArn
                   - !If
                     - HasFirebaseServiceAccount
                     - !Ref FirebaseServiceAccountSecretArn
@@ -500,8 +544,8 @@ Resources:
     Type: AWS::ECS::TaskDefinition
     Properties:
       Family: jobup-dev-backend
-      Cpu: '512'
-      Memory: '2048'
+      Cpu: '1024'
+      Memory: '3072'
       NetworkMode: awsvpc
       RequiresCompatibilities:
         - FARGATE
@@ -526,6 +570,8 @@ Resources:
           MemoryReservation: 1024
           DependsOn:
             - ContainerName: datadog-agent
+              Condition: HEALTHY
+            - ContainerName: jobup-ai-agent
               Condition: HEALTHY
           PortMappings:
             - ContainerPort: 8080
@@ -593,6 +639,8 @@ Resources:
               ValueFrom: !Sub '${BackendSecretArn}:JUSO_CONFIRM_KEY::'
             - Name: JWT_SECRET
               ValueFrom: !Sub '${BackendSecretArn}:JWT_SECRET::'
+            - Name: AI_INTERNAL_API_KEY
+              ValueFrom: !Ref AiInternalApiKeySecretArn
             - !If
               - HasFirebaseServiceAccount
               - Name: FIREBASE_SERVICE_ACCOUNT_JSON
@@ -604,6 +652,37 @@ Resources:
               awslogs-group: !Ref BackendLogGroup
               awslogs-region: !Ref AWS::Region
               awslogs-stream-prefix: backend
+        - Name: jobup-ai-agent
+          Essential: true
+          Image: !Sub '${AWS::AccountId}.dkr.ecr.${AWS::Region}.${AWS::URLSuffix}/jobup-ai-worker:agent-dev'
+          Cpu: 256
+          Memory: 512
+          MemoryReservation: 256
+          PortMappings:
+            - ContainerPort: 8000
+              Protocol: tcp
+          Environment:
+            - Name: GMS_BASE_URL
+              Value: https://gms.ssafy.io/gmsapi/api.openai.com/v1
+          Secrets:
+            - Name: GMS_API_KEY
+              ValueFrom: !Ref AiGmsApiKeySecretArn
+            - Name: AI_INTERNAL_API_KEY
+              ValueFrom: !Ref AiInternalApiKeySecretArn
+          HealthCheck:
+            Command:
+              - CMD-SHELL
+              - python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=5)"
+            Interval: 30
+            Timeout: 5
+            Retries: 3
+            StartPeriod: 20
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref AiAgentLogGroup
+              awslogs-region: !Ref AWS::Region
+              awslogs-stream-prefix: ai-agent
         - Name: datadog-agent
           Essential: true
           Image: !Ref DatadogAgentImage
