@@ -101,10 +101,17 @@ class WordWrapText extends StatelessWidget {
 }
 
 class InfoRow extends StatelessWidget {
-  const InfoRow(this.label, this.value, {super.key});
+  const InfoRow(this.label, this.value, {super.key}) : valueSpans = null;
+
+  /// 값의 일부만 색을 달리해야 할 때 쓴다(예: 모집 현황에서 남은 자리만
+  /// 급함 색으로). 줄바꿈 처리는 조각마다 똑같이 적용된다.
+  const InfoRow.rich(this.label, this.valueSpans, {super.key}) : value = null;
 
   final String label;
-  final String value;
+  final String? value;
+  final List<TextSpan>? valueSpans;
+
+  static const _valueStyle = TextStyle(color: ink, fontWeight: FontWeight.w800);
 
   /// 라벨 칸의 기준 너비. 실제 너비는 글자 배율에 따라 늘어난다.
   static const _labelWidth = 76.0;
@@ -139,12 +146,39 @@ class InfoRow extends StatelessWidget {
           // 라벨과 값이 맞닿지 않게 최소 간격을 둔다.
           const SizedBox(width: 12),
           Expanded(
-            child: WordWrapText(
-              value,
-              style: const TextStyle(color: ink, fontWeight: FontWeight.w800),
-            ),
+            child: switch (valueSpans) {
+              final spans? => _RichValue(spans: spans),
+              null => WordWrapText(value ?? '', style: _valueStyle),
+            },
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _RichValue extends StatelessWidget {
+  const _RichValue({required this.spans});
+
+  final List<TextSpan> spans;
+
+  @override
+  Widget build(BuildContext context) {
+    final plain = spans.map((span) => span.text ?? '').join();
+    return Semantics(
+      label: plain,
+      excludeSemantics: true,
+      child: Text.rich(
+        TextSpan(
+          style: InfoRow._valueStyle,
+          children: [
+            for (final span in spans)
+              TextSpan(
+                text: keepWordsWhole(span.text ?? ''),
+                style: span.style,
+              ),
+          ],
+        ),
       ),
     );
   }

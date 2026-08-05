@@ -6,6 +6,7 @@ import '../../../shared/widgets/common_widgets.dart';
 import '../job_application_flow.dart';
 import '../models/job.dart';
 import '../providers/job_application_providers.dart';
+import 'slot_urgency_color.dart';
 
 class JobCard extends ConsumerWidget {
   const JobCard({super.key, required this.job, required this.onTap});
@@ -91,11 +92,7 @@ class JobCard extends ConsumerWidget {
                   Text(
                     job.remainingSlotsLabel,
                     style: TextStyle(
-                      color: switch (job.slotUrgency) {
-                        JobSlotUrgency.none => blue,
-                        JobSlotUrgency.scarce => const Color(0xFFA53B2A),
-                        JobSlotUrgency.plenty => const Color(0xFF2E7D32),
-                      },
+                      color: job.slotUrgency.color,
                       fontSize: 20,
                       fontWeight: FontWeight.w800,
                     ),
@@ -123,9 +120,7 @@ class JobCard extends ConsumerWidget {
                     ),
                   ),
                   child: Text(
-                    alreadyApplied
-                        ? '이미 신청한 공고예요'
-                        : job.applicationButtonLabel,
+                    alreadyApplied ? '이미 신청한 공고예요' : job.applicationButtonLabel,
                   ),
                 ),
               ),
