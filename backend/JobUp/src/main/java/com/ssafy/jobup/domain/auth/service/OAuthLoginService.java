@@ -6,6 +6,7 @@ import com.ssafy.jobup.domain.auth.exception.MemberNotFoundException;
 import com.ssafy.jobup.domain.member.entity.Member;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * 이미 가입된 회원의 OAuth 로그인.
@@ -20,6 +21,7 @@ public class OAuthLoginService {
     /**
      * @throws MemberNotFoundException 가입되지 않은 계정
      */
+    @Transactional
     public LoginResponse login(LoginRequest request) throws MemberNotFoundException {
         Member member = accountResolver.resolve(request.provider(), request.token())
                 .requireAccount()

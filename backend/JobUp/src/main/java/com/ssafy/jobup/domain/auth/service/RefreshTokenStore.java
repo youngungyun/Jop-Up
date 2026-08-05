@@ -9,6 +9,7 @@ import com.ssafy.jobup.domain.auth.repository.MemberRefreshTokenRepository;
 import com.ssafy.jobup.domain.member.entity.Member;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 
@@ -31,7 +32,10 @@ public class RefreshTokenStore {
      *
      * @return 호출자에게 내려줄 원문 토큰
      */
+    @Transactional
     public String issue(Member member) {
+        repository.revokeAllByMemberId(member.getId(), clock.instant());
+
         RefreshTokenInfo info = refreshTokenProvider.issue(member.getId());
 
         repository.save(MemberRefreshToken.builder()
