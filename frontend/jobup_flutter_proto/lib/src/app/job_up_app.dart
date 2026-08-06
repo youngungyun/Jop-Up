@@ -48,6 +48,15 @@ class JobUpApp extends ConsumerWidget {
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(seedColor: blue, surface: paper),
         scaffoldBackgroundColor: paper,
+        // Material 3는 내용이 AppBar 밑으로 스크롤되면 표면 틴트를 덧입혀
+        // 상단 막대가 회색빛으로 변한다. 앱 전체가 그림자 없는 평면 디자인이라
+        // 이 틴트를 꺼서 스크롤해도 배경색(paper) 그대로 유지되게 한다.
+        appBarTheme: const AppBarThemeData(
+          backgroundColor: paper,
+          surfaceTintColor: Colors.transparent,
+          scrolledUnderElevation: 0,
+          elevation: 0,
+        ),
         fontFamilyFallback: const ['Pretendard', 'Noto Sans KR'],
         textTheme: const TextTheme(
           headlineLarge: TextStyle(
