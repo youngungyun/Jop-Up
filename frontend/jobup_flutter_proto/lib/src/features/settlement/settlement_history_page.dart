@@ -77,12 +77,20 @@ class _SettlementList extends StatelessWidget {
     children: [
       _SettlementSummaryCard(summary: summary),
       const SizedBox(height: 24),
-      const SectionTitle(kicker: '근무별 내역', title: '눌러서 자세히 볼 수 있어요'),
+      const SectionTitle(
+        kicker: '근무별 내역',
+        title: '눌러서 자세히 볼 수 있어요',
+        alignEnd: true,
+      ),
       const SizedBox(height: 12),
       if (summary.records.isEmpty)
         const Padding(
           padding: EdgeInsets.symmetric(vertical: 24),
-          child: Text('아직 정산 내역이 없어요.', style: TextStyle(color: muted)),
+          child: Text(
+            '아직 정산 내역이 없어요.',
+            textAlign: TextAlign.right,
+            style: TextStyle(color: muted),
+          ),
         )
       else
         for (final record in summary.records) ...[
@@ -107,7 +115,8 @@ class _SettlementSummaryCard extends StatelessWidget {
     child: Padding(
       padding: const EdgeInsets.all(20),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        // 완료 내역 카드를 뺀 나머지 내용은 오른쪽 정렬로 통일한다.
+        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           const Text(
             '최근 정산 내역 합계',

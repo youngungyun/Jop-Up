@@ -20,11 +20,17 @@ class QrScanPage extends ConsumerStatefulWidget {
     required this.scheduleId,
     required this.scheduleTitle,
     required this.stage,
+    this.workTimeLabel,
+    this.payLabel,
   });
 
   final String scheduleId;
   final String scheduleTitle;
   final AttendanceStage stage;
+
+  /// 퇴근 완료 영수증에 쓸 근무 시간·총 지급액 문구. 결과 화면으로 그대로 넘긴다.
+  final String? workTimeLabel;
+  final String? payLabel;
 
   @override
   ConsumerState<QrScanPage> createState() => _QrScanPageState();
@@ -112,6 +118,8 @@ class _QrScanPageState extends ConsumerState<QrScanPage> {
             scheduleTitle: widget.scheduleTitle,
             stage: widget.stage,
             outcome: outcome,
+            workTimeLabel: widget.workTimeLabel,
+            payLabel: widget.payLabel,
           ),
         ),
       );

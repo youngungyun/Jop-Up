@@ -639,6 +639,9 @@ class _ConfirmedScheduleCard extends ConsumerWidget {
           scheduleId: schedule.id,
           scheduleTitle: schedule.jobTitle,
           stage: stage,
+          // 퇴근 완료 화면 영수증에 쓸 근무 시간·총 지급액.
+          workTimeLabel: schedule.timeRangeLabel,
+          payLabel: schedule.payLabel,
         ),
       ),
     );

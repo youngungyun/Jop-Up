@@ -3,17 +3,28 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 
 class SectionTitle extends StatelessWidget {
-  const SectionTitle({super.key, required this.kicker, required this.title});
+  const SectionTitle({
+    super.key,
+    required this.kicker,
+    required this.title,
+    this.alignEnd = false,
+  });
 
   final String kicker;
   final String title;
 
+  /// 오른쪽 정렬 여부. 기본은 왼쪽 정렬(기존 사용처 유지).
+  final bool alignEnd;
+
   @override
   Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
+    crossAxisAlignment: alignEnd
+        ? CrossAxisAlignment.end
+        : CrossAxisAlignment.start,
     children: [
       Text(
         kicker,
+        textAlign: alignEnd ? TextAlign.right : TextAlign.left,
         // 공용 위젯이라 강조색을 상수로 박으면 구인자 화면에도 구직자
         // 파랑이 나온다. 역할별 색은 테마에서 받는다.
         style: TextStyle(
@@ -21,7 +32,11 @@ class SectionTitle extends StatelessWidget {
           fontWeight: FontWeight.w800,
         ),
       ),
-      WordWrapText(title, style: Theme.of(context).textTheme.titleLarge),
+      WordWrapText(
+        title,
+        textAlign: alignEnd ? TextAlign.right : null,
+        style: Theme.of(context).textTheme.titleLarge,
+      ),
     ],
   );
 }
