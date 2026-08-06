@@ -63,6 +63,7 @@ public class JobPostService {
                 .sigungu(req.sigungu())
                 .recruitCount(req.recruitCount())
                 .applicationDeadline(req.applicationDeadline())
+                .minTrustScore(req.minTrustScore())
                 .build();
         JobPost savedJobPost = jobPostRepository.save(post);
         applyConditions(savedJobPost, req.workConditionIds(), req.requiredCertificationIds(), req.preferredCertificationIds());
@@ -111,7 +112,7 @@ public class JobPostService {
                 req.workStartAt(), req.workEndAt(), req.pay(),
                 req.addressBase(), req.addressDetail(), req.bcode(),
                 req.sigunguCode(), req.sido(), req.sigungu(),
-                req.recruitCount(), req.applicationDeadline());
+                req.recruitCount(), req.applicationDeadline(), req.minTrustScore());
         applyConditions(post, req.workConditionIds(), req.requiredCertificationIds(), req.preferredCertificationIds());
         // save() 호출이 없다. 트랜잭션 안에서 조회한 엔티티는 '영속 상태'라,
         // 필드를 바꾸면 커밋 시 JPA가 변경을 감지(dirty checking)해 UPDATE를 자동 실행한다.

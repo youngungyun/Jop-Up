@@ -32,6 +32,8 @@ public record JobPostResponse(
         LocalDateTime applicationDeadline,
         JobPostStatus status,
         LocalDateTime createdAt,
+        // 신청 최소 신뢰 점수(0-100). null이면 제한 없음. 구직자 앱이 신청 자격 판정에 쓴다.
+        Integer minTrustScore,
         List<WorkConditionResponse> workConditions,
         List<CertificationCatalogResponse> requiredCertifications,
         List<CertificationCatalogResponse> preferredCertifications
@@ -56,6 +58,7 @@ public record JobPostResponse(
                 p.getApplicationDeadline(),
                 p.getStatus(),
                 p.getCreatedAt(),
+                p.getMinTrustScore(),
                 p.getJobPostWorkConditions().stream()
                         .map(item -> WorkConditionResponse.fromEntity(item.getWorkCondition()))
                         .toList(),

@@ -81,6 +81,11 @@ public class JobPost {
     @Column(name = "application_deadline", nullable = false)
     private LocalDateTime applicationDeadline;
 
+    // 신청 가능한 최소 신뢰 점수(0-100). NULL이면 신뢰 점수 제한 없음.
+    // 구인자가 공고 등록 시 선택 입력하며, 구직자 신청 시 이 값 이상이어야 신청된다.
+    @Column(name = "min_trust_score")
+    private Integer minTrustScore;
+
     @Enumerated(EnumType.STRING) // enum 이름을 문자열로 저장 (ORDINAL 금지 — 순서 바뀌면 데이터 깨짐)
     @Column(nullable = false, length = 20)
     private JobPostStatus status;
@@ -108,7 +113,8 @@ public class JobPost {
                     LocalDateTime workStartAt, LocalDateTime workEndAt, Integer pay,
                     String addressBase, String addressDetail, String bcode,
                     String sigunguCode, String sido, String sigungu,
-                    Integer recruitCount, LocalDateTime applicationDeadline) {
+                    Integer recruitCount, LocalDateTime applicationDeadline,
+                    Integer minTrustScore) {
         this.employerId = employerId;
         this.title = title;
         this.description = description;
@@ -123,6 +129,7 @@ public class JobPost {
         this.sigungu = sigungu;
         this.recruitCount = recruitCount;
         this.applicationDeadline = applicationDeadline;
+        this.minTrustScore = minTrustScore;   // 선택값 — NULL이면 신뢰 점수 제한 없음
         this.filledCount = 0;                 // 생성 시 확정 인원 0
         this.status = JobPostStatus.OPEN;     // 생성 시 모집 중
     }
@@ -133,7 +140,8 @@ public class JobPost {
                        LocalDateTime workStartAt, LocalDateTime workEndAt, Integer pay,
                        String addressBase, String addressDetail, String bcode,
                        String sigunguCode, String sido, String sigungu,
-                       Integer recruitCount, LocalDateTime applicationDeadline) {
+                       Integer recruitCount, LocalDateTime applicationDeadline,
+                       Integer minTrustScore) {
         this.title = title;
         this.description = description;
         this.workStartAt = workStartAt;
@@ -147,6 +155,7 @@ public class JobPost {
         this.sigungu = sigungu;
         this.recruitCount = recruitCount;
         this.applicationDeadline = applicationDeadline;
+        this.minTrustScore = minTrustScore;
     }
 
     /** 공고의 근무 조건 태그를 요청값으로 완전히 교체합니다. */
