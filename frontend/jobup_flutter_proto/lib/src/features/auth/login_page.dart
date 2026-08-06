@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -138,6 +139,49 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                       ref.read(authSessionProvider.notifier).openSignUp(),
                   child: const Text('회원가입'),
                 ),
+                // 개발용 로그인은 소셜 인증을 건너뛰고 서버가 심어 둔 계정으로
+                // 바로 들어간다. 실제 사용자에게 노출되면 안 되므로 디버그
+                // 빌드에서만 그린다(릴리스 빌드에서는 통째로 사라진다).
+                if (kDebugMode) ...[
+                  const SizedBox(height: 20),
+                  const Divider(),
+                  const SizedBox(height: 8),
+                  Text(
+                    '개발용 바로 로그인',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '카카오·네이버 없이 서버의 개발 계정으로 들어가요.',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          key: const Key('dev-login-worker'),
+                          onPressed: () => ref
+                              .read(authSessionProvider.notifier)
+                              .beginDevLogin(UserRole.worker),
+                          child: const Text('구직자'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton(
+                          key: const Key('dev-login-employer'),
+                          onPressed: () => ref
+                              .read(authSessionProvider.notifier)
+                              .beginDevLogin(UserRole.employer),
+                          child: const Text('구인자'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 16),
                 Text(
                   '로그인하면 이용약관에 동의합니다.',

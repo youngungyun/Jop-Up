@@ -198,6 +198,47 @@ class AuthSessionController extends Notifier<AuthSession> {
     }
   }
 
+  /// 백엔드가 심어 둔 개발용 계정으로 바로 로그인한다.
+  ///
+  /// 소셜 SDK 단계만 건너뛰고 토큰 저장·세션 확정은 [beginLogin]과 같은 길을
+  /// 지나므로, 이 경로로 들어와도 이후 화면 동작은 실제 로그인과 다르지 않다.
+  /// 미가입 분기(404 → 역할 선택)는 서버가 이미 계정을 심어 둔 상태라 없다.
+  Future<void> beginDevLogin(UserRole role) async {
+    var phase = 'dev-login';
+    state = AuthSession(stage: AuthStage.loading, role: role);
+    try {
+      final tokens = await ref.read(authRepositoryProvider).devLogin(role: role);
+      phase = 'access-token-parse';
+      final claims = AccessTokenClaims.tryParse(tokens.accessToken);
+      if (claims == null) {
+        throw const FormatException('백엔드 access token의 role을 확인할 수 없습니다.');
+      }
+      phase = 'session-token-storage';
+      await ref
+          .read(authTokenStorageProvider)
+          .writeTokens(
+            accessToken: tokens.accessToken,
+            refreshToken: tokens.refreshToken,
+          );
+      state = AuthSession(
+        stage: AuthStage.signedIn,
+        name: _defaultName(claims.role),
+        role: claims.role,
+        memberId: claims.memberId,
+      );
+      _debugAuth('Dev login completed: role=${claims.role.name}');
+    } catch (error, stackTrace) {
+      _debugAuthFailure(
+        flow: 'dev-login',
+        phase: phase,
+        role: role,
+        error: error,
+        stackTrace: stackTrace,
+      );
+      state = AuthSession(stage: AuthStage.loginFailure, role: role);
+    }
+  }
+
   void openSignUp() => state = const AuthSession(stage: AuthStage.signUp);
 
   Future<void> beginSignUp(AuthProvider provider, UserRole role) async {
@@ -443,7 +484,8 @@ class AuthSessionController extends Notifier<AuthSession> {
   void _debugAuthFailure({
     required String flow,
     required String phase,
-    required AuthProvider provider,
+    // 개발용 로그인은 소셜 공급자를 거치지 않으므로 비어 있다.
+    AuthProvider? provider,
     required UserRole role,
     required Object error,
     required StackTrace stackTrace,
@@ -452,7 +494,7 @@ class AuthSessionController extends Notifier<AuthSession> {
     final statusCode = error is ApiException ? error.statusCode : null;
     debugPrint(
       '[Auth] Flow failed: flow=$flow, phase=$phase, '
-      'provider=${provider.name}, role=${role.name}, '
+      'provider=${provider?.name ?? 'dev'}, role=${role.name}, '
       'statusCode=${statusCode ?? 'unavailable'}, '
       'errorType=${error.runtimeType}',
     );
