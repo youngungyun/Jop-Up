@@ -9,6 +9,7 @@ class AppConfig {
     this.useMockSurvey = false,
     this.demoJobSigunguCode = '',
     this.enableNotifications = false,
+    this.enableDevLogin = false,
   });
 
   factory AppConfig.fromEnvironment() {
@@ -35,6 +36,12 @@ class AppConfig {
       'ENABLE_NOTIFICATIONS',
       defaultValue: isReleaseMode,
     );
+    // 개발용 바로 로그인. 디버그 빌드에서는 늘 켜 두고, 릴리스 빌드에서는
+    // --dart-define=ENABLE_DEV_LOGIN=true 를 준 빌드에서만 켠다.
+    const devLoginRequested = bool.fromEnvironment(
+      'ENABLE_DEV_LOGIN',
+      defaultValue: !isReleaseMode,
+    );
     return AppConfig(
       apiBaseUri: Uri.parse(
         const String.fromEnvironment(
@@ -51,6 +58,7 @@ class AppConfig {
       useMockSurvey: mockSurveyRequested && !isReleaseMode,
       demoJobSigunguCode: demoJobSigunguCode,
       enableNotifications: notificationsRequested && !mockAuthRequested,
+      enableDevLogin: devLoginRequested,
     );
   }
 
@@ -63,4 +71,5 @@ class AppConfig {
   final bool useMockSurvey;
   final String demoJobSigunguCode;
   final bool enableNotifications;
+  final bool enableDevLogin;
 }

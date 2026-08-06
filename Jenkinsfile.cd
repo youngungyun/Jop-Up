@@ -293,7 +293,8 @@ pipeline {
                         flutter build apk --release \
                           --build-number="$BUILD_NUMBER" \
                           --dart-define="API_BASE_URL=${MOBILE_API_BASE_URL}" \
-                          --dart-define="KAKAO_NATIVE_APP_KEY=${KAKAO_NATIVE_APP_KEY}"
+                          --dart-define="KAKAO_NATIVE_APP_KEY=${KAKAO_NATIVE_APP_KEY}" \
+                          --dart-define="ENABLE_DEV_LOGIN=true"
                     '''
                 }
             }
