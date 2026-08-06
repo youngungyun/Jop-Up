@@ -44,6 +44,15 @@ class MockAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<AuthTokens> devLogin({required UserRole role}) async {
+    // 목업에서는 소셜 로그인과 개발용 로그인이 다를 게 없다.
+    return AuthTokens(
+      accessToken: _mockAccessToken(role),
+      refreshToken: 'mock-refresh-token',
+    );
+  }
+
+  @override
   Future<String> refresh({required String refreshToken}) async {
     return _mockAccessToken(UserRole.worker);
   }

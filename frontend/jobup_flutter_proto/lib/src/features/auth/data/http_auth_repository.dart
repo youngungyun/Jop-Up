@@ -43,6 +43,21 @@ class HttpAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<AuthTokens> devLogin({required UserRole role}) async {
+    final path = '/api/dev/login/${_roleName(role)}';
+    try {
+      final response = await apiClient.post(path);
+      _debugAuthResponse(path: path, statusCode: response.statusCode);
+      final data = response.data as Map<String, Object?>;
+      // 응답 모양은 일반 로그인과 같다(role + tokens).
+      return _parseTokens(data['tokens']);
+    } catch (error) {
+      _debugAuthFailure(path: path, error: error);
+      rethrow;
+    }
+  }
+
+  @override
   Future<String> verifySignup({
     required UserRole role,
     required AuthProvider provider,
