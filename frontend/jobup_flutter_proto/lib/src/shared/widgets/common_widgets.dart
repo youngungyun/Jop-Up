@@ -14,7 +14,12 @@ class SectionTitle extends StatelessWidget {
     children: [
       Text(
         kicker,
-        style: const TextStyle(color: blue, fontWeight: FontWeight.w800),
+        // 공용 위젯이라 강조색을 상수로 박으면 구인자 화면에도 구직자
+        // 파랑이 나온다. 역할별 색은 테마에서 받는다.
+        style: TextStyle(
+          color: Theme.of(context).colorScheme.primary,
+          fontWeight: FontWeight.w800,
+        ),
       ),
       WordWrapText(title, style: Theme.of(context).textTheme.titleLarge),
     ],
@@ -35,8 +40,8 @@ class StatusChip extends StatelessWidget {
     ),
     child: Text(
       text,
-      style: const TextStyle(
-        color: blue,
+      style: TextStyle(
+        color: Theme.of(context).colorScheme.primary,
         fontSize: 12,
         fontWeight: FontWeight.w900,
       ),
@@ -202,13 +207,13 @@ class SimpleSchedule extends StatelessWidget {
   Widget build(BuildContext context) => Card(
     child: ListTile(
       leading: CircleAvatar(
-        backgroundColor: blueSoft,
+        backgroundColor: Theme.of(context).colorScheme.primaryContainer,
         child: Text(
           day,
           textAlign: TextAlign.center,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 11,
-            color: blue,
+            color: Theme.of(context).colorScheme.onPrimaryContainer,
             fontWeight: FontWeight.w900,
           ),
         ),
@@ -240,8 +245,8 @@ class NotificationTile extends StatelessWidget {
   Widget build(BuildContext context) => Card(
     child: ListTile(
       leading: CircleAvatar(
-        backgroundColor: blueSoft,
-        child: Icon(icon, color: blue),
+        backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+        child: Icon(icon, color: Theme.of(context).colorScheme.primary),
       ),
       trailing: onDismiss == null
           ? null
@@ -255,8 +260,8 @@ class NotificationTile extends StatelessWidget {
         children: [
           Text(
             type,
-            style: const TextStyle(
-              color: blue,
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.primary,
               fontSize: 12,
               fontWeight: FontWeight.w800,
             ),

@@ -78,27 +78,43 @@ class JobCard extends ConsumerWidget {
                   // 금액을 키운 만큼 좁은 화면(320px)에서 오른쪽 정보와 부딪힌다.
                   // 남는 폭만 쓰도록 두고, 모자라면 줄바꿈하게 한다.
                   Expanded(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        job.pay,
-                        maxLines: 1,
-                        style: const TextStyle(
-                          fontSize: 25,
-                          fontWeight: FontWeight.w900,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // 숫자만 있으면 시급인지 총액인지 읽는 사람이 알 수 없다.
+                        // 공고의 pay는 근무를 마쳤을 때 받는 총액이므로 그렇게 밝힌다.
+                        Text(
+                          '총 지급액',
+                          style: Theme.of(context).textTheme.bodyMedium,
                         ),
-                      ),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            job.pay,
+                            maxLines: 1,
+                            style: const TextStyle(
+                              fontSize: 25,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(width: 12),
                   // 시니어가 남은 자리를 한눈에 읽도록 금액 다음으로 키운다.
                   // 색으로 급함을 알린다(0자리 파랑·20%↓ 빨강·20%↑ 초록).
+                  //
+                  // 다만 자리가 다 차면 '2자리 남음'(5자)이 '대기 신청 가능'(7자)이
+                  // 되어 같은 크기로는 금액만큼 넓어진다. 서두를 일이 없는 상태라
+                  // 강조도 덜 필요하므로 한 단계 줄인다.
                   Text(
                     job.remainingSlotsLabel,
                     style: TextStyle(
                       color: job.slotUrgency.color,
-                      fontSize: 20,
+                      fontSize: job.isWaitlistOnly ? 16 : 20,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
