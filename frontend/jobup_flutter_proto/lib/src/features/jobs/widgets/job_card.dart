@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/common_widgets.dart';
 import '../job_application_flow.dart';
+import '../job_eligibility.dart';
 import '../models/job.dart';
 import '../providers/job_application_providers.dart';
 import 'slot_urgency_color.dart';
@@ -23,6 +24,10 @@ class JobCard extends ConsumerWidget {
         (applications) => applications.containsKey(job.id),
       ),
     );
+    // 내 자격증·신뢰 점수로 이 공고에 신청할 수 있는지. 조건이 없는 공고는
+    // 여기서 자격증/신뢰 점수 Provider를 구독하지 않는다.
+    final eligibility = evaluateJobEligibility(ref, job);
+    final blockedByRequirement = !alreadyApplied && !eligibility.meets;
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -122,10 +127,24 @@ class JobCard extends ConsumerWidget {
               //
               // 버튼이 카드 전체 InkWell 안에 있지만, 버튼이 탭을 먼저 가져가므로
               // 신청 탭이 상세 열기로 새지 않는다.
+              // 신청 조건(자격증·신뢰 점수)을 못 갖췄으면 무엇이 모자란지 먼저
+              // 알려주고, 아래 버튼은 비활성으로 둔다.
+              if (blockedByRequirement && eligibility.reason != null) ...[
+                WordWrapText(
+                  eligibility.reason!,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    height: 1.4,
+                    color: warn,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
               SizedBox(
                 width: double.infinity,
                 child: FilledButton(
-                  onPressed: alreadyApplied
+                  onPressed: (alreadyApplied || blockedByRequirement)
                       ? null
                       : () => showApplyConfirm(context, job),
                   style: FilledButton.styleFrom(
@@ -136,7 +155,11 @@ class JobCard extends ConsumerWidget {
                     ),
                   ),
                   child: Text(
-                    alreadyApplied ? '이미 신청한 공고예요' : job.applicationButtonLabel,
+                    alreadyApplied
+                        ? '이미 신청한 공고예요'
+                        : blockedByRequirement
+                        ? '신청 조건 미충족'
+                        : job.applicationButtonLabel,
                   ),
                 ),
               ),
