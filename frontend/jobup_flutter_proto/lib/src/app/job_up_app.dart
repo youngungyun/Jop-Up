@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/theme/app_theme.dart';
@@ -36,6 +37,16 @@ class JobUpApp extends ConsumerWidget {
     return MaterialApp(
       title: '잡업 Job Up',
       debugShowCheckedModeBanner: false,
+      // 달력·시계 다이얼로그처럼 Flutter가 문구를 직접 그리는 위젯은 로케일을
+      // 걸어 줘야 한국어로 나온다. 기기 언어와 무관하게 한국어로 고정한다 —
+      // 화면 문구가 전부 한국어라 여기만 영어면 그 부분만 떠 보인다.
+      locale: const Locale('ko'),
+      supportedLocales: const [Locale('ko')],
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
       initialRoute: AppRoutes.home,
       onGenerateRoute: AppRouter.onGenerateRoute,
       // 글자 크기는 테마의 fontSize가 아니라 배율로 올린다. 화면 곳곳에 남아
