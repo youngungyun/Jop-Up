@@ -11,6 +11,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -18,6 +19,12 @@ public interface AttendanceRecordRepository extends JpaRepository<AttendanceReco
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<AttendanceRecord> findByWorkerIdAndJobPostId(Long workerId, Long jobPostId);
+
+    /**
+     * 여러 공고에 대한 근로자의 출퇴근 기록을 한 번에 조회한다(잠금 없음).
+     * 일정 목록에서 근무별 출근/퇴근 상태를 붙일 때 쓴다.
+     */
+    List<AttendanceRecord> findByWorkerIdAndJobPostIdIn(Long workerId, Collection<Long> jobPostIds);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query(
