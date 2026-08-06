@@ -504,7 +504,9 @@ class _JobDetailContent extends ConsumerWidget {
                 : '${job.place}\n${job.district}',
           ),
           InfoRow('할 일', job.task),
-          InfoRow('받는 돈', '${job.pay}\n퇴근 확인 후 바로 지급'),
+          // "받는 돈"만으로는 시급으로 오해할 수 있다. 근무를 마쳤을 때 받는
+          // 총액이라는 걸 금액 옆에 밝힌다.
+          InfoRow('받는 돈', '총 지급액 ${job.pay}\n퇴근 확인 후 바로 지급'),
           // 남은 자리는 목록 카드와 같은 색을 쓴다. 목록에서 빨갛던 자리가
           // 상세에서 검게 보이면 서두르라는 신호가 사라진다.
           InfoRow.rich('모집 현황', [
@@ -1061,7 +1063,7 @@ class SummaryCard extends StatelessWidget {
           Semantics(
             label:
                 '${job.day} · ${job.time}\n${job.place}\n'
-                '${job.pay} — 퇴근 확인 즉시 지급',
+                '총 지급액 ${job.pay} — 퇴근 확인 즉시 지급',
             excludeSemantics: true,
             child: Text.rich(
               TextSpan(
@@ -1072,7 +1074,7 @@ class SummaryCard extends StatelessWidget {
                     ),
                   ),
                   TextSpan(
-                    text: keepWordsWhole(job.pay),
+                    text: keepWordsWhole('총 지급액 ${job.pay}'),
                     style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                   TextSpan(text: keepWordsWhole(' — 퇴근 확인 즉시 지급')),

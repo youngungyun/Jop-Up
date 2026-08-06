@@ -73,17 +73,29 @@ class JobCard extends ConsumerWidget {
                   // 금액을 키운 만큼 좁은 화면(320px)에서 오른쪽 정보와 부딪힌다.
                   // 남는 폭만 쓰도록 두고, 모자라면 줄바꿈하게 한다.
                   Expanded(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        job.pay,
-                        maxLines: 1,
-                        style: const TextStyle(
-                          fontSize: 25,
-                          fontWeight: FontWeight.w900,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // 숫자만 있으면 시급인지 총액인지 읽는 사람이 알 수 없다.
+                        // 공고의 pay는 근무를 마쳤을 때 받는 총액이므로 그렇게 밝힌다.
+                        Text(
+                          '총 지급액',
+                          style: Theme.of(context).textTheme.bodyMedium,
                         ),
-                      ),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            job.pay,
+                            maxLines: 1,
+                            style: const TextStyle(
+                              fontSize: 25,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(width: 12),
