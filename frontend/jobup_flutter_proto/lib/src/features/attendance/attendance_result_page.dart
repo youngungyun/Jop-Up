@@ -10,6 +10,8 @@ class AttendanceResultPage extends StatelessWidget {
     required this.scheduleTitle,
     required this.stage,
     required this.outcome,
+    this.workTimeLabel,
+    this.payLabel,
   });
 
   final String scheduleId;
@@ -17,9 +19,20 @@ class AttendanceResultPage extends StatelessWidget {
   final AttendanceStage stage;
   final AttendanceScanOutcome outcome;
 
+  /// 근무 시간 문구(예: "오전 9:00~오후 1:00 · 4시간"). 퇴근 완료 영수증에 쓴다.
+  final String? workTimeLabel;
+
+  /// 총 지급액 문구(예: "48,000원"). 퇴근 완료 영수증에 쓴다.
+  final String? payLabel;
+
   @override
   Widget build(BuildContext context) {
     final content = _contentFor(stage, outcome);
+    // 퇴근이 완료되면 안내 문구 대신 '한 일·시간·총 지급액' 영수증을 보여준다.
+    final showReceipt = content.isSuccess &&
+        stage == AttendanceStage.checkOut &&
+        payLabel != null;
+
     return Scaffold(
       appBar: AppBar(automaticallyImplyLeading: !content.isSuccess),
       body: SafeArea(
@@ -27,31 +40,45 @@ class AttendanceResultPage extends StatelessWidget {
           padding: const EdgeInsets.all(20),
           child: Column(
             children: [
-              const Spacer(),
-              CircleAvatar(
-                radius: 42,
-                backgroundColor: content.isSuccess ? blue : const Color(0xFFF1F3F5),
-                child: Icon(
-                  content.isSuccess ? Icons.check : Icons.error_outline,
-                  size: 44,
-                  color: content.isSuccess ? Colors.white : const Color(0xFFBA1A1A),
+              if (showReceipt) ...[
+                // 완료 문구를 위로 올린다. Spacer로 가운데 띄우지 않고 상단에 붙인다.
+                const SizedBox(height: 24),
+                _resultAvatar(isSuccess: true),
+                const SizedBox(height: 20),
+                Text(
+                  content.title,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.headlineSmall,
                 ),
-              ),
-              const SizedBox(height: 20),
-              Text(
-                content.title,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-              const SizedBox(height: 10),
-              Text(
-                content.description,
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: muted, height: 1.5),
-              ),
-              const SizedBox(height: 8),
-              Text(scheduleTitle, style: const TextStyle(fontWeight: FontWeight.w700)),
-              const Spacer(),
+                const SizedBox(height: 24),
+                _CheckOutReceipt(
+                  jobTitle: scheduleTitle,
+                  workTimeLabel: workTimeLabel,
+                  payLabel: payLabel!,
+                ),
+                const Spacer(),
+              ] else ...[
+                const Spacer(),
+                _resultAvatar(isSuccess: content.isSuccess),
+                const SizedBox(height: 20),
+                Text(
+                  content.title,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  content.description,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: muted, height: 1.5),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  scheduleTitle,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                const Spacer(),
+              ],
               FilledButton(
                 onPressed: () => content.isSuccess
                     ? Navigator.of(context).popUntil((route) => route.isFirst)
@@ -65,6 +92,77 @@ class AttendanceResultPage extends StatelessWidget {
       ),
     );
   }
+
+  Widget _resultAvatar({required bool isSuccess}) => CircleAvatar(
+    radius: 42,
+    backgroundColor: isSuccess ? blue : const Color(0xFFF1F3F5),
+    child: Icon(
+      isSuccess ? Icons.check : Icons.error_outline,
+      size: 44,
+      color: isSuccess ? Colors.white : const Color(0xFFBA1A1A),
+    ),
+  );
+}
+
+/// 퇴근 완료 영수증. '한 일 · 시간 · 총 지급액'을 한 장에 보여준다.
+class _CheckOutReceipt extends StatelessWidget {
+  const _CheckOutReceipt({
+    required this.jobTitle,
+    required this.workTimeLabel,
+    required this.payLabel,
+  });
+
+  final String jobTitle;
+  final String? workTimeLabel;
+  final String payLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasTime = workTimeLabel != null && workTimeLabel!.isNotEmpty;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          children: [
+            _row('한 일', jobTitle),
+            const Divider(height: 24),
+            if (hasTime) ...[
+              _row('시간', workTimeLabel!),
+              const Divider(height: 24),
+            ],
+            _row('총 지급액', payLabel, emphasize: true),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _row(String label, String value, {bool emphasize = false}) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        label,
+        style: const TextStyle(
+          color: muted,
+          fontSize: 16,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      const SizedBox(width: 16),
+      Expanded(
+        child: Text(
+          value,
+          textAlign: TextAlign.right,
+          style: TextStyle(
+            color: emphasize ? blue : ink,
+            fontSize: emphasize ? 24 : 16,
+            fontWeight: emphasize ? FontWeight.w900 : FontWeight.w700,
+            height: 1.4,
+          ),
+        ),
+      ),
+    ],
+  );
 }
 
 class _ResultContent {
