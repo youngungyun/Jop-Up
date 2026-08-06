@@ -71,7 +71,6 @@ JobPostingDraft _draftWithSelectedAddress() => JobPostingDraft(
   workEndAt: DateTime(2026, 8, 1, 14),
   applicationDeadline: DateTime(2026, 7, 31, 18),
   location: '광주광역시 광산구 하남산단6번로 100',
-  payType: PayType.fixed,
   payAmount: 60000,
   capacity: 2,
   zipCode: '62224',
@@ -88,7 +87,6 @@ JobPostingDraft _draftWithoutAddressCodes() => JobPostingDraft(
   workEndAt: DateTime(2026, 8, 1, 14),
   applicationDeadline: DateTime(2026, 7, 31, 18),
   location: '직접 입력한 장소',
-  payType: PayType.fixed,
   payAmount: 60000,
   capacity: 2,
 );

@@ -15,8 +15,8 @@ final List<JobPosting> seedJobPostings = [
     workStartAt: _daysFromNowAt(3, 14),
     workEndAt: _daysFromNowAt(3, 18),
     location: '광주광역시 광산구 송정동 12',
-    payType: PayType.hourly,
-    payAmount: 12000,
+    // 14~18시 4시간 근무. 시급 12,000원에 해당하는 총액이다.
+    payAmount: 48000,
     capacity: 3,
     status: JobPostingStatus.recruiting,
     requiredQualification: '포장 업무 경험 우대',
@@ -41,7 +41,6 @@ final List<JobPosting> seedJobPostings = [
     workStartAt: _daysFromNowAt(2, 9),
     workEndAt: _daysFromNowAt(2, 13),
     location: '광주광역시 광산구 수완로 52번길 8',
-    payType: PayType.fixed,
     payAmount: 48000,
     capacity: 2,
     status: JobPostingStatus.recruiting,

@@ -184,7 +184,6 @@ JobPostingDraft _draft() => JobPostingDraft(
   workEndAt: DateTime(2026, 8, 1, 14, 0),
   applicationDeadline: DateTime(2026, 7, 31, 18, 0),
   location: '테스트 장소',
-  payType: PayType.hourly,
   payAmount: 15000,
   capacity: 2,
 );

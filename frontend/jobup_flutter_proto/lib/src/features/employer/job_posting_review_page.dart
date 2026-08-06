@@ -107,8 +107,8 @@ class _JobPostingReviewPageState extends ConsumerState<JobPostingReviewPage> {
                     ),
                     InfoRow('장소', draft.location),
                     InfoRow(
-                      '급여',
-                      '${draft.payType.label} ${_DraftFormat.withComma(draft.payAmount)}원',
+                      '총 지급액',
+                      '${_DraftFormat.withComma(draft.payAmount)}원',
                     ),
                     InfoRow('정원', '${draft.capacity}명'),
                     if (draft.requiredQualification != null)
