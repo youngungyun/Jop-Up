@@ -3,7 +3,9 @@ package com.ssafy.jobup.domain.jobpost.service;
 import com.ssafy.jobup.domain.application.service.ApplicationService;
 import com.ssafy.jobup.domain.attendance.code.service.AttendanceCodeService;
 import com.ssafy.jobup.domain.interestdistrict.service.InterestDistrictService;
+import com.ssafy.jobup.domain.jobpost.dto.JobPostCreateRequest;
 import com.ssafy.jobup.domain.jobpost.dto.JobPostSearchCondition;
+import com.ssafy.jobup.domain.jobpost.entity.JobPost;
 import com.ssafy.jobup.domain.jobpost.repository.JobPostRepository;
 import com.ssafy.jobup.domain.notification.NotificationSender;
 import com.ssafy.jobup.domain.profile.certification.repository.CertificationRepository;
@@ -16,12 +18,15 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
@@ -59,7 +64,51 @@ class JobPostServiceTest {
                 applicationService,
                 notificationSender
         ));
-        doReturn(List.of()).when(jobPostService).search(any(JobPostSearchCondition.class));
+        // 검색을 쓰지 않는 테스트(create 등)에서 불필요 스텁으로 실패하지 않도록 lenient.
+        lenient().doReturn(List.of())
+                .when(jobPostService).search(any(JobPostSearchCondition.class));
+    }
+
+    @Test
+    @DisplayName("create - 최소 신뢰 점수를 공고에 저장한다")
+    void create_persistsMinTrustScore() {
+        given(workConditionRepository.findAllById(anyList())).willReturn(List.of());
+        given(certificationRepository.findAllById(anyList())).willReturn(List.of());
+        ArgumentCaptor<JobPost> captor = ArgumentCaptor.forClass(JobPost.class);
+        given(jobPostRepository.save(captor.capture())).willAnswer(invocation -> invocation.getArgument(0));
+
+        LocalDateTime start = LocalDateTime.now().plusDays(1);
+        jobPostService.create(new JobPostCreateRequest(
+                1L, "편의점 야간", "야간 진열",
+                start, start.plusHours(4), 40000,
+                "광주 광산구 장신로 306", null, "2920011800", "29200", "광주광역시", "광산구",
+                3, start.minusHours(2),
+                List.of(), List.of(), List.of(),
+                70
+        ));
+
+        assertThat(captor.getValue().getMinTrustScore()).isEqualTo(70);
+    }
+
+    @Test
+    @DisplayName("create - 최소 신뢰 점수를 안 보내면 제한 없음(null)으로 저장한다")
+    void create_nullMinTrustScore_storedAsNull() {
+        given(workConditionRepository.findAllById(anyList())).willReturn(List.of());
+        given(certificationRepository.findAllById(anyList())).willReturn(List.of());
+        ArgumentCaptor<JobPost> captor = ArgumentCaptor.forClass(JobPost.class);
+        given(jobPostRepository.save(captor.capture())).willAnswer(invocation -> invocation.getArgument(0));
+
+        LocalDateTime start = LocalDateTime.now().plusDays(1);
+        jobPostService.create(new JobPostCreateRequest(
+                1L, "편의점 야간", "야간 진열",
+                start, start.plusHours(4), 40000,
+                "광주 광산구 장신로 306", null, "2920011800", "29200", "광주광역시", "광산구",
+                3, start.minusHours(2),
+                List.of(), List.of(), List.of(),
+                null
+        ));
+
+        assertThat(captor.getValue().getMinTrustScore()).isNull();
     }
 
     @Test

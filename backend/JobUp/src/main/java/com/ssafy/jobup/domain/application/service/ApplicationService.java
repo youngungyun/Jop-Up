@@ -7,13 +7,18 @@ import com.ssafy.jobup.domain.application.dto.WaitlistItemResponse;
 import com.ssafy.jobup.domain.application.entity.Application;
 import com.ssafy.jobup.domain.application.entity.ApplicationStatus;
 import com.ssafy.jobup.domain.application.exception.ApplyNotAllowedException;
+import com.ssafy.jobup.domain.application.exception.ApplyRequirementNotMetException;
 import com.ssafy.jobup.domain.application.exception.OfferNotAcceptableException;
 import com.ssafy.jobup.domain.application.repository.ApplicationRepository;
 import com.ssafy.jobup.domain.attendance.record.service.AttendanceRecordService;
+import com.ssafy.jobup.domain.jobpost.entity.CertificationRequirementType;
 import com.ssafy.jobup.domain.jobpost.entity.JobPost;
 import com.ssafy.jobup.domain.jobpost.entity.JobPostStatus;
 import com.ssafy.jobup.domain.jobpost.repository.JobPostRepository;
 import com.ssafy.jobup.domain.notification.NotificationSender;
+import com.ssafy.jobup.domain.profile.certification.repository.ProfileCertificationRepository;
+import com.ssafy.jobup.domain.trust.TrustPolicy;
+import com.ssafy.jobup.domain.trust.repository.TrustScoreRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,6 +27,8 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -32,6 +39,8 @@ public class ApplicationService {
     private final SuccessionService successionService;
     private final AttendanceRecordService recordService;
     private final NotificationSender notificationSender;
+    private final ProfileCertificationRepository profileCertificationRepository;
+    private final TrustScoreRepository trustScoreRepository;
 
     @Transactional
     public ApplicationResponse apply(ApplicationCreateRequest req) {
@@ -45,6 +54,10 @@ public class ApplicationService {
                 || !now.isBefore(jobPost.getApplicationDeadline())) {
             throw new ApplyNotAllowedException();
         }
+
+        // ①-b 신청 자격 검증 (F10) — 필수 자격증 보유 + 최소 신뢰 점수 충족.
+        // 프론트가 버튼을 잠가 걸러 주지만, 낡은 화면·직접 호출을 막는 서버측 방어선이다.
+        verifyApplicantRequirements(jobPost, req.memberId());
 
         // ② 기존 신청 조회 — 살아있으면(확정/대기) 멱등: 그대로 반환
         Application existing = applicationRepository
@@ -81,6 +94,40 @@ public class ApplicationService {
 
         // ⑤ 응답 — 대기면 대기번호(내 앞 WAITING 수 + 1) 계산
         return toResponse(application);
+    }
+
+    /**
+     * 신청 자격 검증. 공고가 요구하는 필수 자격증을 모두 보유하고, 공고가 정한
+     * 최소 신뢰 점수 이상이어야 신청할 수 있다.
+     * <ul>
+     *   <li>자격증: "등록만 되어 있으면 인정"(진위 확인 상태 무관) — 프론트 규칙과 맞춘다.</li>
+     *   <li>신뢰 점수: 점수 행이 없으면 초기값({@link TrustPolicy#INITIAL_TRUST_SCORE})으로 본다.</li>
+     * </ul>
+     */
+    private void verifyApplicantRequirements(JobPost jobPost, Long memberId) {
+        Set<Long> requiredCertificationIds = jobPost.getJobPostCertifications().stream()
+                .filter(item -> item.getRequirementType() == CertificationRequirementType.REQUIRED)
+                .map(item -> item.getCertification().getId())
+                .collect(Collectors.toSet());
+        if (!requiredCertificationIds.isEmpty()) {
+            Set<Long> heldCertificationIds = profileCertificationRepository.findByMemberId(memberId).stream()
+                    .map(item -> item.getCertification().getId())
+                    .collect(Collectors.toSet());
+            if (!heldCertificationIds.containsAll(requiredCertificationIds)) {
+                throw new ApplyRequirementNotMetException("이 공고가 요구하는 자격증을 모두 보유해야 신청할 수 있습니다.");
+            }
+        }
+
+        Integer minTrustScore = jobPost.getMinTrustScore();
+        if (minTrustScore != null) {
+            int myScore = trustScoreRepository.findById(memberId)
+                    .map(score -> score.getScore())
+                    .orElse(TrustPolicy.INITIAL_TRUST_SCORE);
+            if (myScore < minTrustScore) {
+                throw new ApplyRequirementNotMetException(
+                        "신뢰 점수가 " + minTrustScore + "점 이상이어야 신청할 수 있습니다.");
+            }
+        }
     }
 
     /** 신청 취소 (F15). 확정·제안 중이던 자리는 승계 릴레이로 넘긴다. 이미 취소면 멱등. */
