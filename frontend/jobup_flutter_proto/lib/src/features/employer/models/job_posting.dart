@@ -16,15 +16,6 @@ enum JobPostingStatus {
   bool get isCancelable => this != JobPostingStatus.canceled;
 }
 
-enum PayType {
-  hourly('시급'),
-  fixed('총 지급액');
-
-  const PayType(this.label);
-
-  final String label;
-}
-
 class ConfirmedApplicant {
   const ConfirmedApplicant({
     required this.id,
@@ -49,7 +40,6 @@ class JobPostingDraft {
     required this.workEndAt,
     required this.applicationDeadline,
     required this.location,
-    required this.payType,
     required this.payAmount,
     required this.capacity,
     this.requiredQualification,
@@ -71,8 +61,11 @@ class JobPostingDraft {
   final DateTime applicationDeadline;
 
   final String location;
-  final PayType payType;
+
+  /// 1명이 근무를 모두 마쳤을 때 받는 총 지급액(원). 서버 `pay`와 같은 의미이고
+  /// 퇴근 정산이 이 값을 그대로 지급하므로, 시급 같은 다른 단위가 들어오면 안 된다.
   final int payAmount;
+
   final int capacity;
   final String? requiredQualification;
   final int? minTrustScore;
@@ -95,7 +88,6 @@ class JobPosting {
     required this.workStartAt,
     required this.workEndAt,
     required this.location,
-    required this.payType,
     required this.payAmount,
     required this.capacity,
     required this.status,
@@ -118,8 +110,10 @@ class JobPosting {
   final DateTime workStartAt;
   final DateTime workEndAt;
   final String location;
-  final PayType payType;
+
+  /// 1명이 근무를 모두 마쳤을 때 받는 총 지급액(원). 서버 `pay`와 같은 의미다.
   final int payAmount;
+
   final int capacity;
   final JobPostingStatus status;
   final DateTime? applicationDeadline;
@@ -138,7 +132,7 @@ class JobPosting {
 
   int get confirmedCount => _confirmedCount ?? confirmedApplicants.length;
 
-  String get payLabel => '${payType.label} ${_withComma(payAmount)}원';
+  String get payLabel => '총 지급액 ${_withComma(payAmount)}원';
 
   String get capacityLabel => '$confirmedCount / $capacity명 확정';
 
@@ -162,7 +156,6 @@ class JobPosting {
     workStartAt: workStartAt,
     workEndAt: workEndAt,
     location: location,
-    payType: payType,
     payAmount: payAmount,
     capacity: capacity,
     status: status ?? this.status,

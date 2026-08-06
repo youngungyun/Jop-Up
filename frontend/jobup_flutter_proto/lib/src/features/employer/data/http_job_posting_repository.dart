@@ -6,7 +6,8 @@ import 'job_posting_repository.dart';
 ///
 /// 백엔드가 아직 제공하지 않는 값은 아래처럼 축소해서 채운다.
 /// 서버가 해당 기능을 갖추면 이 매핑만 걷어내면 된다.
-/// - payType: 서버는 총액(pay) 하나만 가진다 → 항상 [PayType.fixed]
+/// - 급여: 서버는 총액(pay) 하나만 가지고 퇴근 정산도 이 값을 그대로 지급한다.
+///   그래서 화면도 총 지급액만 입력받는다(시급 입력은 두지 않는다).
 /// - confirmedApplicants: 서버는 확정 인원 수만 준다 → 빈 목록
 /// - requiredQualification / minTrustScore: 미구현(F04) → null
 class HttpJobPostingRepository implements JobPostingRepository {
@@ -120,7 +121,6 @@ class HttpJobPostingRepository implements JobPostingRepository {
       workStartAt: DateTime.parse(json['workStartAt'] as String),
       workEndAt: DateTime.parse(json['workEndAt'] as String),
       location: _joinAddress(json),
-      payType: PayType.fixed,
       payAmount: (json['pay'] as num?)?.toInt() ?? 0,
       capacity: (json['recruitCount'] as num?)?.toInt() ?? 0,
       status: _toStatus(json['status'] as String?),
