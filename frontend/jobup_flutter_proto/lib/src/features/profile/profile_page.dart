@@ -107,13 +107,27 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       profileTutorialProvider.select((state) => state.isVisible),
     );
 
-    return ListView(
-      padding: AppSizing.pagePadding.add(
-        EdgeInsets.only(
-          bottom: tutorialVisible ? profileTutorialListBottomPadding : 0,
+    return RefreshIndicator(
+      // 퇴근 정산으로 보유 금액이 바뀌어도 화면이 살아 있으면(autoDispose 미해제)
+      // 재로그인 전까지 갱신되지 않았다. 당겨서 새로고침으로 즉시 다시 불러온다.
+      onRefresh: () async {
+        ref.invalidate(walletBalanceProvider);
+        ref.invalidate(trustScoreProvider);
+        ref.invalidate(workCountSummaryProvider);
+        await Future.wait([
+          ref.read(walletBalanceProvider.future),
+          ref.read(trustScoreProvider.future),
+          ref.read(workCountSummaryProvider.future),
+        ]);
+      },
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: AppSizing.pagePadding.add(
+          EdgeInsets.only(
+            bottom: tutorialVisible ? profileTutorialListBottomPadding : 0,
+          ),
         ),
-      ),
-      children: [
+        children: [
         const Text(
           '내 정보',
           style: TextStyle(color: blue, fontWeight: FontWeight.w800),
@@ -299,7 +313,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
           onTap: () =>
               Navigator.pushNamed(context, AppRoutes.profileIntroduction),
         ),
-      ],
+        ],
+      ),
     );
   }
 }
