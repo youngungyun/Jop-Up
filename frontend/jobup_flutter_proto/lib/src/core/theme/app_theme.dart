@@ -15,34 +15,42 @@ class AppPalette {
     required this.accent,
     required this.accentTint,
     required this.onAccentTint,
+    required this.surface,
   });
 
-  /// 주 버튼·선택 상태·강조 글자에 쓰는 색.
+  /// 앱바 배경·주 버튼·선택 상태에 쓰는 색. 글자가 아니라 면에 깔린다.
   final Color accent;
 
-  /// 강조 영역의 옅은 배경.
+  /// 칩·배지처럼 강조하되 눌러 둬야 하는 면의 배경.
   final Color accentTint;
 
   /// [accentTint] 위에 올리는 글자색.
   final Color onAccentTint;
+
+  /// 화면 바탕. 흰색에 강조색을 아주 옅게 섞어 화면 전체가 역할 톤을 띤다.
+  final Color surface;
 
   /// 구직자 — 기존 파랑 그대로.
   static const worker = AppPalette(
     accent: blue,
     accentTint: blueSoft,
     onAccentTint: Color(0xFF17325C),
+    surface: paper,
   );
 
-  /// 구인자 — 자줏빛 붉은 계열.
+  /// 구인자 — 깊은 자줏빛 붉은 계열.
   ///
   /// 순수한 빨강은 피했다. 앱에는 이미 빨강이 두 가지 뜻으로 쓰인다 —
   /// 입력 오류(`#BA1A1A`)와 남은 자리 부족(`#A53B2A`). 강조색이 그 둘과
   /// 비슷하면 구인자 화면이 통째로 경고처럼 읽힌다. 자주 쪽으로 틀고
-  /// 채도를 낮춰 붉은 계열이면서도 경고색과 구분되게 했다.
+  /// 어둡게 눌러 붉은 계열이면서도 경고색과 구분되게 했다.
+  ///
+  /// 흰 글자 대비 8.68:1이라 앱바처럼 넓은 면에 깔아도 읽힌다.
   static const employer = AppPalette(
-    accent: Color(0xFF9E3B4E),
-    accentTint: Color(0xFFF7DDE1),
+    accent: Color(0xFF8C2436),
+    accentTint: Color(0xFFF5DDE1),
     onAccentTint: Color(0xFF5F1F2C),
+    surface: Color(0xFFFDF7F8),
   );
 }
 

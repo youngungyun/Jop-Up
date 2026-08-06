@@ -57,14 +57,14 @@ class JobUpApp extends ConsumerWidget {
         colorScheme:
             ColorScheme.fromSeed(
               seedColor: palette.accent,
-              surface: paper,
+              surface: palette.surface,
             ).copyWith(
               primary: palette.accent,
               onPrimary: Colors.white,
               primaryContainer: palette.accentTint,
               onPrimaryContainer: palette.onAccentTint,
             ),
-        scaffoldBackgroundColor: paper,
+        scaffoldBackgroundColor: palette.surface,
         fontFamilyFallback: const ['Pretendard', 'Noto Sans KR'],
         textTheme: const TextTheme(
           headlineLarge: TextStyle(
@@ -100,16 +100,19 @@ class JobUpApp extends ConsumerWidget {
         // 덧씌운다. 화면 위로 올리면 흰색, 내리면 강조색으로 물들어 헤더 색이
         // 오락가락한다. 파랑일 때는 티가 안 났지만 구인자 붉은색에서는 눈에
         // 띈다. 배경을 못 박고 틴트를 꺼서 어느 위치에서든 같게 둔다.
-        appBarTheme: const AppBarTheme(
-          backgroundColor: paper,
-          foregroundColor: ink,
+        appBarTheme: AppBarTheme(
+          // 역할색을 면으로 깐다. 화면에 들어선 순간 어느 쪽인지 읽힌다.
+          backgroundColor: palette.accent,
+          foregroundColor: Colors.white,
+          iconTheme: const IconThemeData(color: Colors.white),
+          actionsIconTheme: const IconThemeData(color: Colors.white),
           surfaceTintColor: Colors.transparent,
           scrolledUnderElevation: 0,
           elevation: 0,
-          titleTextStyle: TextStyle(
+          titleTextStyle: const TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w800,
-            color: ink,
+            color: Colors.white,
           ),
         ),
         // 흰 카드와 배경(paper)은 밝기 차이가 거의 없어서, 테두리가 없으면
@@ -126,6 +129,10 @@ class JobUpApp extends ConsumerWidget {
         ),
         navigationBarTheme: NavigationBarThemeData(
           height: AppSizing.navBarHeight,
+          backgroundColor: Colors.white,
+          surfaceTintColor: Colors.transparent,
+          indicatorColor: palette.accentTint,
+          elevation: 0,
           // 색을 비워 두면 Material 기본값이 배경과 비슷해 선택 여부를 읽기
           // 어렵다. 선택은 파랑, 나머지는 본문 회색으로 고정한다.
           labelTextStyle: WidgetStateProperty.resolveWith(
@@ -143,7 +150,7 @@ class JobUpApp extends ConsumerWidget {
         ),
         chipTheme: ChipThemeData(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-          backgroundColor: paper,
+          backgroundColor: Colors.white,
           selectedColor: palette.accentTint,
           // 글자색을 비워 두면 기본값이 밝은 색이라 칩 배경과 겹쳐 글씨가
           // 보이지 않는다. 선택 여부와 관계없이 배경이 흰색·연한 강조색이므로

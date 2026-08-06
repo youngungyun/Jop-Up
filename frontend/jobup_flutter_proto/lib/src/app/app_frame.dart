@@ -369,7 +369,10 @@ class JobUpBar extends ConsumerWidget implements PreferredSizeWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => AppBar(
     automaticallyImplyLeading: false,
-    backgroundColor: paper,
+    // 색 띠만 있고 비어 있으면 헤더가 아니라 잘린 면처럼 보인다.
+    title: const Text('JobUp'),
+    // 배경은 테마(appBarTheme)가 역할색으로 칠한다. 여기서 덮으면
+    // 구직자·구인자 색 구분이 사라진다.
     surfaceTintColor: Colors.transparent,
     actions: [
       IconButton(
