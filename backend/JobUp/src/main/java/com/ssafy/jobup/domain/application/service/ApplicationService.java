@@ -10,6 +10,7 @@ import com.ssafy.jobup.domain.application.exception.ApplyNotAllowedException;
 import com.ssafy.jobup.domain.application.exception.ApplyRequirementNotMetException;
 import com.ssafy.jobup.domain.application.exception.OfferNotAcceptableException;
 import com.ssafy.jobup.domain.application.repository.ApplicationRepository;
+import com.ssafy.jobup.domain.attendance.record.entity.AttendanceStatus;
 import com.ssafy.jobup.domain.attendance.record.service.AttendanceRecordService;
 import com.ssafy.jobup.domain.jobpost.entity.CertificationRequirementType;
 import com.ssafy.jobup.domain.jobpost.entity.JobPost;
@@ -26,6 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -237,20 +239,31 @@ public class ApplicationService {
         }).toList();
     }
 
-    /** 내 확정 일정 (일정 탭) — 끝난 근무는 제외(정산 도메인 몫). */
+    /** 내 확정 일정 (일정 탭) — 끝난 근무·퇴근 완료 근무는 제외(정산 도메인 몫). */
     @Transactional(readOnly = true)
     public List<ScheduleItemResponse> getMySchedules(Long memberId) {
         LocalDateTime now = LocalDateTime.now();
         List<Application> confirmed = applicationRepository
                 .findByMemberIdAndStatusInOrderByAppliedAtAscIdAsc(
                         memberId, List.of(ApplicationStatus.CONFIRMED));
+        // 근무별 출근/퇴근 상태를 한 번에 조회한다. 퇴근 완료 판정과 출근 버튼 상태에 쓴다.
+        List<Long> jobPostIds = confirmed.stream().map(Application::getJobPostId).toList();
+        Map<Long, AttendanceStatus> attendanceStatuses =
+                recordService.getStatusesByJobPostIds(memberId, jobPostIds);
         return confirmed.stream()
+                // 퇴근 완료(체크아웃)한 근무는 정산 도메인이 '완료' 카드로 보여주므로,
+                // 진행중 일정 목록에서 빼서 같은 근무가 진행중+완료 둘로 뜨지 않게 한다.
+                .filter(application ->
+                        attendanceStatuses.get(application.getJobPostId()) != AttendanceStatus.COMPLETED)
                 .map(application -> {
                     JobPost jobPost = jobPostRepository.findById(application.getJobPostId()).orElseThrow();
+                    AttendanceStatus attendanceStatus =
+                            attendanceStatuses.get(application.getJobPostId());
                     return new ScheduleItemResponse(
                             application.getId(), application.getJobPostId(), jobPost.getTitle(),
                             jobPost.getWorkStartAt(), jobPost.getWorkEndAt(), jobPost.getPay(),
-                            application.getStatus().name());
+                            application.getStatus().name(),
+                            attendanceStatus == null ? null : attendanceStatus.name());
                 })
                 .filter(item -> item.endAt().isAfter(now))
                 .sorted(java.util.Comparator.comparing(ScheduleItemResponse::startAt))

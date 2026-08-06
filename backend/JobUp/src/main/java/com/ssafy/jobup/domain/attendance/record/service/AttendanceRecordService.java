@@ -14,6 +14,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import static com.ssafy.jobup.domain.attendance.record.entity.AttendanceStatus.NOT_STARTED;
 
@@ -56,6 +59,23 @@ public class AttendanceRecordService {
     @Transactional
     public void deleteAttendanceRecord(Long workerId, Long jobPostId) {
         recordRepository.deleteByWorkerIdAndJobPostIdAndStatus(workerId, jobPostId, NOT_STARTED);
+    }
+
+    /**
+     * 여러 공고에 대한 근로자의 출퇴근 상태를 공고 ID→상태로 묶어 돌려준다.
+     * 일정 목록이 근무별 출근/퇴근 상태를 붙이거나 완료 근무를 걸러낼 때 쓴다.
+     */
+    @Transactional(readOnly = true)
+    public Map<Long, AttendanceStatus> getStatusesByJobPostIds(
+            Long workerId, Collection<Long> jobPostIds) {
+        if (jobPostIds.isEmpty()) {
+            return Map.of();
+        }
+        return recordRepository.findByWorkerIdAndJobPostIdIn(workerId, jobPostIds).stream()
+                .collect(Collectors.toMap(
+                        record -> record.getJobPost().getId(),
+                        AttendanceRecord::getStatus,
+                        (first, second) -> first));
     }
 
     /**
