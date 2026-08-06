@@ -12,6 +12,10 @@ const line = Color(0xFFDCDDE5);
 /// 비활성 버튼 바탕. 위에 muted 글씨를 올려도 7:1이 넘게 잡았다.
 const disabledFill = Color(0xFFE3E4EA);
 
+/// '신청 조건 미충족'처럼 막힘을 알리는 붉은 글자색. paper 위에서 또렷하게
+/// 읽히도록 진하게 잡았다.
+const warn = Color(0xFF9C2F20);
+
 /// 앱 전체의 글자 크기와 여백 기준값.
 ///
 /// 화면마다 숫자를 흩어 두면 "조금 더 크게"라는 요청 하나에 수십 군데를
