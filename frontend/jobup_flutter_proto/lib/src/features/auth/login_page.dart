@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -140,9 +139,11 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                   child: const Text('회원가입'),
                 ),
                 // 개발용 로그인은 소셜 인증을 건너뛰고 서버가 심어 둔 계정으로
-                // 바로 들어간다. 실제 사용자에게 노출되면 안 되므로 디버그
-                // 빌드에서만 그린다(릴리스 빌드에서는 통째로 사라진다).
-                if (kDebugMode) ...[
+                // 바로 들어간다. 디버그 빌드에서는 늘 보이고, 릴리스 빌드에서는
+                // ENABLE_DEV_LOGIN=true 로 빌드했을 때만 보인다.
+                if (ref.watch(
+                  appConfigProvider.select((config) => config.enableDevLogin),
+                )) ...[
                   const SizedBox(height: 20),
                   const Divider(),
                   const SizedBox(height: 8),
