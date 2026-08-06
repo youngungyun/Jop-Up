@@ -288,9 +288,15 @@ class _JobFilterSheetState extends ConsumerState<_JobFilterSheet> {
                   ),
                 ),
               ),
-              // 액션 버튼은 스크롤과 분리해 아래에 고정한다.
+              // 액션 버튼은 스크롤과 분리해 아래에 고정한다. 3버튼 내비게이션 바에
+              // '초기화'·'전체 보기'가 가리지 않도록 시스템 영역만큼 아래 여백을 더한다.
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  8,
+                  20,
+                  20 + MediaQuery.viewPaddingOf(context).bottom,
+                ),
                 child: Row(
                   children: [
                     Expanded(
