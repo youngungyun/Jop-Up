@@ -121,29 +121,40 @@ class _VoiceSheetContentState extends ConsumerState<_VoiceSheetContent> {
             // 주인공인 질문보다 조용하게 둔다.
             if (_transcript case final transcript?) ...[
               const SizedBox(height: 10),
-              Semantics(
-                liveRegion: true,
-                label: '음성 인식 결과: $transcript',
-                child: WordWrapText(
-                  '"$transcript"',
-                  key: voiceTranscriptKey,
-                  style: TextStyle(fontSize: 17, height: 1.4, color: muted),
+              SizedBox(
+                width: double.infinity,
+                child: Semantics(
+                  liveRegion: true,
+                  label: '음성 인식 결과: $transcript',
+                  child: WordWrapText(
+                    '"$transcript"',
+                    key: voiceTranscriptKey,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 17, height: 1.4, color: muted),
+                  ),
                 ),
               ),
             ],
             if (_errorMessage ?? conversation.errorMessage
                 case final errorMessage?) ...[
               const SizedBox(height: 12),
-              Semantics(
-                liveRegion: true,
-                child: WordWrapText(
-                  errorMessage,
-                  key: voiceErrorKey,
-                  style: const TextStyle(
-                    color: Color(0xFF9C2F20),
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                    height: 1.4,
+              // 오류는 마스코트·버튼과 같은 세로축에 놓는다. 위아래가 모두
+              // 가운데 정렬이라 이것만 왼쪽에 붙으면 줄이 어긋나 보인다.
+              // 폭을 다 줘야 textAlign이 실제로 먹는다.
+              SizedBox(
+                width: double.infinity,
+                child: Semantics(
+                  liveRegion: true,
+                  child: WordWrapText(
+                    errorMessage,
+                    key: voiceErrorKey,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Color(0xFF9C2F20),
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      height: 1.4,
+                    ),
                   ),
                 ),
               ),
@@ -188,7 +199,9 @@ class _VoiceSheetContentState extends ConsumerState<_VoiceSheetContent> {
                   ),
                   child: Align(
                     alignment: Alignment.centerLeft,
-                    child: Text(text),
+                    // 예시 문장은 서버가 준다. 길이를 알 수 없으므로 낱말이
+                    // 가운데서 잘리지 않게 묶어 둔다.
+                    child: WordWrapText(text),
                   ),
                 ),
               ),
@@ -226,14 +239,15 @@ class _VoiceSheetContentState extends ConsumerState<_VoiceSheetContent> {
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  child: const Text('여기까지만 말하고 찾아보기'),
+                  child: const WordWrapText('이대로 찾아보기'),
                 ),
               ),
             ],
             const SizedBox(height: 10),
             Center(
-              child: Text(
-                '말씀하신 내용은 일자리를 찾는 데만 사용해요.',
+              child: WordWrapText(
+                '일자리 찾기에만 사용해요',
+                textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 14, color: muted),
               ),
             ),
@@ -384,11 +398,12 @@ class _VoiceSheetContentState extends ConsumerState<_VoiceSheetContent> {
       _isListening = false;
       _amplitudes = null;
       _assistantState = VoiceAssistantState.apology;
+      // 바로 아래에 다시 말할 버튼이 있으므로 "다시 시도해 주세요"까지 붙이지
+      // 않는다. 문장이 길어질수록 두 줄로 넘어가 정작 원인이 늦게 읽힌다.
       _errorMessage = switch (error) {
-        MicrophonePermissionDeniedException() =>
-          '음성 입력을 사용하려면 마이크 권한을 허용해 주세요.',
-        EmptyRecordingException() => '녹음된 음성이 없습니다. 다시 눌러 말씀해 주세요.',
-        _ => '음성을 글로 바꾸지 못했어요. 잠시 후 다시 시도해 주세요.',
+        MicrophonePermissionDeniedException() => '마이크 권한을 허용해 주세요',
+        EmptyRecordingException() => '소리가 들리지 않았어요',
+        _ => '음성을 알아듣지 못했어요',
       };
     });
   }
@@ -483,15 +498,17 @@ class _JobDetailContent extends ConsumerWidget {
             runSpacing: 8,
             children: [
               Chip(label: Text(job.day)),
+              // 자리가 다 차면 remainingSlotsLabel 자체가 '대기 신청 가능'이라
+              // 따로 칩을 덧붙이지 않는다. 모래시계 아이콘으로만 구분한다.
               Chip(
-                avatar: const Icon(Icons.people_outline, size: 18),
+                avatar: Icon(
+                  job.isWaitlistOnly
+                      ? Icons.hourglass_top
+                      : Icons.people_outline,
+                  size: 18,
+                ),
                 label: Text(job.remainingSlotsLabel),
               ),
-              if (job.isWaitlistOnly)
-                const Chip(
-                  avatar: Icon(Icons.hourglass_top, size: 18),
-                  label: Text('대기 신청 가능'),
-                ),
             ],
           ),
           const SizedBox(height: 18),

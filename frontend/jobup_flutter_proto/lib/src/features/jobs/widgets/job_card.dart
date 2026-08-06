@@ -101,11 +101,15 @@ class JobCard extends ConsumerWidget {
                   const SizedBox(width: 12),
                   // 시니어가 남은 자리를 한눈에 읽도록 금액 다음으로 키운다.
                   // 색으로 급함을 알린다(0자리 파랑·20%↓ 빨강·20%↑ 초록).
+                  //
+                  // 다만 자리가 다 차면 '2자리 남음'(5자)이 '대기 신청 가능'(7자)이
+                  // 되어 같은 크기로는 금액만큼 넓어진다. 서두를 일이 없는 상태라
+                  // 강조도 덜 필요하므로 한 단계 줄인다.
                   Text(
                     job.remainingSlotsLabel,
                     style: TextStyle(
                       color: job.slotUrgency.color,
-                      fontSize: 20,
+                      fontSize: job.isWaitlistOnly ? 16 : 20,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
