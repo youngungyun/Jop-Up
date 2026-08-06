@@ -73,9 +73,11 @@ class SchedulePage extends ConsumerWidget {
     AsyncValue<List<Schedule>> calendarState,
   ) {
     return RefreshIndicator(
-      // 이 화면엔 일정과 대기 띠가 함께 있으므로 당기면 둘 다 갱신한다.
+      // 이 화면엔 확정·완료 근무와 대기 띠가 함께 있으므로 당기면 모두 갱신한다.
+      // 완료 근무는 정산에서 오므로 정산 요약도 함께 새로고침해야 최신 상태가 된다.
       onRefresh: () => Future.wait([
         ref.read(confirmedSchedulesProvider.notifier).refresh(),
+        ref.read(settlementSummaryProvider.notifier).refresh(),
         ref.read(waitlistPreviewsProvider.notifier).refresh(),
       ]),
       child: ListView(
@@ -572,15 +574,25 @@ class _ConfirmedScheduleCard extends ConsumerWidget {
             const SizedBox(height: 14),
             // 출근·퇴근 인증 버튼은 같은 흰 박스로 둔다. 파란 카드 위에서 더
             // 밝게 보이도록 흰 테두리에 옅은 흰색을 채운다.
+            // 이미 출근 인증을 마쳤으면 출근 버튼은 연두색으로 바꾸고 비활성화한다.
             OutlinedButton(
-              onPressed: () =>
-                  _openAttendance(context, AttendanceStage.checkIn),
+              onPressed: schedule.isCheckedIn
+                  ? null
+                  : () => _openAttendance(context, AttendanceStage.checkIn),
               style: OutlinedButton.styleFrom(
                 foregroundColor: Colors.white,
                 backgroundColor: Colors.white.withValues(alpha: 0.18),
                 side: const BorderSide(color: Colors.white),
+                disabledForegroundColor: const Color(0xFF1B5E20),
+                disabledBackgroundColor: const Color(0xFFB7E4C7),
+              ).copyWith(
+                side: schedule.isCheckedIn
+                    ? const WidgetStatePropertyAll(
+                        BorderSide(color: Color(0xFFB7E4C7)),
+                      )
+                    : null,
               ),
-              child: const Text('출근 인증하기'),
+              child: Text(schedule.isCheckedIn ? '출근 완료' : '출근 인증하기'),
             ),
             const SizedBox(height: 8),
             OutlinedButton(

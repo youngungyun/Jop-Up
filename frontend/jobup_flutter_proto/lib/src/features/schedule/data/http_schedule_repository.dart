@@ -38,6 +38,9 @@ class HttpScheduleRepository implements ScheduleRepository {
             endAt: DateTime.parse(json['endAt'] as String),
             pay: (json['pay'] as num?)?.toInt() ?? 0,
             status: ScheduleStatus.confirmed,
+            attendanceStatus: ScheduleAttendance.fromName(
+              json['attendanceStatus'] as String?,
+            ),
           ),
         )
         .toList(growable: false);
