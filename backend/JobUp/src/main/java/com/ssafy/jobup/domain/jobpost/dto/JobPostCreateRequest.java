@@ -24,6 +24,8 @@ public record JobPostCreateRequest(
         LocalDateTime applicationDeadline,
         List<Long> workConditionIds,
         List<Long> requiredCertificationIds,
-        List<Long> preferredCertificationIds
+        List<Long> preferredCertificationIds,
+        // 신청 최소 신뢰 점수(0-100). 선택값이라 없으면 null(제한 없음).
+        Integer minTrustScore
 ) {
 }

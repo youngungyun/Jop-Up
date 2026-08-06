@@ -3,6 +3,7 @@ package com.ssafy.jobup.global.error;
 import com.ssafy.jobup.domain.address.exception.AddressSearchFailedException;
 import com.ssafy.jobup.domain.application.entity.IllegalApplicationStateException;
 import com.ssafy.jobup.domain.application.exception.ApplyNotAllowedException;
+import com.ssafy.jobup.domain.application.exception.ApplyRequirementNotMetException;
 import com.ssafy.jobup.domain.application.exception.OfferNotAcceptableException;
 import com.ssafy.jobup.domain.address.exception.InvalidAddressKeywordException;
 import com.ssafy.jobup.domain.ai.exception.AiServiceFailedException;
@@ -62,6 +63,14 @@ public class GlobalExceptionHandler {
     // 마감·취소된 공고에 신청 → 409
     @ExceptionHandler(ApplyNotAllowedException.class)
     public ResponseEntity<Map<String, String>> handleApplyNotAllowed(ApplyNotAllowedException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(Map.of("message", e.getMessage()));
+    }
+
+    // 신청 자격(필수 자격증·최소 신뢰 점수) 미충족 → 409
+    @ExceptionHandler(ApplyRequirementNotMetException.class)
+    public ResponseEntity<Map<String, String>> handleApplyRequirementNotMet(
+            ApplyRequirementNotMetException e) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(Map.of("message", e.getMessage()));
     }
