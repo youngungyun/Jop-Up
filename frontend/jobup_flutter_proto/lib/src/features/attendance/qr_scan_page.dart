@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../schedule/providers/schedule_providers.dart';
+import '../settlement/providers/settlement_providers.dart';
 import 'attendance_result_page.dart';
 import 'data/attendance_repository.dart';
 import 'models/attendance.dart';
@@ -111,6 +113,12 @@ class _QrScanPageState extends ConsumerState<QrScanPage> {
             scannedValue: scannedValue,
           );
       if (!mounted) return;
+      // 출근/퇴근 인증이 성공하면 일정·정산을 다시 불러온다. 돌아왔을 때 출근
+      // 버튼 상태(연두·비활성)와 완료/진행중 카드가 최신으로 반영되게 한다.
+      if (outcome == AttendanceScanOutcome.success) {
+        ref.invalidate(confirmedSchedulesProvider);
+        ref.invalidate(settlementSummaryProvider);
+      }
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) => AttendanceResultPage(
