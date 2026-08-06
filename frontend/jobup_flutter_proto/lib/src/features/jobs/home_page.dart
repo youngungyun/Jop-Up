@@ -21,8 +21,8 @@ class HomePage extends ConsumerWidget {
         ref.watch(selectedJobDistrictsProvider).isNotEmpty ||
         ref.watch(selectedJobConditionIdsProvider).isNotEmpty ||
         ref.watch(selectedJobCertificationIdsProvider).isNotEmpty ||
-        ref.watch(selectedJobTimeBucketProvider) != null ||
-        ref.watch(selectedJobDateProvider) != null;
+        ref.watch(selectedJobTimeBucketsProvider).isNotEmpty ||
+        ref.watch(selectedJobDatesProvider).isNotEmpty;
     // 지역 필터(클라이언트)까지 얹은 최종 목록을 본다.
     final jobsState = ref.watch(visibleJobListProvider);
 
@@ -111,8 +111,8 @@ class _JobFilterControls extends ConsumerWidget {
     final districts = ref.watch(selectedJobDistrictsProvider);
     final conditionIds = ref.watch(selectedJobConditionIdsProvider);
     final certificationIds = ref.watch(selectedJobCertificationIdsProvider);
-    final timeBucket = ref.watch(selectedJobTimeBucketProvider);
-    final date = ref.watch(selectedJobDateProvider);
+    final timeBuckets = ref.watch(selectedJobTimeBucketsProvider);
+    final dates = ref.watch(selectedJobDatesProvider);
     // 칩 이름은 카탈로그에서 찾는다. 아직 안 불러왔으면 시트를 열 때 채워지므로
     // 임시로 카테고리 이름을 보여준다.
     final conditionLabels = {
@@ -129,8 +129,8 @@ class _JobFilterControls extends ConsumerWidget {
         districts.length +
         conditionIds.length +
         certificationIds.length +
-        (timeBucket == null ? 0 : 1) +
-        (date == null ? 0 : 1);
+        timeBuckets.length +
+        dates.length;
 
     // 이 목록의 맨 위 위젯은 너비 제약이 없는(unbounded) 상태로 그려진다
     // (세로 ListView가 가로로는 무한 폭을 준다). OutlinedButton·TextButton 같은
@@ -181,22 +181,23 @@ class _JobFilterControls extends ConsumerWidget {
                     .toggle(id),
               ),
             ),
-          if (timeBucket != null)
+          for (final bucket in timeBuckets)
             Padding(
               padding: const EdgeInsets.only(left: 8),
               child: _ActiveFilterChip(
-                label: timeBucket.label,
-                onRemoved: () =>
-                    ref.read(selectedJobTimeBucketProvider.notifier).clear(),
+                label: bucket.label,
+                onRemoved: () => ref
+                    .read(selectedJobTimeBucketsProvider.notifier)
+                    .toggle(bucket),
               ),
             ),
-          if (date != null)
+          for (final date in dates)
             Padding(
               padding: const EdgeInsets.only(left: 8),
               child: _ActiveFilterChip(
                 label: '${date.month}월 ${date.day}일',
                 onRemoved: () =>
-                    ref.read(selectedJobDateProvider.notifier).clear(),
+                    ref.read(selectedJobDatesProvider.notifier).toggle(date),
               ),
             ),
           if (total > 0)
@@ -222,8 +223,8 @@ void _clearAllJobFilters(WidgetRef ref) {
   ref.read(selectedJobDistrictsProvider.notifier).clear();
   ref.read(selectedJobConditionIdsProvider.notifier).clear();
   ref.read(selectedJobCertificationIdsProvider.notifier).clear();
-  ref.read(selectedJobTimeBucketProvider.notifier).clear();
-  ref.read(selectedJobDateProvider.notifier).clear();
+  ref.read(selectedJobTimeBucketsProvider.notifier).clear();
+  ref.read(selectedJobDatesProvider.notifier).clear();
 }
 
 /// 지금 켜 둔 필터 키워드 하나. X를 누르면 그 조건만 뺀다.

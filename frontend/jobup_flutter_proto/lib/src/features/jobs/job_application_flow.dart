@@ -750,7 +750,14 @@ class _ApplicationConfirmation extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => Scaffold(
     appBar: AppBar(title: const Text('신청 전 확인')),
     body: Padding(
-      padding: const EdgeInsets.all(20),
+      // 하단 시스템 내비게이션 바(3버튼 등)에 '돌아가기'가 가리지 않도록
+      // 아래 여백에 시스템 영역만큼을 더한다.
+      padding: EdgeInsets.fromLTRB(
+        20,
+        20,
+        20,
+        20 + MediaQuery.viewPaddingOf(context).bottom,
+      ),
       child: Column(
         children: [
           // 시니어용으로 폰트를 키우면 작은 화면에서 세로가 넘칠 수 있어,
@@ -900,7 +907,14 @@ class _ApplicationResultPageState
           constraints: BoxConstraints(minHeight: constraints.maxHeight),
           child: IntrinsicHeight(
             child: Padding(
-              padding: const EdgeInsets.all(20),
+              // 하단 시스템 내비게이션 바에 '신청 취소하기'가 가리지 않도록
+              // 아래 여백에 시스템 영역만큼을 더한다.
+              padding: EdgeInsets.fromLTRB(
+                20,
+                20,
+                20,
+                20 + MediaQuery.viewPaddingOf(context).bottom,
+              ),
               child: Column(
                 children: [
                   const Spacer(),

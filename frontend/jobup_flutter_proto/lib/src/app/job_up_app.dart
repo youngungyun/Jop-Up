@@ -111,7 +111,11 @@ class JobUpApp extends ConsumerWidget {
         // 덧씌운다. 화면 위로 올리면 흰색, 내리면 강조색으로 물들어 헤더 색이
         // 오락가락한다. 파랑일 때는 티가 안 났지만 구인자 붉은색에서는 눈에
         // 띈다. 배경을 못 박고 틴트를 꺼서 어느 위치에서든 같게 둔다.
-        appBarTheme: AppBarTheme(
+        //
+        // dev의 `앱바스크롤틴트제거`(1d741a22)가 같은 문제를 고쳤다. 그쪽은
+        // 배경을 paper로 고정했지만 여기서는 역할색을 깔아야 해서, 틴트를 끄는
+        // 세 줄만 같게 두고 배경은 palette.accent로 유지한다.
+        appBarTheme: AppBarThemeData(
           // 역할색을 면으로 깐다. 화면에 들어선 순간 어느 쪽인지 읽힌다.
           backgroundColor: palette.accent,
           foregroundColor: Colors.white,

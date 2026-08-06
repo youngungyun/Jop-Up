@@ -84,6 +84,7 @@ class HttpJobRepository implements JobRepository {
       employerDisplayName: json['employerDisplayName'] as String? ?? '',
       employerVerified: json['employerVerified'] as bool? ?? false,
       employerId: (json['employerId'] as num?)?.toInt(),
+      workStartAt: start,
     );
   }
 
