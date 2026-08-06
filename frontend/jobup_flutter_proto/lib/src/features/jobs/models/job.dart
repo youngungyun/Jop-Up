@@ -70,8 +70,12 @@ class Job {
   /// 목업 등 시작 일시를 모르는 공고는 null이며, 그런 공고는 걸러내지 않는다.
   final DateTime? workStartAt;
 
-  String get remainingSlotsLabel => '$remainingSlots자리 남음';
-  String get recruitStatusLabel => '정원 $recruitCount명 · $remainingSlots자리 남음';
+  /// 자리가 다 차면 '0자리 남음' 대신 무엇을 할 수 있는지 알린다. 남은 수가
+  /// 0이라는 사실보다 지금도 대기로 신청할 수 있다는 게 먼저 읽혀야 한다.
+  String get remainingSlotsLabel =>
+      isWaitlistOnly ? '대기 신청 가능' : '$remainingSlots자리 남음';
+
+  String get recruitStatusLabel => '정원 $recruitCount명 · $remainingSlotsLabel';
   bool get isWaitlistOnly => remainingSlots <= 0;
   String get applicationButtonLabel => isWaitlistOnly ? '대기열 신청하기' : '일 신청하기';
 

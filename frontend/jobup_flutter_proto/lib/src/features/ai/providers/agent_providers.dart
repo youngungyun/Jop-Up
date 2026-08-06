@@ -119,7 +119,7 @@ class AgentConversationController extends Notifier<AgentConversationState> {
       state = state.copyWith(
         isSending: false,
         lastQuestion: state.lastQuestion,
-        errorMessage: 'AI 도우미와 연결하지 못했어요. 잠시 후 다시 시도해 주세요.',
+        errorMessage: '도우미와 연결하지 못했어요',
         retryableMessage: retryableMessage,
       );
     }
@@ -129,8 +129,9 @@ class AgentConversationController extends Notifier<AgentConversationState> {
     // 401은 ApiClient가 refresh를 시도하고, 그래도 실패하면 세션이 정리된다.
     401 => '로그인이 만료됐어요. 다시 로그인해 주세요.',
     // 요청 형식 오류는 프론트 버그다. 사용자에게는 재시도만 안내한다.
-    400 => '요청을 처리하지 못했어요. 다시 시도해 주세요.',
-    502 || 504 => '지금 AI 도우미가 응답하지 않아요. 잠시 후 다시 시도해 주세요.',
+    400 => '요청을 처리하지 못했어요',
+    // 502·504는 아래에 '다시 시도하기' 버튼이 뜨므로 문구로 또 안내하지 않는다.
+    502 || 504 => '도우미가 응답하지 않아요',
     _ => error.message,
   };
 }
