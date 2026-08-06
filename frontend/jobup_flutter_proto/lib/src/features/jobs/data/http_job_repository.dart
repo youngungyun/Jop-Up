@@ -81,6 +81,21 @@ class HttpJobRepository implements JobRepository {
       qualifications: (json['qualifications'] as List<Object?>? ?? const [])
           .map((item) => item.toString())
           .toList(growable: false),
+      // 신청 자격 판정용 요구 조건. 서버 `JobPostResponse`가 requiredCertifications
+      // (id·name)를 내려준다. minTrustScore는 백엔드에 아직 컬럼이 없어 보통
+      // 빠져 있으므로, 없으면 제한 없음(null)으로 둔다.
+      requiredCertifications:
+          (json['requiredCertifications'] as List<Object?>? ?? const [])
+              .whereType<Map<String, Object?>>()
+              .map(
+                (certification) => JobCertification(
+                  id: (certification['id'] as num?)?.toInt() ?? 0,
+                  name: certification['name'] as String? ?? '',
+                ),
+              )
+              .where((certification) => certification.id != 0)
+              .toList(growable: false),
+      minTrustScore: (json['minTrustScore'] as num?)?.toInt(),
       employerDisplayName: json['employerDisplayName'] as String? ?? '',
       employerVerified: json['employerVerified'] as bool? ?? false,
       employerId: (json['employerId'] as num?)?.toInt(),

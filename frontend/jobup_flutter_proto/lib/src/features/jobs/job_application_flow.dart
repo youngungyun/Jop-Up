@@ -14,6 +14,7 @@ import '../ai/providers/agent_providers.dart';
 import '../ai/providers/stt_providers.dart';
 import '../survey/models/employer_review_summary.dart';
 import '../survey/providers/employer_review_providers.dart';
+import 'job_eligibility.dart';
 import 'models/job.dart';
 import 'models/job_application.dart';
 import 'providers/job_application_providers.dart';
@@ -481,6 +482,9 @@ class _JobDetailContent extends ConsumerWidget {
         (applications) => applications.containsKey(job.id),
       ),
     );
+    // 내 자격증·신뢰 점수로 이 공고에 신청할 수 있는지. 목록 카드와 같은 규칙.
+    final eligibility = evaluateJobEligibility(ref, job);
+    final blockedByRequirement = !alreadyApplied && !eligibility.meets;
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
       child: Column(
@@ -550,15 +554,35 @@ class _JobDetailContent extends ConsumerWidget {
           if (job.employerId case final employerId?)
             _EmployerReviewSection(employerId: employerId),
           const SizedBox(height: 24),
+          // 신청 조건(자격증·신뢰 점수)을 못 갖췄으면 이유를 밝히고 버튼을 잠근다.
+          if (blockedByRequirement && eligibility.reason != null) ...[
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFDAD2),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Text(
+                '이 일자리는 신청 조건이 있어요\n${eligibility.reason!}',
+                style: const TextStyle(height: 1.5, fontWeight: FontWeight.w700),
+              ),
+            ),
+            const SizedBox(height: 14),
+          ],
           FilledButton(
-            onPressed: alreadyApplied
+            onPressed: (alreadyApplied || blockedByRequirement)
                 ? null
                 : () {
                     Navigator.pop(context);
                     showApplyConfirm(context, job);
                   },
             child: Text(
-              alreadyApplied ? '이미 신청한 공고예요' : job.applicationButtonLabel,
+              alreadyApplied
+                  ? '이미 신청한 공고예요'
+                  : blockedByRequirement
+                  ? '신청 조건 미충족'
+                  : job.applicationButtonLabel,
             ),
           ),
           const SizedBox(height: 8),
