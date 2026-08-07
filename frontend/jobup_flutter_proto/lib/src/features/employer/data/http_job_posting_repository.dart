@@ -126,6 +126,9 @@ class HttpJobPostingRepository implements JobPostingRepository {
       'sigungu': sigungu,
       'recruitCount': draft.capacity,
       'applicationDeadline': _toServerDateTime(draft.applicationDeadline),
+      // 필수 자격증·신뢰 점수 하한을 서버에 저장한다(선택 입력). 서버는 null이면 제한 없음.
+      'requiredCertificationIds': draft.requiredCertificationIds,
+      'minTrustScore': draft.minTrustScore,
     };
   }
 
@@ -155,8 +158,21 @@ class HttpJobPostingRepository implements JobPostingRepository {
       sigunguCode: json['sigunguCode'] as String?,
       sido: json['sido'] as String?,
       sigungu: json['sigungu'] as String?,
+      // 필수 자격증(이름 표시·수정 화면 복원용)과 신뢰 점수 하한.
+      requiredCertifications:
+          (json['requiredCertifications'] as List<Object?>? ?? const [])
+              .whereType<Map<String, Object?>>()
+              .map(
+                (item) => RequiredCertification(
+                  id: (item['id'] as num?)?.toInt() ?? 0,
+                  name: item['name'] as String? ?? '',
+                ),
+              )
+              .where((item) => item.id != 0)
+              .toList(growable: false),
+      minTrustScore: (json['minTrustScore'] as num?)?.toInt(),
       confirmedApplicants: const [],
-      // 명단은 아직 서버 API가 없지만, 확정 수는 서버 값으로 정확히 표시한다
+      // 명단은 별도 API(getConfirmedApplicants)로 불러온다. 확정 수만 서버 값으로 표시한다.
       confirmedCount: (json['filledCount'] as num?)?.toInt(),
     );
   }

@@ -5,8 +5,6 @@ import '../../core/network/api_client.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/common_widgets.dart';
 import '../attendance/employer_qr_display_page.dart';
-import '../survey/providers/worker_survey_providers.dart';
-import '../survey/worker_survey_sheet.dart';
 import 'job_posting_form_page.dart';
 import 'models/job_posting.dart';
 import 'providers/employer_job_posting_providers.dart';
@@ -106,8 +104,13 @@ class _DetailBody extends ConsumerWidget {
                 InfoRow('장소', posting.location),
                 InfoRow('급여', posting.payLabel),
                 InfoRow('정원', posting.capacityLabel),
-                if (posting.requiredQualification != null)
-                  InfoRow('자격 조건', posting.requiredQualification!),
+                if (posting.requiredCertifications.isNotEmpty)
+                  InfoRow(
+                    '필수 자격증',
+                    posting.requiredCertifications
+                        .map((c) => c.name)
+                        .join(', '),
+                  ),
                 if (posting.minTrustScore != null)
                   InfoRow('신뢰 점수 하한', '${posting.minTrustScore}점 이상'),
               ],
@@ -136,10 +139,7 @@ class _DetailBody extends ConsumerWidget {
                   : Column(
                       children: [
                         for (final applicant in applicants)
-                          _ConfirmedApplicantTile(
-                            postingId: posting.id,
-                            applicant: applicant,
-                          ),
+                          _ConfirmedApplicantTile(applicant: applicant),
                       ],
                     ),
               loading: () => const Padding(
@@ -229,56 +229,19 @@ class _DetailBody extends ConsumerWidget {
   }
 }
 
-class _ConfirmedApplicantTile extends ConsumerWidget {
-  const _ConfirmedApplicantTile({
-    required this.postingId,
-    required this.applicant,
-  });
+class _ConfirmedApplicantTile extends StatelessWidget {
+  const _ConfirmedApplicantTile({required this.applicant});
 
-  final String postingId;
   final ConfirmedApplicant applicant;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final surveyKey = (postingId: postingId, applicantId: applicant.id);
-    final submittedState = ref.watch(workerSurveySubmittedProvider(surveyKey));
-
-    return Card(
-      child: ListTile(
-        leading: const CircleAvatar(child: Icon(Icons.person_outline)),
-        title: Text(applicant.name),
-        subtitle: Text('확정 ${_formatConfirmedAt(applicant.confirmedAt)}'),
-        trailing: submittedState.when(
-          data: (submitted) => submitted
-              ? const Chip(
-                  label: Text('평가 완료'),
-                  avatar: Icon(Icons.check, size: 16),
-                )
-              : TextButton(
-                  onPressed: () async {
-                    final submitted = await showWorkerSurveySheet(
-                      context,
-                      postingId: postingId,
-                      applicantId: applicant.id,
-                      applicantName: applicant.name,
-                    );
-                    if (!context.mounted || !submitted) return;
-                    ref.invalidate(workerSurveySubmittedProvider(surveyKey));
-                    showAppSnackBar(context, '평가를 보냈어요.');
-                  },
-                  child: const Text('평가하기'),
-                ),
-          loading: () => const SizedBox(
-            width: 20,
-            height: 20,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-          error: (error, stackTrace) =>
-              const Icon(Icons.error_outline, color: muted),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Card(
+    child: ListTile(
+      leading: const CircleAvatar(child: Icon(Icons.person_outline)),
+      title: Text(applicant.name),
+      subtitle: Text('확정 ${_formatConfirmedAt(applicant.confirmedAt)}'),
+    ),
+  );
 }
 
 Future<bool> _confirmDialog(
