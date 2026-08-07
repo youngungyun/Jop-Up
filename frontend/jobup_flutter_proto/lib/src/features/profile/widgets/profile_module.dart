@@ -10,6 +10,7 @@ class ProfileModule extends StatelessWidget {
     required this.details,
     this.incomplete = false,
     this.spotlightKey,
+    this.onTap,
   });
 
   /// 카드에 한 번에 보여 줄 세부 항목 수.
@@ -35,6 +36,11 @@ class ProfileModule extends StatelessWidget {
   /// 위젯 바깥이 아니라 카드 자체에 붙인다. 아래쪽 여백까지 포함해서 재면
   /// 밝은 영역이 카드보다 아래로 처져 보인다.
   final GlobalKey? spotlightKey;
+
+  /// 카드를 눌렀을 때 곧장 고치러 보내는 항목에만 넘긴다(한 줄 소개).
+  ///
+  /// 넘기면 "모두 보기" 팝업 대신 이 동작이 우선한다.
+  final VoidCallback? onTap;
 
   bool get _hasHiddenDetails => details.length > _maxVisibleDetails;
 
@@ -132,9 +138,12 @@ class ProfileModule extends StatelessWidget {
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
-        // 카드는 상세 조회 전용이다. 고치기는 상단 편집 버튼으로만 들어간다.
+        // 카드는 기본적으로 상세 조회 전용이고, 고치기는 상단 편집 버튼으로
+        // 들어간다. [onTap]을 받은 항목만 눌러서 바로 고칠 수 있다.
         // 숨긴 항목이 없으면 팝업에 더 보여 줄 내용도 없으므로 누를 수 없게 둔다.
-        onTap: _hasHiddenDetails ? () => _showAllDetails(context) : null,
+        onTap:
+            onTap ??
+            (_hasHiddenDetails ? () => _showAllDetails(context) : null),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Row(

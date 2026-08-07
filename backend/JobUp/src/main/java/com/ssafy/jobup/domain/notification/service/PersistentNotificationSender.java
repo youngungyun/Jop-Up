@@ -60,6 +60,28 @@ public class PersistentNotificationSender implements NotificationSender {
         ));
     }
 
+    /** 순번 변동 대기자 전원에게 보내는 휘발성 갱신 신호 이벤트를 만든다 (저장·FCM 없음). */
+    @Override
+    public void notifyQueueChanged(List<Long> memberIds, Long jobPostId) {
+        publish(new NotificationDispatchEvent(
+                NotificationType.QUEUE_UPDATE,
+                memberIds,
+                jobPostId,
+                null
+        ));
+    }
+
+    /** 퇴근 완료 근무의 근로자·구인자를 수신자로 하는 상호 평가 설문 요청 이벤트를 만든다. */
+    @Override
+    public void notifySurveyRequest(List<Long> memberIds, Long jobPostId) {
+        publish(new NotificationDispatchEvent(
+                NotificationType.SURVEY_REQUEST,
+                memberIds,
+                jobPostId,
+                null
+        ));
+    }
+
     private void publish(NotificationDispatchEvent event) {
         try {
             eventPublisher.publishEvent(event);

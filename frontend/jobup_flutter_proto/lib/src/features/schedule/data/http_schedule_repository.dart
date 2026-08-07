@@ -30,11 +30,17 @@ class HttpScheduleRepository implements ScheduleRepository {
         .map(
           (json) => Schedule(
             id: '${json['applicationId']}',
+            jobPostId: json['jobPostId'] == null
+                ? null
+                : '${json['jobPostId']}',
             jobTitle: json['jobTitle'] as String? ?? '',
             startAt: DateTime.parse(json['startAt'] as String),
             endAt: DateTime.parse(json['endAt'] as String),
             pay: (json['pay'] as num?)?.toInt() ?? 0,
             status: ScheduleStatus.confirmed,
+            attendanceStatus: ScheduleAttendance.fromName(
+              json['attendanceStatus'] as String?,
+            ),
           ),
         )
         .toList(growable: false);

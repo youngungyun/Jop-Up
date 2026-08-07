@@ -13,6 +13,7 @@ import com.ssafy.jobup.domain.attendance.support.AttendanceFixtures;
 import com.ssafy.jobup.domain.jobpost.entity.JobPost;
 import com.ssafy.jobup.domain.member.entity.Member;
 import com.ssafy.jobup.domain.settlement.service.SettlementService;
+import com.ssafy.jobup.domain.survey.service.SurveyLifecycleService;
 import com.ssafy.jobup.domain.trust.service.TrustScoreService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -50,6 +51,9 @@ class AttendanceServiceTest {
     @Mock
     private TrustScoreService trustScoreService;
 
+    @Mock
+    private SurveyLifecycleService surveyLifecycleService;
+
     @InjectMocks
     private AttendanceService attendanceService;
 
@@ -72,6 +76,8 @@ class AttendanceServiceTest {
         verify(recordService).checkIn(WORKER_ID, JOB_POST_ID);
         verify(recordService, never()).checkOut(WORKER_ID, JOB_POST_ID);
         verify(settlementService, never()).settle(any());
+        // 출근에는 설문을 보내지 않는다.
+        verify(surveyLifecycleService, never()).requestSurvey(any(), any());
     }
 
     @Test
@@ -94,6 +100,8 @@ class AttendanceServiceTest {
         verify(recordService).checkOut(WORKER_ID, JOB_POST_ID);
         verify(recordService, never()).checkIn(WORKER_ID, JOB_POST_ID);
         verify(settlementService).settle(record);
+        // 퇴근 완료 즉시 상호 평가 설문을 발송한다(스케줄러 지연을 기다리지 않는다).
+        verify(surveyLifecycleService).requestSurvey(1L, NOW);
     }
 
     @Test
@@ -112,6 +120,8 @@ class AttendanceServiceTest {
 
         assertThat(response.status()).isEqualTo(AttendanceStatus.IN_PROGRESS);
         verify(settlementService, never()).settle(any());
+        // 퇴근 처리가 완료되지 않았으면 설문도 보내지 않는다.
+        verify(surveyLifecycleService, never()).requestSurvey(any(), any());
     }
 
     @Test

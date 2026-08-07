@@ -1,0 +1,10 @@
+fastapi
+uvicorn[standard]
+httpx
+pydantic-settings
+openai
+paddleocr
+pypdf
+python-multipart
+faster-whisper
+boto3

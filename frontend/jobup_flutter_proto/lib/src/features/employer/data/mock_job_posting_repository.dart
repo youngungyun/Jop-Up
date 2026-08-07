@@ -30,7 +30,6 @@ class MockJobPostingRepository implements JobPostingRepository {
       workStartAt: draft.workStartAt,
       workEndAt: draft.workEndAt,
       location: draft.location,
-      payType: draft.payType,
       payAmount: draft.payAmount,
       capacity: draft.capacity,
       status: JobPostingStatus.recruiting,
@@ -54,7 +53,6 @@ class MockJobPostingRepository implements JobPostingRepository {
       workStartAt: draft.workStartAt,
       workEndAt: draft.workEndAt,
       location: draft.location,
-      payType: draft.payType,
       payAmount: draft.payAmount,
       capacity: draft.capacity,
       status: current.status,
@@ -70,6 +68,16 @@ class MockJobPostingRepository implements JobPostingRepository {
     );
     _postings[index] = updated;
     return updated;
+  }
+
+  @override
+  Future<List<ConfirmedApplicant>> getConfirmedApplicants(
+    String jobPostingId,
+  ) async {
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    final index = _postings.indexWhere((posting) => posting.id == jobPostingId);
+    if (index == -1) return const [];
+    return List.unmodifiable(_postings[index].confirmedApplicants);
   }
 
   @override

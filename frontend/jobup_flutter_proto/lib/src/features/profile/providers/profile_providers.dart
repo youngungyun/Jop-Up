@@ -16,7 +16,7 @@ final profileRepositoryProvider = Provider<ProfileRepository>((ref) {
   final session = ref.watch(authSessionProvider);
   return HttpProfileRepository(
     apiClient: ref.watch(apiClientProvider),
-    initialProfile: Profile(name: session.name ?? '', phoneNumber: ''),
+    initialProfile: Profile(name: session.name ?? ''),
   );
 }, name: 'profileRepositoryProvider');
 

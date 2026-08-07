@@ -10,6 +10,7 @@ import com.ssafy.jobup.domain.attendance.exception.AttendanceNotCheckedInExcepti
 import com.ssafy.jobup.domain.attendance.record.entity.AttendanceStatus;
 import com.ssafy.jobup.domain.attendance.record.service.AttendanceRecordService;
 import com.ssafy.jobup.domain.settlement.service.SettlementService;
+import com.ssafy.jobup.domain.survey.service.SurveyLifecycleService;
 import com.ssafy.jobup.domain.trust.service.TrustScoreService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -27,6 +28,7 @@ public class AttendanceService {
     private final AttendanceRecordService recordService;
     private final SettlementService settlementService;
     private final TrustScoreService trustScoreService;
+    private final SurveyLifecycleService surveyLifecycleService;
 
     /**
      * 출퇴근 처리
@@ -57,6 +59,9 @@ public class AttendanceService {
             if (settlementService.settle(record)) {
                 trustScoreService.addTrustScore(workerId);
             }
+            // 상호 평가 설문도 퇴근 즉시 발송한다(기존엔 스케줄러가 약 5분 뒤 발송).
+            // requestSurvey는 멱등이고 알림은 커밋 후 발송돼, 스케줄러가 남아 있어도 중복되지 않는다.
+            surveyLifecycleService.requestSurvey(record.getId(), record.getCheckOutAt());
         }
 
         return new AttendanceResultResponse(

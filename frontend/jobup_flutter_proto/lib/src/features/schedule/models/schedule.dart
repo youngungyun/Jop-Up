@@ -16,6 +16,22 @@ enum ScheduleStatus {
   final String label;
 }
 
+/// 근무별 출퇴근 진행 상태. 백엔드 `AttendanceStatus`와 값을 맞춘다.
+/// 출근 인증 버튼의 활성/색상을 정하는 데 쓴다. 기록이 없으면 [notStarted].
+enum ScheduleAttendance {
+  notStarted,
+  inProgress,
+  completed,
+  noShow;
+
+  static ScheduleAttendance fromName(String? name) => switch (name) {
+    'IN_PROGRESS' => ScheduleAttendance.inProgress,
+    'COMPLETED' => ScheduleAttendance.completed,
+    'NO_SHOW' => ScheduleAttendance.noShow,
+    _ => ScheduleAttendance.notStarted,
+  };
+}
+
 class Schedule {
   const Schedule({
     required this.id,
@@ -24,12 +40,19 @@ class Schedule {
     required this.endAt,
     required this.pay,
     required this.status,
+    this.jobPostId,
     this.travelLabel,
     this.payoutLabel,
     this.workHoursLabel,
+    this.attendanceStatus = ScheduleAttendance.notStarted,
   });
 
   final String id;
+
+  /// 이 일정이 어느 공고(job_post)인지. 목록·상세의 '이미 신청함' 판정에 쓴다.
+  /// 정산에서 온 지난 근무 등 공고 매칭이 없는 항목은 null.
+  final String? jobPostId;
+
   final String jobTitle;
   final DateTime startAt;
   final DateTime endAt;
@@ -51,6 +74,12 @@ class Schedule {
   /// [startAt]과 [endAt]이 같고, 대신 이 문구로 근무 시간을 보여준다.
   final String? workHoursLabel;
 
+  /// 이 근무의 출퇴근 진행 상태. 확정 카드의 출근 인증 버튼 상태를 정한다.
+  final ScheduleAttendance attendanceStatus;
+
+  /// 이미 출근 인증을 마쳤는지(진행중). 출근 버튼을 연두색·비활성으로 바꾼다.
+  bool get isCheckedIn => attendanceStatus == ScheduleAttendance.inProgress;
+
   /// 달력 칸을 고르는 기준이 되는 날짜(시각은 버린다).
   DateTime get day => DateTime(startAt.year, startAt.month, startAt.day);
 
@@ -67,6 +96,7 @@ class Schedule {
 
   factory Schedule.fromJson(Map<String, Object?> json) => Schedule(
     id: '${json['id']}',
+    jobPostId: json['jobPostId'] == null ? null : '${json['jobPostId']}',
     jobTitle: json['jobTitle'] as String? ?? '',
     startAt: DateTime.parse(json['startAt'] as String),
     endAt: DateTime.parse(json['endAt'] as String),

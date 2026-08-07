@@ -51,13 +51,18 @@ public class WorkerSurvey extends BaseEntity {
         this.wasFriendly = wasFriendly;
     }
 
-    public static WorkerSurvey skip(AttendanceRecord attendanceRecord) {
+    /**
+     * 응답을 직접 남기지 않은 설문(사용자가 건너뛰거나 유효기간 내 미응답)을 최고점으로 채운다.
+     * 모든 문항을 긍정(예)으로 두고 {@code skipped=true}로 표시해, 직접 응답과 구분하면서도
+     * 집계상 최고점으로 반영되게 한다.
+     */
+    public static WorkerSurvey autoMax(AttendanceRecord attendanceRecord) {
         return WorkerSurvey.builder()
                 .attendanceRecord(attendanceRecord)
                 .skipped(true)
-                .jobMatchedPosting(null)
-                .finishedOnTime(null)
-                .wasFriendly(null)
+                .jobMatchedPosting(true)
+                .finishedOnTime(true)
+                .wasFriendly(true)
                 .build();
     }
 

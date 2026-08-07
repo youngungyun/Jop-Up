@@ -28,26 +28,26 @@ class CertificationCatalogServiceTest {
     private CertificationCatalogService certificationCatalogService;
 
     @Test
-    @DisplayName("getCertificationList - 전체 자격증 목록을 응답으로 변환한다")
-    void getCertificationList_returnsAllCertifications() {
-        Certification info = createCertification(1L, "정보처리기사");
+    @DisplayName("getCertificationList - 전체 자격증 목록을 이름 오름차순으로 응답한다")
+    void getCertificationList_returnsAllCertificationsOrderedByName() {
         Certification toeic = createCertification(2L, "TOEIC");
-        given(certificationRepository.findAll()).willReturn(List.of(info, toeic));
+        Certification info = createCertification(1L, "정보처리기사");
+        given(certificationRepository.findAllByOrderByNameAsc()).willReturn(List.of(toeic, info));
 
         List<CertificationCatalogResponse> result = certificationCatalogService.getCertificationList();
 
         assertThat(result)
                 .extracting(CertificationCatalogResponse::id, CertificationCatalogResponse::name)
                 .containsExactly(
-                        tuple(1L, "정보처리기사"),
-                        tuple(2L, "TOEIC")
+                        tuple(2L, "TOEIC"),
+                        tuple(1L, "정보처리기사")
                 );
     }
 
     @Test
     @DisplayName("getCertificationList - 자격증이 없으면 빈 목록을 응답한다")
     void getCertificationList_returnsEmptyListWhenNoCertifications() {
-        given(certificationRepository.findAll()).willReturn(Collections.emptyList());
+        given(certificationRepository.findAllByOrderByNameAsc()).willReturn(Collections.emptyList());
 
         List<CertificationCatalogResponse> result = certificationCatalogService.getCertificationList();
 

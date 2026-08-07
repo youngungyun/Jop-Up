@@ -16,15 +16,6 @@ enum JobPostingStatus {
   bool get isCancelable => this != JobPostingStatus.canceled;
 }
 
-enum PayType {
-  hourly('시급'),
-  fixed('총 지급액');
-
-  const PayType(this.label);
-
-  final String label;
-}
-
 class ConfirmedApplicant {
   const ConfirmedApplicant({
     required this.id,
@@ -49,10 +40,10 @@ class JobPostingDraft {
     required this.workEndAt,
     required this.applicationDeadline,
     required this.location,
-    required this.payType,
     required this.payAmount,
     required this.capacity,
     this.requiredQualification,
+    this.requiredCertificationIds = const [],
     this.minTrustScore,
     this.zipCode,
     this.bcode,
@@ -71,10 +62,17 @@ class JobPostingDraft {
   final DateTime applicationDeadline;
 
   final String location;
-  final PayType payType;
+
+  /// 1명이 근무를 모두 마쳤을 때 받는 총 지급액(원). 서버 `pay`와 같은 의미이고
+  /// 퇴근 정산이 이 값을 그대로 지급하므로, 시급 같은 다른 단위가 들어오면 안 된다.
   final int payAmount;
+
   final int capacity;
   final String? requiredQualification;
+
+  /// 공고가 요구하는 자격증 ID들. 등록/수정 시 서버로 보낸다(빈 목록이면 제한 없음).
+  final List<int> requiredCertificationIds;
+
   final int? minTrustScore;
 
   /// 주소 검색 결과에서 선택한 행정구역 정보. 공고 등록 API는 지역 기반
@@ -95,7 +93,6 @@ class JobPosting {
     required this.workStartAt,
     required this.workEndAt,
     required this.location,
-    required this.payType,
     required this.payAmount,
     required this.capacity,
     required this.status,
@@ -107,6 +104,7 @@ class JobPosting {
     this.sido,
     this.sigungu,
     this.requiredQualification,
+    this.requiredCertifications = const [],
     this.minTrustScore,
     this.confirmedApplicants = const [],
     this._confirmedCount,
@@ -118,8 +116,10 @@ class JobPosting {
   final DateTime workStartAt;
   final DateTime workEndAt;
   final String location;
-  final PayType payType;
+
+  /// 1명이 근무를 모두 마쳤을 때 받는 총 지급액(원). 서버 `pay`와 같은 의미다.
   final int payAmount;
+
   final int capacity;
   final JobPostingStatus status;
   final DateTime? applicationDeadline;
@@ -130,6 +130,11 @@ class JobPosting {
   final String? sido;
   final String? sigungu;
   final String? requiredQualification;
+
+  /// 공고가 요구하는 필수 자격증(이름 표시·수정 화면 선택 복원용). 서버 응답의
+  /// requiredCertifications(id·name)에서 채운다.
+  final List<RequiredCertification> requiredCertifications;
+
   final int? minTrustScore;
   final List<ConfirmedApplicant> confirmedApplicants;
 
@@ -138,7 +143,7 @@ class JobPosting {
 
   int get confirmedCount => _confirmedCount ?? confirmedApplicants.length;
 
-  String get payLabel => '${payType.label} ${_withComma(payAmount)}원';
+  String get payLabel => '총 지급액 ${_withComma(payAmount)}원';
 
   String get capacityLabel => '$confirmedCount / $capacity명 확정';
 
@@ -162,7 +167,6 @@ class JobPosting {
     workStartAt: workStartAt,
     workEndAt: workEndAt,
     location: location,
-    payType: payType,
     payAmount: payAmount,
     capacity: capacity,
     status: status ?? this.status,
@@ -174,10 +178,19 @@ class JobPosting {
     sido: sido,
     sigungu: sigungu,
     requiredQualification: requiredQualification,
+    requiredCertifications: requiredCertifications,
     minTrustScore: minTrustScore,
     confirmedApplicants: confirmedApplicants ?? this.confirmedApplicants,
     confirmedCount: _confirmedCount,
   );
+}
+
+/// 공고가 요구하는 자격증 한 건(id·이름). 서버 requiredCertifications와 맞춘다.
+class RequiredCertification {
+  const RequiredCertification({required this.id, required this.name});
+
+  final int id;
+  final String name;
 }
 
 String _withComma(int value) => value.toString().replaceAllMapped(

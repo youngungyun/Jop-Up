@@ -2,6 +2,7 @@ package com.ssafy.jobup.domain.application.controller;
 
 import com.ssafy.jobup.domain.application.dto.ApplicationCreateRequest;
 import com.ssafy.jobup.domain.application.dto.ApplicationResponse;
+import com.ssafy.jobup.domain.application.dto.ConfirmedApplicantResponse;
 import com.ssafy.jobup.domain.application.dto.ScheduleItemResponse;
 import com.ssafy.jobup.domain.application.dto.WaitlistItemResponse;
 import com.ssafy.jobup.domain.application.service.ApplicationService;
@@ -62,5 +63,11 @@ public class ApplicationController {
     @GetMapping("/schedules")
     public List<ScheduleItemResponse> schedules(@RequestParam Long memberId) {
         return applicationService.getMySchedules(memberId);
+    }
+
+    // 공고의 확정 근로자 명단 (구인자 상세 화면). jobPostId는 JWT 전 임시 파라미터.
+    @GetMapping("/confirmed")
+    public List<ConfirmedApplicantResponse> confirmedApplicants(@RequestParam Long jobPostId) {
+        return applicationService.getConfirmedApplicants(jobPostId);
     }
 }

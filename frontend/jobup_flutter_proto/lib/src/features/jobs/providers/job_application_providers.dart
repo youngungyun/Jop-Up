@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/app_providers.dart';
@@ -81,16 +80,6 @@ class JobApplicationController extends AsyncNotifier<JobApplicationOutcome?> {
   }
 
   Future<void> retry() => _runLastRequest();
-
-  void debugPreview(JobApplicationOutcome outcome) {
-    if (!kDebugMode) return;
-    state = AsyncData(outcome);
-  }
-
-  void debugPreviewError() {
-    if (!kDebugMode) return;
-    state = AsyncError(StateError('개발용 신청 오류 미리보기'), StackTrace.current);
-  }
 
   void reset() {
     _activeJobId = null;

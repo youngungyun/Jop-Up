@@ -54,7 +54,6 @@ class _ProfileEditPageState extends ConsumerState<ProfileEditPage> {
             return _EditForm(
               formKey: _formKey,
               nameController: _nameController,
-              phoneNumber: profile.phoneNumber,
               onSubmit: _submit,
             );
           },
@@ -82,13 +81,11 @@ class _EditForm extends ConsumerWidget {
   const _EditForm({
     required this.formKey,
     required this.nameController,
-    required this.phoneNumber,
     required this.onSubmit,
   });
 
   final GlobalKey<FormState> formKey;
   final TextEditingController nameController;
-  final String phoneNumber;
   final VoidCallback onSubmit;
 
   @override
@@ -113,20 +110,6 @@ class _EditForm extends ConsumerWidget {
                     textInputAction: TextInputAction.next,
                     autovalidateMode: AutovalidateMode.onUserInteraction,
                     validator: _validateName,
-                  ),
-                  const SizedBox(height: 16),
-                  // 연락처는 계정을 식별하는 값이라 앱에서 바꿀 수 없다.
-                  // 값은 확인할 수 있게 읽기 전용으로 보여 준다.
-                  TextFormField(
-                    key: const Key('profile-phone-readonly'),
-                    initialValue: phoneNumber,
-                    readOnly: true,
-                    enabled: false,
-                    decoration: const InputDecoration(
-                      labelText: '연락처',
-                      helperText: '연락처는 바꿀 수 없어요',
-                      suffixIcon: Icon(Icons.lock_outline),
-                    ),
                   ),
                   const SizedBox(height: 28),
                   Text(

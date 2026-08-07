@@ -40,6 +40,7 @@ void main() {
       sseClient: sseClient,
       onRefresh: () async => throw StateError('일시적인 목록 조회 실패'),
       onNotification: (_) {},
+      onQueueUpdate: (_) {},
       onNotificationOpened: () {},
     );
     addTearDown(runtime.dispose);
@@ -57,6 +58,7 @@ void main() {
       sseClient: sseClient,
       onRefresh: () async {},
       onNotification: (_) {},
+      onQueueUpdate: (_) {},
       onNotificationOpened: () {},
     );
 
@@ -77,7 +79,10 @@ class _FakeSseClient extends NotificationSseClient {
   bool cursorReset = false;
 
   @override
-  void start(NotificationEventHandler onNotification) {
+  void start(
+    NotificationEventHandler onNotification, {
+    QueueUpdateHandler? onQueueUpdate,
+  }) {
     started = true;
   }
 

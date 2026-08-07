@@ -14,9 +14,14 @@ pipeline {
     }
 
     // 트리거는 Jenkins 잡 설정(UI)에서 관리 — GitLab webhook + secret token
+    // Push Hook은 CI 검증·빌드에서 제외한다. dev push의 CD 호출은 post 블록에서 별도로 처리한다.
     stages {
 
         stage('Verify') {
+            when {
+                beforeAgent true
+                expression { env.gitlabActionType != 'PUSH' }
+            }
             parallel {
 
                 // ───────── backend-test (Spring Boot + MySQL) ─────────
@@ -168,6 +173,10 @@ pipeline {
         }
 
         stage('Build') {
+            when {
+                beforeAgent true
+                expression { env.gitlabActionType != 'PUSH' }
+            }
             parallel {
 
                 // ───────── backend-build (bootJar) ─────────
@@ -232,6 +241,30 @@ pipeline {
                         success {
                             archiveArtifacts artifacts: 'frontend/jobup_flutter_proto/build/app/outputs/flutter-apk/app-debug.apk'
                         }
+                    }
+                }
+
+                stage('AI Agent Image Build') {
+                    when {
+                        beforeAgent true
+                        anyOf {
+                            changeset 'AI/app/agent*.py'
+                            changeset 'AI/app/config.py'
+                            changeset 'AI/app/schemas.py'
+                            changeset 'AI/Dockerfile.agent'
+                            changeset 'AI/requirements.agent.txt'
+                            changeset 'Jenkinsfile'
+                            expression { currentBuild.changeSets.isEmpty() }
+                        }
+                    }
+                    agent any
+                    steps {
+                        sh '''
+                            docker build --pull \
+                              -f AI/Dockerfile.agent \
+                              -t jobup-ai-agent:ci \
+                              AI
+                        '''
                     }
                 }
             }

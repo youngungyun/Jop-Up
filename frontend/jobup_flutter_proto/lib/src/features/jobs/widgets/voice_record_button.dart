@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../../shared/widgets/common_widgets.dart';
+
 const voiceListeningWaveKey = ValueKey<String>('voice-listening-wave');
 
 /// 파형 막대 개수. 오른쪽 끝이 방금 들어온 소리다.
@@ -97,6 +99,7 @@ class _VoiceRecordButtonState extends State<VoiceRecordButton> {
     return Semantics(
       button: true,
       label: isProcessing
+          // 화면 낭독기에는 줄바꿈 걱정이 없으므로 뜻이 분명한 문장을 준다.
           ? '음성을 글로 바꾸는 중'
           : isListening
           ? '음성 듣기 중지'
@@ -110,19 +113,22 @@ class _VoiceRecordButtonState extends State<VoiceRecordButton> {
         child: AnimatedSwitcher(
           duration: const Duration(milliseconds: 180),
           child: isProcessing
-              ? const Row(
-                  key: ValueKey<String>('voice-record-processing'),
+              ? Row(
+                  key: const ValueKey<String>('voice-record-processing'),
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    SizedBox.square(
+                    const SizedBox.square(
                       dimension: 22,
                       child: CircularProgressIndicator(
                         strokeWidth: 2.5,
                         color: Colors.white,
                       ),
                     ),
-                    SizedBox(width: 12),
-                    Flexible(child: Text('음성을 글로 바꾸고 있어요…')),
+                    const SizedBox(width: 12),
+                    // 돌아가는 표시가 이미 "처리 중"을 말하므로 글자는 짧게
+                    // 둔다. 글자 배율 상한(1.8배)에서는 그래도 두 줄이 되는데,
+                    // 그때 '있어 / 요…'로 잘리지 않게 낱말을 묶어 둔다.
+                    Flexible(child: Text(keepWordsWhole('글로 옮기고 있어요…'))),
                   ],
                 )
               : isListening

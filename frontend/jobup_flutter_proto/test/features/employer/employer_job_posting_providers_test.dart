@@ -184,7 +184,6 @@ JobPostingDraft _draft() => JobPostingDraft(
   workEndAt: DateTime(2026, 8, 1, 14, 0),
   applicationDeadline: DateTime(2026, 7, 31, 18, 0),
   location: '테스트 장소',
-  payType: PayType.hourly,
   payAmount: 15000,
   capacity: 2,
 );
@@ -214,6 +213,10 @@ class _FlakyRepository implements JobPostingRepository {
   @override
   Future<JobPosting> cancelJobPosting(String id) =>
       _delegate.cancelJobPosting(id);
+
+  @override
+  Future<List<ConfirmedApplicant>> getConfirmedApplicants(String jobPostingId) =>
+      _delegate.getConfirmedApplicants(jobPostingId);
 }
 
 class _RecordingRepository implements JobPostingRepository {
@@ -247,6 +250,10 @@ class _RecordingRepository implements JobPostingRepository {
     cancelCalls.add(id);
     return _delegate.cancelJobPosting(id);
   }
+
+  @override
+  Future<List<ConfirmedApplicant>> getConfirmedApplicants(String jobPostingId) =>
+      _delegate.getConfirmedApplicants(jobPostingId);
 }
 
 class _SlowCloseRepository implements JobPostingRepository {
@@ -276,6 +283,10 @@ class _SlowCloseRepository implements JobPostingRepository {
   @override
   Future<JobPosting> cancelJobPosting(String id) =>
       _delegate.cancelJobPosting(id);
+
+  @override
+  Future<List<ConfirmedApplicant>> getConfirmedApplicants(String jobPostingId) =>
+      _delegate.getConfirmedApplicants(jobPostingId);
 
   void releasePendingClose() => _gate?.complete();
 }

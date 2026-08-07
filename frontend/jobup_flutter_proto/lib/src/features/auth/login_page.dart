@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/app_frame.dart';
@@ -88,15 +87,11 @@ class _LoginPageState extends ConsumerState<LoginPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const SizedBox(height: 24),
-                Container(
-                  width: 56,
-                  height: 56,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE6F1FB),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: const Icon(Icons.work_outline, color: blue, size: 28),
+                Image.asset(
+                  'assets/images/jobup_mark.png',
+                  width: 80,
+                  height: 80,
+                  excludeFromSemantics: true,
                 ),
                 const SizedBox(height: 14),
                 Text(
@@ -122,9 +117,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                 ],
                 _OAuthButton(
                   label: '카카오로 로그인',
-                  icon: Icons.chat_bubble_outline,
                   color: const Color(0xFFFEE500),
-                  foreground: const Color(0xFF191919),
+                  foreground: const Color(0xD9000000),
                   onPressed: () => ref
                       .read(authSessionProvider.notifier)
                       .beginLogin(AuthProvider.kakao, _role),
@@ -132,8 +126,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                 const SizedBox(height: 10),
                 _OAuthButton(
                   label: '네이버로 로그인',
-                  icon: Icons.account_circle_outlined,
-                  color: const Color(0xFF03C75A),
+                  color: const Color(0xFF03A94D),
                   foreground: Colors.white,
                   onPressed: () => ref
                       .read(authSessionProvider.notifier)
@@ -145,29 +138,56 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                       ref.read(authSessionProvider.notifier).openSignUp(),
                   child: const Text('회원가입'),
                 ),
+                // 개발용 로그인은 소셜 인증을 건너뛰고 서버가 심어 둔 계정으로
+                // 바로 들어간다. 디버그 빌드에서는 늘 보이고, 릴리스 빌드에서는
+                // ENABLE_DEV_LOGIN=true 로 빌드했을 때만 보인다.
+                if (ref.watch(
+                  appConfigProvider.select((config) => config.enableDevLogin),
+                )) ...[
+                  const SizedBox(height: 20),
+                  const Divider(),
+                  const SizedBox(height: 8),
+                  Text(
+                    '개발용 바로 로그인',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '카카오·네이버 없이 서버의 개발 계정으로 들어가요.',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          key: const Key('dev-login-worker'),
+                          onPressed: () => ref
+                              .read(authSessionProvider.notifier)
+                              .beginDevLogin(UserRole.worker),
+                          child: const Text('구직자'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton(
+                          key: const Key('dev-login-employer'),
+                          onPressed: () => ref
+                              .read(authSessionProvider.notifier)
+                              .beginDevLogin(UserRole.employer),
+                          child: const Text('구인자'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 16),
                 Text(
                   '로그인하면 이용약관에 동의합니다.',
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.bodySmall,
-                ),
-                const SizedBox(height: 24),
-                TextButton(
-                  onPressed: () => ref
-                      .read(authSessionProvider.notifier)
-                      .simulateLoginFailure(),
-                  child: const Text(
-                    '🛠 테스트: 로그인 실패 화면 보기',
-                    style: TextStyle(color: Colors.grey),
-                  ),
-                ),
-                TextButton(
-                  onPressed: () =>
-                      Navigator.pushNamed(context, '/access-denied'),
-                  child: const Text(
-                    '🛠 테스트: 접근 제한 화면 보기',
-                    style: TextStyle(color: Colors.grey),
-                  ),
                 ),
               ],
             ),
@@ -202,50 +222,54 @@ class _SignUpPageState extends ConsumerState<SignUpPage> {
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 520),
-          child: ListView(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
-            children: [
-              Text(
-                '간편하게 시작하세요',
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                '처음 한 번만 역할과 필수 정보를 등록해요.',
-                style: Theme.of(context).textTheme.bodyMedium,
-              ),
-              const SizedBox(height: 32),
-              _RoleSegmentedButton(
-                role: _role,
-                onChanged: (role) => setState(() => _role = role),
-              ),
-              const SizedBox(height: 16),
-              _OAuthButton(
-                label: '카카오로 회원가입',
-                icon: Icons.chat_bubble_outline,
-                color: const Color(0xFFFEE500),
-                foreground: const Color(0xFF191919),
-                onPressed: () => ref
-                    .read(authSessionProvider.notifier)
-                    .beginSignUp(AuthProvider.kakao, _role),
-              ),
-              const SizedBox(height: 10),
-              _OAuthButton(
-                label: '네이버로 회원가입',
-                icon: Icons.account_circle_outlined,
-                color: const Color(0xFF03C75A),
-                foreground: Colors.white,
-                onPressed: () => ref
-                    .read(authSessionProvider.notifier)
-                    .beginSignUp(AuthProvider.naver, _role),
-              ),
-              const SizedBox(height: 20),
-              Text(
-                '회원가입을 진행하면 서비스 이용약관과 개인정보 처리방침에 동의하게 됩니다.',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  '간편하게 시작하세요',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  '처음 한 번만 역할과 필수 정보를 등록해요.',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+                const SizedBox(height: 12),
+                _RoleSegmentedButton(
+                  role: _role,
+                  onChanged: (role) => setState(() => _role = role),
+                ),
+                const SizedBox(height: 12),
+                _OAuthButton(
+                  label: '카카오로 회원가입',
+                  color: const Color(0xFFFEE500),
+                  foreground: const Color(0xD9000000),
+                  onPressed: () => ref
+                      .read(authSessionProvider.notifier)
+                      .beginSignUp(AuthProvider.kakao, _role),
+                ),
+                const SizedBox(height: 10),
+                _OAuthButton(
+                  label: '네이버로 회원가입',
+                  color: const Color(0xFF03A94D),
+                  foreground: Colors.white,
+                  onPressed: () => ref
+                      .read(authSessionProvider.notifier)
+                      .beginSignUp(AuthProvider.naver, _role),
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  '회원가입을 진행하면 서비스 이용약관과 개인정보 처리방침에 동의하게 됩니다.',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 68),
+              ],
+            ),
           ),
         ),
       ),
@@ -262,8 +286,8 @@ class _RoleSegmentedButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SegmentedButton<UserRole>(
     segments: const [
-      ButtonSegment(value: UserRole.worker, label: Text('구직자')),
-      ButtonSegment(value: UserRole.employer, label: Text('구인자')),
+      ButtonSegment(value: UserRole.worker, label: Text('일 구해요')),
+      ButtonSegment(value: UserRole.employer, label: Text('사람 구해요')),
     ],
     selected: {role},
     onSelectionChanged: (selection) => onChanged(selection.single),
@@ -284,8 +308,8 @@ class _RoleSelectionPageState extends ConsumerState<RoleSelectionPage> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       leading: IconButton(
-        tooltip: '회원가입으로 돌아가기',
-        onPressed: () => ref.read(authSessionProvider.notifier).openSignUp(),
+        tooltip: '로그인으로 돌아가기',
+        onPressed: () => ref.read(authSessionProvider.notifier).backToLogin(),
         icon: const Icon(Icons.arrow_back),
       ),
       title: const Text('어떻게 이용하시겠어요?'),
@@ -401,12 +425,10 @@ class RecruiterSignUpPage extends ConsumerStatefulWidget {
 class _RecruiterSignUpPageState extends ConsumerState<RecruiterSignUpPage> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
-  final _businessNumberController = TextEditingController();
 
   @override
   void dispose() {
     _nameController.dispose();
-    _businessNumberController.dispose();
     super.dispose();
   }
 
@@ -429,34 +451,6 @@ class _RecruiterSignUpPageState extends ConsumerState<RecruiterSignUpPage> {
               emptyMessage: '성명을 입력해 주세요.',
               invalidMessage: '성명 형식에 맞지 않습니다.',
             ),
-          ),
-          const SizedBox(height: 16),
-          ExpansionTile(
-            tilePadding: EdgeInsets.zero,
-            title: const Text('사업자 정보 (선택)'),
-            subtitle: const Text('입력하지 않아도 가입할 수 있어요.'),
-            children: [
-              TextField(decoration: _signUpFieldDecoration(label: '상호')),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _businessNumberController,
-                decoration: _signUpFieldDecoration(
-                  label: '사업자등록번호',
-                  helperText: '숫자 10자리',
-                ),
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                autovalidateMode: AutovalidateMode.onUserInteraction,
-                validator: (value) {
-                  if (value == null || value.isEmpty) return null;
-                  return value.length == 10 ? null : '사업자등록번호 형식에 맞지 않습니다.';
-                },
-              ),
-              const SizedBox(height: 12),
-              TextField(decoration: _signUpFieldDecoration(label: '대표자명')),
-              const SizedBox(height: 12),
-              TextField(decoration: _signUpFieldDecoration(label: '사업장 주소')),
-            ],
           ),
           const SizedBox(height: 28),
           FilledButton(
@@ -610,21 +604,18 @@ class _RoleCard extends StatelessWidget {
 class _OAuthButton extends StatelessWidget {
   const _OAuthButton({
     required this.label,
-    required this.icon,
     required this.color,
     required this.foreground,
     required this.onPressed,
   });
 
   final String label;
-  final IconData icon;
   final Color color, foreground;
   final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) => FilledButton.icon(
     onPressed: onPressed,
-    icon: Icon(icon),
     label: Text(label),
     style: FilledButton.styleFrom(
       backgroundColor: color,

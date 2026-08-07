@@ -13,6 +13,7 @@ CloudFront.
 - ECR repository `jobup-backend`
 - private, encrypted, versioned S3 storage for signed Android APKs
 - CloudFront distribution with Origin Access Control for public HTTPS downloads
+  and a non-caching `api/*` behavior that proxies the backend through HTTPS
 - ECS cluster `jobup-dev` and Fargate service `jobup-backend`
 - internet-facing ALB and target group
 - CloudWatch Logs log group
@@ -101,6 +102,54 @@ The response must be `200` with
 `Content-Type: application/vnd.android.package-archive`. A direct S3 object URL
 must remain inaccessible.
 
+## Local GPU AI worker
+
+AI infrastructure is intentionally isolated in the `jobup-dev-ai` stack so an
+AI rollout cannot create or replace unrelated ECS or mobile resources.
+`ai-local-worker.yml` creates a private one-day S3 input bucket, SQS job/result
+queues with dead-letter queues, the AI worker ECR repository, and narrowly
+scoped policies for the backend, Jenkins, and the local worker.
+
+Deploy it before enabling the backend queue path:
+
+```bash
+aws cloudformation deploy \
+  --region ap-northeast-2 \
+  --stack-name jobup-dev-ai \
+  --template-file infra/aws/ai-local-worker.yml \
+  --capabilities CAPABILITY_NAMED_IAM
+```
+
+The backend stack parameters `AiArtifactBucketName`, `AiJobQueueUrl`, and
+`AiResultQueueUrl` must be populated from the AI stack outputs. Keep
+`AiQueueEnabled=false` until the local worker is running and consuming the job
+queue. The local PC requires no inbound firewall or router port; it uses only
+outbound HTTPS to AWS.
+
+Create an access key only for the `AiWorkerUserName` output and store it in a
+local AWS CLI profile named `jobup-ai-worker`. Never use an account root key or
+commit the generated key. See `AI/README_DEPLOY.md` for the Docker startup
+procedure.
+
+## Conversational AI sidecar
+
+The conversational FastAPI runtime is separate from the CUDA worker. Jenkins
+builds `AI/Dockerfile.agent` as a small CPU image and publishes it to the
+existing AI ECR repository with `agent-<commit>` and `agent-dev` tags. The
+backend ECS task runs that image as the `jobup-ai-agent` sidecar, so Spring can
+keep using `http://localhost:8000` without exposing the internal AI API through
+the public load balancer.
+
+Before updating the backend stack, create two single-value Secrets Manager
+secrets and pass their ARNs as `AiGmsApiKeySecretArn` and
+`AiInternalApiKeySecretArn`. The latter is injected into both Spring and the
+FastAPI sidecar. Never place either value in CloudFormation parameters,
+Jenkins logs, Docker build arguments, or source control.
+
+OCR and STT continue to use the S3/SQS local GPU worker described above. The
+CPU sidecar handles only `/api/internal/agent/start` and
+`/api/internal/agent/messages`.
+
 ## Notification runtime
 
 The notification backend uses one additional Secrets Manager secret whose
@@ -130,3 +179,9 @@ Runtime notification endpoints:
 Release builds enable notification delivery by default. A local debug build can
 connect to the real notification APIs with
 `--dart-define=ENABLE_NOTIFICATIONS=true`.
+
+The mobile release receives `BackendBaseUrl` from the stack. That output uses
+the CloudFront HTTPS domain; `api/*` requests forward all viewer headers except
+`Host`, all cookies, and all query strings to the ALB with caching disabled.
+This includes the `Authorization` header and preserves the SSE stream while the
+25-second heartbeat keeps the origin response active.

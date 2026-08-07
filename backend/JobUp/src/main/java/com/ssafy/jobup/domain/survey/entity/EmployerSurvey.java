@@ -51,13 +51,18 @@ public class EmployerSurvey extends BaseEntity {
         this.arrivedOnTime = arrivedOnTime;
     }
 
-    public static EmployerSurvey skip(AttendanceRecord attendanceRecord) {
+    /**
+     * 응답을 직접 남기지 않은 설문(사용자가 건너뛰거나 유효기간 내 미응답)을 최고점으로 채운다.
+     * 모든 문항을 긍정(예)으로 두고 {@code skipped=true}로 표시해, 직접 응답과 구분하면서도
+     * 집계상 최고점으로 반영되게 한다.
+     */
+    public static EmployerSurvey autoMax(AttendanceRecord attendanceRecord) {
         return EmployerSurvey.builder()
                 .attendanceRecord(attendanceRecord)
                 .skipped(true)
-                .workedDiligently(null)
-                .wouldRehire(null)
-                .arrivedOnTime(null)
+                .workedDiligently(true)
+                .wouldRehire(true)
+                .arrivedOnTime(true)
                 .build();
     }
 
