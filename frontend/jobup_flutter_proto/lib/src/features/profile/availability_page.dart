@@ -150,9 +150,12 @@ class _OptionChips extends StatelessWidget {
     runSpacing: 8,
     children: [
       for (final option in options)
+        // 체크마크가 생기면 칩 폭이 늘어 Wrap이 다시 배치되고, 고를 때마다
+        // 줄이 밀려 보인다. 선택 여부는 배경색으로만 알린다.
         FilterChip(
           label: Text(option.details),
           selected: selectedIds.contains(option.id),
+          showCheckmark: false,
           onSelected: isEnabled ? (_) => onToggle(option.id) : null,
         ),
     ],

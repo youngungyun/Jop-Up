@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_theme.dart';
 import '../address/models/address.dart';
 import '../address/providers/address_providers.dart';
+import '../profile/models/certificate.dart';
+import '../profile/providers/certificate_providers.dart';
 import 'job_posting_review_page.dart';
 import 'models/job_posting.dart';
 
@@ -31,10 +33,11 @@ class _JobPostingFormPageState extends State<JobPostingFormPage> {
   final _locationController = TextEditingController();
   final _payAmountController = TextEditingController();
   final _capacityController = TextEditingController();
-  final _qualificationController = TextEditingController();
   final _trustScoreController = TextEditingController();
 
-  PayType _payType = PayType.hourly;
+  /// 필수 자격증으로 고른 자격증 ID들. 검색 드롭다운에서 골라 담는다.
+  final Set<int> _requiredCertificationIds = <int>{};
+
   DateTime? _workStartAt;
   DateTime? _workEndAt;
   DateTime? _applicationDeadline;
@@ -56,9 +59,10 @@ class _JobPostingFormPageState extends State<JobPostingFormPage> {
       _locationController.text = posting.addressBase ?? posting.location;
       _payAmountController.text = '${posting.payAmount}';
       _capacityController.text = '${posting.capacity}';
-      _qualificationController.text = posting.requiredQualification ?? '';
+      _requiredCertificationIds.addAll(
+        posting.requiredCertifications.map((c) => c.id),
+      );
       _trustScoreController.text = posting.minTrustScore?.toString() ?? '';
-      _payType = posting.payType;
       _workStartAt = posting.workStartAt;
       _workEndAt = posting.workEndAt;
       _applicationDeadline = posting.applicationDeadline;
@@ -96,15 +100,51 @@ class _JobPostingFormPageState extends State<JobPostingFormPage> {
     _locationController.dispose();
     _payAmountController.dispose();
     _capacityController.dispose();
-    _qualificationController.dispose();
     _trustScoreController.dispose();
     super.dispose();
+  }
+
+  /// 달력·시계 다이얼로그에서 구인자 강조색을 걷어낸다.
+  ///
+  /// 구인자 강조색(자줏빛 붉은 계열)이 씨앗색이라 선택 표시뿐 아니라 다이얼로그
+  /// 바탕과 시계판까지 붉게 물든다. 화면을 가득 덮은 붉은 면 위에서 날짜를 고르면
+  /// 눈이 금방 피로해진다. 이 다이얼로그는 값을 고르는 도구일 뿐 역할을 드러낼
+  /// 자리가 아니라서, 바탕은 무채색으로 두고 선택 표시만 차분한 파랑을 쓴다.
+  Widget _calmPickerTheme(BuildContext context, Widget? child) {
+    final theme = Theme.of(context);
+    return Theme(
+      data: theme.copyWith(
+        colorScheme: theme.colorScheme.copyWith(
+          primary: blue,
+          onPrimary: Colors.white,
+          primaryContainer: blueSoft,
+          onPrimaryContainer: AppPalette.worker.onAccentTint,
+          // 시계 다이얼로그의 오전·오후 토글이 쓰는 자리.
+          tertiaryContainer: blueSoft,
+          onTertiaryContainer: AppPalette.worker.onAccentTint,
+          // 아래부터가 붉은 바탕의 정체다. 다이얼로그 면은 surfaceContainerHigh,
+          // 시계판과 시·분 칸은 surfaceContainerHighest에서 색을 가져온다.
+          surface: Colors.white,
+          onSurface: ink,
+          onSurfaceVariant: muted,
+          surfaceContainer: Colors.white,
+          surfaceContainerLow: Colors.white,
+          surfaceContainerHigh: Colors.white,
+          surfaceContainerHighest: pickerFill,
+          // Material 3은 떠 있는 면에 강조색을 옅게 섞는다. 비워 두면 위에서
+          // 무채색으로 지정한 바탕이 다시 붉게 돌아온다.
+          surfaceTint: Colors.transparent,
+        ),
+      ),
+      child: child!,
+    );
   }
 
   Future<void> _pickWorkStart() async {
     final now = DateTime.now();
     final date = await showDatePicker(
       context: context,
+      builder: _calmPickerTheme,
       initialDate: _workStartAt ?? now,
       firstDate: now.subtract(const Duration(days: 1)),
       lastDate: now.add(const Duration(days: 365)),
@@ -113,6 +153,7 @@ class _JobPostingFormPageState extends State<JobPostingFormPage> {
 
     final time = await showTimePicker(
       context: context,
+      builder: _calmPickerTheme,
       initialTime: _workStartAt != null
           ? TimeOfDay(hour: _workStartAt!.hour, minute: _workStartAt!.minute)
           : const TimeOfDay(hour: 9, minute: 0),
@@ -146,6 +187,7 @@ class _JobPostingFormPageState extends State<JobPostingFormPage> {
         : start;
     final date = await showDatePicker(
       context: context,
+      builder: _calmPickerTheme,
       initialDate: initialDate,
       firstDate: startDate,
       lastDate: startDate.add(const Duration(days: 365)),
@@ -158,6 +200,7 @@ class _JobPostingFormPageState extends State<JobPostingFormPage> {
     );
     final time = await showTimePicker(
       context: context,
+      builder: _calmPickerTheme,
       initialTime: _workEndAt != null
           ? TimeOfDay(hour: _workEndAt!.hour, minute: _workEndAt!.minute)
           : defaultEndTime,
@@ -181,6 +224,7 @@ class _JobPostingFormPageState extends State<JobPostingFormPage> {
     final now = DateTime.now();
     final date = await showDatePicker(
       context: context,
+      builder: _calmPickerTheme,
       initialDate: _applicationDeadline ?? _workStartAt ?? now,
       firstDate: now,
       lastDate: now.add(const Duration(days: 365)),
@@ -189,6 +233,7 @@ class _JobPostingFormPageState extends State<JobPostingFormPage> {
 
     final time = await showTimePicker(
       context: context,
+      builder: _calmPickerTheme,
       initialTime: _applicationDeadline != null
           ? TimeOfDay(
               hour: _applicationDeadline!.hour,
@@ -249,12 +294,9 @@ class _JobPostingFormPageState extends State<JobPostingFormPage> {
       workEndAt: end,
       applicationDeadline: deadline,
       location: _locationController.text.trim(),
-      payType: _payType,
       payAmount: int.parse(_payAmountController.text.trim()),
       capacity: int.parse(_capacityController.text.trim()),
-      requiredQualification: _qualificationController.text.trim().isEmpty
-          ? null
-          : _qualificationController.text.trim(),
+      requiredCertificationIds: _requiredCertificationIds.toList(),
       minTrustScore: _trustScoreController.text.trim().isEmpty
           ? null
           : int.parse(_trustScoreController.text.trim()),
@@ -290,6 +332,7 @@ class _JobPostingFormPageState extends State<JobPostingFormPage> {
               key: const Key('employer-form-title'),
               controller: _titleController,
               decoration: _fieldDecoration(
+                accent: Theme.of(context).colorScheme.primary,
                 label: '근무 내용 (필수)',
                 helperText: '예: 반찬가게 포장 보조',
               ),
@@ -303,6 +346,7 @@ class _JobPostingFormPageState extends State<JobPostingFormPage> {
               key: const Key('employer-form-description'),
               controller: _descriptionController,
               decoration: _fieldDecoration(
+                accent: Theme.of(context).colorScheme.primary,
                 label: '상세 설명 (필수)',
                 helperText: '할 일을 구체적으로 적어주세요',
               ),
@@ -346,24 +390,13 @@ class _JobPostingFormPageState extends State<JobPostingFormPage> {
             const SizedBox(height: 20),
             Text('급여', style: Theme.of(context).textTheme.titleSmall),
             const SizedBox(height: 8),
-            SegmentedButton<PayType>(
-              segments: PayType.values
-                  .map(
-                    (type) =>
-                        ButtonSegment(value: type, label: Text(type.label)),
-                  )
-                  .toList(),
-              selected: {_payType},
-              onSelectionChanged: (selection) =>
-                  setState(() => _payType = selection.first),
-            ),
-            const SizedBox(height: 12),
             TextFormField(
               key: const Key('employer-form-pay-amount'),
               controller: _payAmountController,
               decoration: _fieldDecoration(
-                label: '${_payType.label} 금액 (필수)',
-                helperText: '숫자만 입력해요 (원)',
+                accent: Theme.of(context).colorScheme.primary,
+                label: '총 지급액 (필수)',
+                helperText: '근무 전체에 대해 1명에게 줄 금액이에요 (원)',
               ),
               keyboardType: TextInputType.number,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -379,6 +412,7 @@ class _JobPostingFormPageState extends State<JobPostingFormPage> {
               key: const Key('employer-form-capacity'),
               controller: _capacityController,
               decoration: _fieldDecoration(
+                accent: Theme.of(context).colorScheme.primary,
                 label: '모집 정원 (필수)',
                 helperText: '숫자만 입력해요 (명)',
               ),
@@ -393,21 +427,31 @@ class _JobPostingFormPageState extends State<JobPostingFormPage> {
             ),
             const SizedBox(height: 20),
             Text('선택 입력', style: Theme.of(context).textTheme.titleSmall),
-            const SizedBox(height: 8),
-            TextFormField(
-              controller: _qualificationController,
-              decoration: _fieldDecoration(
-                label: '필수 자격 조건',
-                helperText: '입력하지 않아도 등록할 수 있어요',
+            const SizedBox(height: 12),
+            Text(
+              '필수 자격증',
+              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                fontWeight: FontWeight.w700,
               ),
-              minLines: 1,
-              maxLines: 3,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '검색해서 고르면 아래에 추가돼요. 없어도 등록할 수 있어요.',
+              style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12),
+            ),
+            const SizedBox(height: 8),
+            _RequiredCertificationField(
+              selectedIds: _requiredCertificationIds,
+              onAdd: (id) => setState(() => _requiredCertificationIds.add(id)),
+              onRemove: (id) =>
+                  setState(() => _requiredCertificationIds.remove(id)),
             ),
             const SizedBox(height: 16),
             TextFormField(
               key: const Key('employer-form-trust-score'),
               controller: _trustScoreController,
               decoration: _fieldDecoration(
+                accent: Theme.of(context).colorScheme.primary,
                 label: '신뢰 점수 하한',
                 helperText: '0~100, 입력하지 않으면 제한이 없어요',
               ),
@@ -427,6 +471,128 @@ class _JobPostingFormPageState extends State<JobPostingFormPage> {
       ),
     ),
   );
+}
+
+/// 필수 자격증 검색·선택 입력란. 입력하면 자격증 카탈로그에서 후보를 드롭다운으로
+/// 보여주고, 고르면 아래에 칩으로 쌓인다. 부모는 [selectedIds]만 들고 있고,
+/// 추가·삭제는 [onAdd]·[onRemove]로 알린다.
+class _RequiredCertificationField extends ConsumerStatefulWidget {
+  const _RequiredCertificationField({
+    required this.selectedIds,
+    required this.onAdd,
+    required this.onRemove,
+  });
+
+  final Set<int> selectedIds;
+  final ValueChanged<int> onAdd;
+  final ValueChanged<int> onRemove;
+
+  @override
+  ConsumerState<_RequiredCertificationField> createState() =>
+      _RequiredCertificationFieldState();
+}
+
+class _RequiredCertificationFieldState
+    extends ConsumerState<_RequiredCertificationField> {
+  // Autocomplete가 만들어 주는 입력 컨트롤러. 하나 고른 뒤 비워 다음을 바로 치게 한다.
+  TextEditingController? _controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final catalogState = ref.watch(certificateCatalogProvider);
+    return catalogState.when(
+      data: (catalog) {
+        final available = catalog
+            .where((item) => !widget.selectedIds.contains(item.id))
+            .toList(growable: false);
+        final selected = catalog
+            .where((item) => widget.selectedIds.contains(item.id))
+            .toList(growable: false);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Autocomplete<CertificateCatalogItem>(
+              displayStringForOption: (item) => item.name,
+              optionsBuilder: (value) {
+                final query = value.text.trim();
+                if (query.isEmpty) return available;
+                return available.where((item) => item.name.contains(query));
+              },
+              onSelected: (item) {
+                widget.onAdd(item.id);
+                _controller?.clear();
+              },
+              fieldViewBuilder:
+                  (context, controller, focusNode, onFieldSubmitted) {
+                    _controller = controller;
+                    return TextField(
+                      controller: controller,
+                      focusNode: focusNode,
+                      decoration: InputDecoration(
+                        hintText: '자격증 검색 (예: 운전면허)',
+                        prefixIcon: const Icon(Icons.search),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      onSubmitted: (_) => onFieldSubmitted(),
+                    );
+                  },
+              optionsViewBuilder: (context, onSelected, options) => Align(
+                alignment: Alignment.topLeft,
+                child: Material(
+                  elevation: 4,
+                  borderRadius: BorderRadius.circular(12),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 240),
+                    child: ListView.builder(
+                      padding: EdgeInsets.zero,
+                      shrinkWrap: true,
+                      itemCount: options.length,
+                      itemBuilder: (context, index) {
+                        final option = options.elementAt(index);
+                        return ListTile(
+                          title: Text(option.name),
+                          onTap: () => onSelected(option),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            if (selected.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final item in selected)
+                    InputChip(
+                      label: Text(item.name),
+                      onDeleted: () => widget.onRemove(item.id),
+                    ),
+                ],
+              ),
+            ],
+          ],
+        );
+      },
+      loading: () => const Padding(
+        padding: EdgeInsets.symmetric(vertical: 12),
+        child: Center(child: CircularProgressIndicator()),
+      ),
+      error: (_, _) => Row(
+        children: [
+          const Expanded(child: Text('자격증 목록을 불러오지 못했어요.')),
+          TextButton(
+            onPressed: () => ref.invalidate(certificateCatalogProvider),
+            child: const Text('다시 시도'),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// 근무 장소 입력란. 입력한 글자를 GET /api/addresses로 검색해서 드롭다운으로
@@ -598,6 +764,7 @@ class _AddressSearchFieldState extends ConsumerState<_AddressSearchField> {
       controller: widget.controller,
       focusNode: _focusNode,
       decoration: _fieldDecoration(
+        accent: Theme.of(context).colorScheme.primary,
         label: '근무 장소 (필수)',
         helperText: '두 글자 이상 입력한 뒤 검색 결과에서 선택해 주세요',
       ),
@@ -691,10 +858,14 @@ class _WorkAtField extends StatelessWidget {
     onTap: onTap,
     borderRadius: BorderRadius.circular(4),
     child: InputDecorator(
-      decoration: _fieldDecoration(label: label).copyWith(
-        errorText: errorText,
-        suffixIcon: const Icon(Icons.calendar_today_outlined),
-      ),
+      decoration:
+          _fieldDecoration(
+            accent: Theme.of(context).colorScheme.primary,
+            label: label,
+          ).copyWith(
+            errorText: errorText,
+            suffixIcon: const Icon(Icons.calendar_today_outlined),
+          ),
       child: Text(text ?? placeholder),
     ),
   );
@@ -709,28 +880,28 @@ extension on DateTime {
   }
 }
 
-InputDecoration _fieldDecoration({required String label, String? helperText}) =>
-    InputDecoration(
-      labelText: label,
-      helperText: helperText,
-      border: const OutlineInputBorder(),
-      enabledBorder: const OutlineInputBorder(
-        borderSide: BorderSide(color: Colors.black26),
-      ),
-      focusedBorder: const OutlineInputBorder(
-        borderSide: BorderSide(color: blue, width: 2),
-      ),
-      errorBorder: const OutlineInputBorder(
-        borderSide: BorderSide(color: _formError, width: 2),
-      ),
-      focusedErrorBorder: const OutlineInputBorder(
-        borderSide: BorderSide(color: _formError, width: 2),
-      ),
-      errorStyle: const TextStyle(
-        color: _formError,
-        fontWeight: FontWeight.w600,
-      ),
-    );
+InputDecoration _fieldDecoration({
+  required String label,
+  required Color accent,
+  String? helperText,
+}) => InputDecoration(
+  labelText: label,
+  helperText: helperText,
+  border: const OutlineInputBorder(),
+  enabledBorder: const OutlineInputBorder(
+    borderSide: BorderSide(color: Colors.black26),
+  ),
+  focusedBorder: OutlineInputBorder(
+    borderSide: BorderSide(color: accent, width: 2),
+  ),
+  errorBorder: const OutlineInputBorder(
+    borderSide: BorderSide(color: _formError, width: 2),
+  ),
+  focusedErrorBorder: const OutlineInputBorder(
+    borderSide: BorderSide(color: _formError, width: 2),
+  ),
+  errorStyle: const TextStyle(color: _formError, fontWeight: FontWeight.w600),
+);
 
 const _formError = Color(0xFFBA1A1A);
 

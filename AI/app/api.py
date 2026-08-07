@@ -6,11 +6,12 @@ from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 
 from app.OCR import extract_certificate_names, extract_text
 from app.STT import transcribe
-from app.agent import run_agent
+from app.agent_api import router as agent_router
 from app.config import GPU_CONCURRENCY
-from app.schemas import MessageRequest, MessageResponse, OCRResponse, STTResponse
+from app.schemas import OCRResponse, STTResponse
 
 router = APIRouter()
+router.include_router(agent_router)
 
 MAX_FILE_SIZE = 10 * 1024 * 1024
 MAX_AUDIO_SIZE = 25 * 1024 * 1024
@@ -31,22 +32,6 @@ ALLOWED_AUDIO_TYPES = {
     "audio/x-wav",
 }
 ALLOWED_AUDIO_SUFFIXES = {".aac", ".flac", ".m4a", ".mp3", ".ogg", ".opus", ".wav", ".webm"}
-
-@router.post(
-    "/agent/messages",
-    response_model=MessageResponse,
-    tags=["AI 에이전트"],
-    summary="AI 에이전트에게 질문하기",
-    description="사용자 질문을 LLM에 전달하고 한국어 답변을 반환합니다.",
-    responses={503: {"description": "LLM API 키 미설정, 외부 LLM 호출 실패 또는 빈 응답"}},
-)
-async def create_message(request: MessageRequest):
-    """사용자 메시지에 대한 LLM 답변을 반환한다."""
-    try:
-        return {"reply": await asyncio.to_thread(run_agent, request.message)}
-    except RuntimeError as error:
-        raise HTTPException(status_code=503, detail="AI 응답을 준비하지 못했습니다.") from error
-
 
 @router.post(
     "/ocr",

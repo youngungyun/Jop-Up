@@ -32,6 +32,7 @@ public class NotificationSseService {
 
     private static final String EVENT_NOTIFICATION = "notification";
     private static final String EVENT_HEARTBEAT = "heartbeat";
+    private static final String EVENT_QUEUE_UPDATE = "queue-update";
 
     private final NotificationQueryService notificationQueryService;
     private final ConcurrentHashMap<Long, Set<SseEmitter>> emitters = new ConcurrentHashMap<>();
@@ -82,6 +83,20 @@ public class NotificationSseService {
     }
 
     /**
+     * 대기열 변동 신호를 회원의 모든 연결로 전달한다. 휘발성 이벤트라 SSE id를 붙이지
+     * 않으며(Last-Event-ID 복구 대상 아님), 놓친 클라이언트는 다음 조회 때 따라잡는다.
+     */
+    public void sendQueueUpdate(Long memberId, Long jobPostId) {
+        Set<SseEmitter> memberEmitters = emitters.get(memberId);
+        if (memberEmitters == null) {
+            return;
+        }
+        memberEmitters.forEach(emitter -> send(memberId, emitter, SseEmitter.event()
+                .name(EVENT_QUEUE_UPDATE)
+                .data(java.util.Map.of("jobPostId", jobPostId))));
+    }
+
+    /**
      * ALB·프록시의 idle timeout보다 짧은 주기로 heartbeat를 보내 연결을 유지한다.
      * 전송에 실패한 연결은 공통 send 메서드에서 자동으로 정리된다.
      */
@@ -112,6 +127,12 @@ public class NotificationSseService {
         } catch (IOException | IllegalStateException exception) {
             // 끊어진 emitter를 다음 발송에서도 반복 사용하지 않도록 실패 즉시 제거한다.
             remove(memberId, emitter);
+            try {
+                // map에서만 제거하면 Servlet async 요청은 timeout까지 살아남을 수 있다.
+                emitter.completeWithError(exception);
+            } catch (IllegalStateException ignored) {
+                // 이미 컨테이너가 완료한 emitter라면 추가로 종료할 작업이 없다.
+            }
             log.debug("SSE connection removed after send failure. memberId={}", memberId);
             return false;
         }

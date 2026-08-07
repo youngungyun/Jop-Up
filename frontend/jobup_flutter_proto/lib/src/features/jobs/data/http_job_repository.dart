@@ -1,5 +1,6 @@
 import '../../../core/network/api_client.dart';
 import '../models/job.dart';
+import '../models/job_search_filters.dart';
 import 'job_repository.dart';
 
 /// 실제 백엔드(Spring)를 호출하는 구직자 공고 Repository.
@@ -30,13 +31,18 @@ class HttpJobRepository implements JobRepository {
   }
 
   @override
-  Future<List<Job>> getJobs({JobFilter filter = JobFilter.all}) async {
+  Future<List<Job>> getJobs({
+    Set<JobFilter> filters = const {},
+    JobSearchFilters search = JobSearchFilters.none,
+  }) async {
+    // 데모 피드는 회원 관심지역이 아니라 고정 지역을 보는 경로라 검색 조건을
+    // 받지 않는다.
     final useDemoFeed = demoSigunguCode.isNotEmpty;
     final response = await apiClient.get(
       useDemoFeed ? '/api/job-posts' : '/api/job-posts/feed',
       query: useDemoFeed
           ? {'sigunguCode': demoSigunguCode}
-          : {'memberId': memberId},
+          : {'memberId': memberId, ...search.toQuery()},
     );
     final data = response.data;
     if (data is! List) return const [];
@@ -46,8 +52,11 @@ class HttpJobRepository implements JobRepository {
         .map(_toJob)
         .toList(growable: false);
 
-    if (filter == JobFilter.all) return jobs;
-    return jobs.where((job) => job.filters.contains(filter)).toList();
+    // 고른 조건을 모두 만족하는 공고만 남긴다(AND). 아무것도 안 골랐으면 전체.
+    if (filters.isEmpty) return jobs;
+    return jobs
+        .where((job) => filters.every((filter) => job.filters.contains(filter)))
+        .toList();
   }
 
   Job _toJob(Map<String, Object?> json) {
@@ -60,6 +69,7 @@ class HttpJobRepository implements JobRepository {
       type: '단기',
       day: _dayLabel(start),
       district: json['sigungu'] as String? ?? '',
+      sigunguCode: json['sigunguCode'] as String? ?? '',
       title: json['title'] as String? ?? '',
       time: _timeRangeLabel(start, end),
       pay: '${_withComma((json['pay'] as num?)?.toInt() ?? 0)}원',
@@ -71,8 +81,25 @@ class HttpJobRepository implements JobRepository {
       qualifications: (json['qualifications'] as List<Object?>? ?? const [])
           .map((item) => item.toString())
           .toList(growable: false),
+      // 신청 자격 판정용 요구 조건. 서버 `JobPostResponse`가 requiredCertifications
+      // (id·name)를 내려준다. minTrustScore는 백엔드에 아직 컬럼이 없어 보통
+      // 빠져 있으므로, 없으면 제한 없음(null)으로 둔다.
+      requiredCertifications:
+          (json['requiredCertifications'] as List<Object?>? ?? const [])
+              .whereType<Map<String, Object?>>()
+              .map(
+                (certification) => JobCertification(
+                  id: (certification['id'] as num?)?.toInt() ?? 0,
+                  name: certification['name'] as String? ?? '',
+                ),
+              )
+              .where((certification) => certification.id != 0)
+              .toList(growable: false),
+      minTrustScore: (json['minTrustScore'] as num?)?.toInt(),
       employerDisplayName: json['employerDisplayName'] as String? ?? '',
       employerVerified: json['employerVerified'] as bool? ?? false,
+      employerId: (json['employerId'] as num?)?.toInt(),
+      workStartAt: start,
     );
   }
 

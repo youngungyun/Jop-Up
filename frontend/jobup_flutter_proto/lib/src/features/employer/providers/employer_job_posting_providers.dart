@@ -2,21 +2,39 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/app_providers.dart';
+import '../../auth/auth_session.dart';
 import '../data/http_job_posting_repository.dart';
 import '../data/job_posting_repository.dart';
 import '../models/job_posting.dart';
 
-/// 인증(F01) 도입 전 임시 고용주 id. 로그인이 붙으면 서버가 토큰에서 꺼내므로 제거한다.
+/// 로그인 세션이 없을 때(테스트·미로그인)만 쓰는 폴백 고용주 id.
 /// member 테이블의 실제 id와 일치해야 한다 — 다르면 공고 생성 시 FK 위반이 난다.
-const _temporaryEmployerId = 1;
+const _fallbackEmployerId = 1;
 
-final jobPostingRepositoryProvider = Provider<JobPostingRepository>(
-  (ref) => HttpJobPostingRepository(
+/// 공고 생성·"내 공고" 조회에 쓰는 employerId는 로그인한 회원의 memberId를
+/// 따른다. 공고 도메인은 아직 employerId를 요청 값으로 받지만(JWT 이전),
+/// 출퇴근 코드 발급은 JWT의 memberId로 소유자를 대조하므로, 하드코딩된 id를
+/// 쓰면 "내가 만든 공고"인데도 QR 발급이 403으로 막힌다. 세션 memberId로
+/// 맞춰 세 경로(생성·조회·대조)의 주인을 일치시킨다.
+final jobPostingRepositoryProvider = Provider<JobPostingRepository>((ref) {
+  final memberId = ref.watch(
+    authSessionProvider.select((session) => session.memberId),
+  );
+  return HttpJobPostingRepository(
     apiClient: ref.watch(apiClientProvider),
-    employerId: _temporaryEmployerId,
-  ),
-  name: 'jobPostingRepositoryProvider',
-);
+    employerId: memberId ?? _fallbackEmployerId,
+  );
+}, name: 'jobPostingRepositoryProvider');
+
+/// 공고별 확정 근로자 명단. 상세 화면에서 공고 id로 조회한다. 명단은 목록/상세
+/// 응답에 없어 별도 호출로 가져오므로, 상세를 열 때만 자동으로 로드·해제된다.
+final confirmedApplicantsProvider =
+    FutureProvider.autoDispose.family<List<ConfirmedApplicant>, String>(
+      (ref, jobPostingId) => ref
+          .watch(jobPostingRepositoryProvider)
+          .getConfirmedApplicants(jobPostingId),
+      name: 'confirmedApplicantsProvider',
+    );
 
 /// 마감/취소가 진행 중인 공고 id 집합. 별도 Provider로 분리해 두면
 /// 상세 화면이 "처리 중" 상태만 가볍게 watch해서 버튼을 비활성화할 수 있고,

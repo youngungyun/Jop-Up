@@ -3,6 +3,8 @@ package com.ssafy.jobup.domain.attendance.record.service;
 import com.ssafy.jobup.domain.attendance.AttendanceTimeValidator;
 import com.ssafy.jobup.domain.attendance.exception.AttendanceRecordNotFoundException;
 import com.ssafy.jobup.domain.attendance.record.entity.AttendanceRecord;
+import com.ssafy.jobup.domain.attendance.record.dto.response.WorkCountSummaryResponse;
+import com.ssafy.jobup.domain.attendance.record.entity.AttendanceStatus;
 import com.ssafy.jobup.domain.attendance.record.repository.AttendanceRecordRepository;
 import com.ssafy.jobup.domain.jobpost.repository.JobPostRepository;
 import com.ssafy.jobup.domain.member.repository.MemberRepository;
@@ -12,6 +14,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import static com.ssafy.jobup.domain.attendance.record.entity.AttendanceStatus.NOT_STARTED;
 
@@ -54,6 +59,40 @@ public class AttendanceRecordService {
     @Transactional
     public void deleteAttendanceRecord(Long workerId, Long jobPostId) {
         recordRepository.deleteByWorkerIdAndJobPostIdAndStatus(workerId, jobPostId, NOT_STARTED);
+    }
+
+    /**
+     * 여러 공고에 대한 근로자의 출퇴근 상태를 공고 ID→상태로 묶어 돌려준다.
+     * 일정 목록이 근무별 출근/퇴근 상태를 붙이거나 완료 근무를 걸러낼 때 쓴다.
+     */
+    @Transactional(readOnly = true)
+    public Map<Long, AttendanceStatus> getStatusesByJobPostIds(
+            Long workerId, Collection<Long> jobPostIds) {
+        if (jobPostIds.isEmpty()) {
+            return Map.of();
+        }
+        return recordRepository.findByWorkerIdAndJobPostIdIn(workerId, jobPostIds).stream()
+                .collect(Collectors.toMap(
+                        record -> record.getJobPost().getId(),
+                        AttendanceRecord::getStatus,
+                        (first, second) -> first));
+    }
+
+    /**
+     * 근무 횟수 요약 조회.
+     * <p>
+     * 완료 비율은 내려주지 않는다. 두 카운트만 있으면 클라이언트가 계산할 수 있고,
+     * 표시 형식(반올림 여부, 이력 0건일 때의 문구)은 화면마다 다르기 때문이다.
+     *
+     * @param workerId 조회할 근로자 ID
+     * @return 총 근무 횟수(노쇼 포함)와 COMPLETED 상태인 근무 횟수
+     */
+    @Transactional(readOnly = true)
+    public WorkCountSummaryResponse getWorkCountSummary(Long workerId) {
+        return new WorkCountSummaryResponse(
+                recordRepository.countByWorkerId(workerId),
+                recordRepository.countByWorkerIdAndStatus(workerId, AttendanceStatus.COMPLETED)
+        );
     }
 
     /**

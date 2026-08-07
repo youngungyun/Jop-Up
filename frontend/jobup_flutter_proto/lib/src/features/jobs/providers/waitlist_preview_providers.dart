@@ -8,6 +8,26 @@ import '../data/waitlist_preview_repository.dart';
 import '../models/waitlist_preview.dart';
 import 'active_job_applications_provider.dart';
 
+/// 승계 제안에 대한 응답 기록 — 공고 id 기준의 공유 상태.
+/// 수락·거절은 초록 띠(시트)와 알림 카드 두 표면에서 일어나지만 API 호출은
+/// 모두 WaitlistPreviewsController를 지나므로 여기서 기록하면 전 표면이 공유한다.
+enum OfferResponse { accepted, declined }
+
+final offerResponsesProvider =
+    NotifierProvider<OfferResponsesController, Map<String, OfferResponse>>(
+      OfferResponsesController.new,
+      name: 'offerResponsesProvider',
+    );
+
+class OfferResponsesController extends Notifier<Map<String, OfferResponse>> {
+  @override
+  Map<String, OfferResponse> build() => const {};
+
+  void record(String jobPostId, OfferResponse response) {
+    state = {...state, jobPostId: response};
+  }
+}
+
 final waitlistPreviewRepositoryProvider = Provider<WaitlistPreviewRepository>((
   ref,
 ) {
@@ -71,7 +91,41 @@ class WaitlistPreviewsController extends AsyncNotifier<List<WaitlistPreview>> {
         ref
             .read(activeJobApplicationsProvider.notifier)
             .record(jobId: jobPostId, applicationId: target.id);
+        ref
+            .read(offerResponsesProvider.notifier)
+            .record(jobPostId, OfferResponse.accepted);
       }
+      state = AsyncData(
+        List.unmodifiable(current.where((preview) => preview.id != id)),
+      );
+      // 수락 = 확정 — 일정 탭이 낡은 캐시를 보지 않게 무효화 (프레임 끝난 뒤로 미룸)
+      final container = ref.container;
+      Future<void>.delayed(
+        Duration.zero,
+        () => container.invalidate(confirmedSchedulesProvider),
+      );
+      return true;
+    } catch (error, stackTrace) {
+      state = AsyncError(error, stackTrace);
+      return false;
+    } finally {
+      _isAccepting = false;
+    }
+  }
+
+  /// 대기 중인 신청을 스스로 취소한다. 대기중·수락가능 어느 상태든 가능.
+  Future<bool> cancel(String id) async {
+    final current = state.value;
+    if (_isAccepting || current == null) return false;
+
+    final target = current.where((preview) => preview.id == id).firstOrNull;
+    if (target == null) return false;
+
+    _isAccepting = true;
+    try {
+      final repository = ref.read(waitlistPreviewRepositoryProvider);
+      await repository.cancelWaitlist(id);
+      ref.read(activeJobApplicationsProvider.notifier).removeByApplicationId(id);
       state = AsyncData(
         List.unmodifiable(current.where((preview) => preview.id != id)),
       );
@@ -98,14 +152,14 @@ class WaitlistPreviewsController extends AsyncNotifier<List<WaitlistPreview>> {
       ref
           .read(activeJobApplicationsProvider.notifier)
           .removeByApplicationId(id);
+      final jobPostId = target.jobPostId;
+      if (jobPostId != null) {
+        ref
+            .read(offerResponsesProvider.notifier)
+            .record(jobPostId, OfferResponse.declined);
+      }
       state = AsyncData(
         List.unmodifiable(current.where((preview) => preview.id != id)),
-      );
-      // 수락 = 확정 — 일정 탭이 낡은 캐시를 보지 않게 무효화 (프레임 끝난 뒤로 미룸)
-      final container = ref.container;
-      Future<void>.delayed(
-        Duration.zero,
-        () => container.invalidate(confirmedSchedulesProvider),
       );
       return true;
     } catch (error, stackTrace) {

@@ -28,8 +28,8 @@ class JobPostingCard extends StatelessWidget {
                     children: [
                       Text(
                         posting.workTimeRangeLabel,
-                        style: const TextStyle(
-                          color: blue,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.primary,
                           fontSize: 13,
                           fontWeight: FontWeight.w800,
                         ),
@@ -53,14 +53,20 @@ class JobPostingCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     posting.payLabel,
-                    style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900),
+                    style: const TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w900,
+                    ),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 const SizedBox(width: 8),
                 Text(
                   posting.capacityLabel,
-                  style: const TextStyle(color: muted, fontWeight: FontWeight.w800),
+                  style: const TextStyle(
+                    color: muted,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ],
             ),
@@ -77,19 +83,24 @@ class _StatusBadge extends StatelessWidget {
   final JobPostingStatus status;
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-    decoration: BoxDecoration(
-      color: status.isRecruiting ? blueSoft : const Color(0xFFE8E8ED),
-      borderRadius: BorderRadius.circular(20),
-    ),
-    child: Text(
-      status.label,
-      style: TextStyle(
-        color: status.isRecruiting ? blue : muted,
-        fontSize: 12,
-        fontWeight: FontWeight.w900,
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: status.isRecruiting
+            ? scheme.primaryContainer
+            : const Color(0xFFE8E8ED),
+        borderRadius: BorderRadius.circular(20),
       ),
-    ),
-  );
+      child: Text(
+        status.label,
+        style: TextStyle(
+          color: status.isRecruiting ? scheme.onPrimaryContainer : muted,
+          fontSize: 12,
+          fontWeight: FontWeight.w900,
+        ),
+      ),
+    );
+  }
 }

@@ -3,12 +3,16 @@ package com.ssafy.jobup.global.error;
 import com.ssafy.jobup.domain.address.exception.AddressSearchFailedException;
 import com.ssafy.jobup.domain.application.entity.IllegalApplicationStateException;
 import com.ssafy.jobup.domain.application.exception.ApplyNotAllowedException;
+import com.ssafy.jobup.domain.application.exception.ApplyRequirementNotMetException;
 import com.ssafy.jobup.domain.application.exception.OfferNotAcceptableException;
 import com.ssafy.jobup.domain.address.exception.InvalidAddressKeywordException;
 import com.ssafy.jobup.domain.ai.exception.AiServiceFailedException;
+import com.ssafy.jobup.domain.ai.exception.AiAgentServiceFailedException;
+import com.ssafy.jobup.domain.ai.exception.AiAgentServiceTimeoutException;
 import com.ssafy.jobup.domain.ai.exception.InvalidAiFileException;
 import com.ssafy.jobup.domain.jobpost.entity.IllegalStateTransitionException;
 import com.ssafy.jobup.domain.jobpost.entity.JobPostCancelNotAllowedException;
+import com.ssafy.jobup.domain.jobpost.exception.JobPostConditionInvalidException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -32,6 +36,13 @@ public class GlobalExceptionHandler {
                 .body(Map.of("message", e.getMessage()));
     }
 
+    @ExceptionHandler(JobPostConditionInvalidException.class)
+    public ResponseEntity<Map<String, String>> handleInvalidJobPostCondition(
+            JobPostConditionInvalidException e) {
+        return ResponseEntity.badRequest()
+                .body(Map.of("message", e.getMessage()));
+    }
+
     // 현재 상태로는 처리할 수 없는 요청(허용되지 않은 상태 전이) → 409
     // 주로 클라이언트 화면이 낡아 실제 상태와 어긋날 때 발생한다.
     @ExceptionHandler(IllegalStateTransitionException.class)
@@ -52,6 +63,14 @@ public class GlobalExceptionHandler {
     // 마감·취소된 공고에 신청 → 409
     @ExceptionHandler(ApplyNotAllowedException.class)
     public ResponseEntity<Map<String, String>> handleApplyNotAllowed(ApplyNotAllowedException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(Map.of("message", e.getMessage()));
+    }
+
+    // 신청 자격(필수 자격증·최소 신뢰 점수) 미충족 → 409
+    @ExceptionHandler(ApplyRequirementNotMetException.class)
+    public ResponseEntity<Map<String, String>> handleApplyRequirementNotMet(
+            ApplyRequirementNotMetException e) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(Map.of("message", e.getMessage()));
     }
@@ -107,5 +126,17 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Map<String, String>> handleAiServiceFailed(AiServiceFailedException e) {
         return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
                 .body(Map.of("message", "AI 서비스가 일시적으로 응답하지 않습니다."));
+    }
+
+    @ExceptionHandler(AiAgentServiceFailedException.class)
+    public ResponseEntity<Map<String, String>> handleAiAgentServiceFailed(AiAgentServiceFailedException e) {
+        return ResponseEntity.status(HttpStatus.BAD_GATEWAY)
+                .body(Map.of("message", "AI 에이전트 서비스가 일시적으로 응답하지 않습니다."));
+    }
+
+    @ExceptionHandler(AiAgentServiceTimeoutException.class)
+    public ResponseEntity<Map<String, String>> handleAiAgentServiceTimeout(AiAgentServiceTimeoutException e) {
+        return ResponseEntity.status(HttpStatus.GATEWAY_TIMEOUT)
+                .body(Map.of("message", "AI 에이전트 응답 시간이 초과되었습니다."));
     }
 }

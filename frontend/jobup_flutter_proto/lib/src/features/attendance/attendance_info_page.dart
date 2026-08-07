@@ -14,11 +14,17 @@ class AttendanceInfoPage extends ConsumerWidget {
     required this.scheduleId,
     required this.scheduleTitle,
     required this.stage,
+    this.workTimeLabel,
+    this.payLabel,
   });
 
   final String scheduleId;
   final String scheduleTitle;
   final AttendanceStage stage;
+
+  /// 퇴근 완료 영수증에 쓸 근무 시간·총 지급액 문구. 스캔 화면으로 그대로 넘긴다.
+  final String? workTimeLabel;
+  final String? payLabel;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -35,6 +41,8 @@ class AttendanceInfoPage extends ConsumerWidget {
               scheduleTitle: scheduleTitle,
               stage: stage,
               status: status,
+              workTimeLabel: workTimeLabel,
+              payLabel: payLabel,
             ),
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (error, stackTrace) => Center(
@@ -63,12 +71,16 @@ class _InfoBody extends ConsumerWidget {
     required this.scheduleTitle,
     required this.stage,
     required this.status,
+    this.workTimeLabel,
+    this.payLabel,
   });
 
   final String scheduleId;
   final String scheduleTitle;
   final AttendanceStage stage;
   final CameraPermissionStatus status;
+  final String? workTimeLabel;
+  final String? payLabel;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -111,6 +123,8 @@ class _InfoBody extends ConsumerWidget {
                   scheduleId: scheduleId,
                   scheduleTitle: scheduleTitle,
                   stage: stage,
+                  workTimeLabel: workTimeLabel,
+                  payLabel: payLabel,
                 ),
               ),
             ),

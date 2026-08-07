@@ -41,6 +41,9 @@ public class AttendanceRecord extends BaseEntity {
     @Column(nullable = false)
     private AttendanceStatus status;
 
+    @Column(name = "survey_requested_at", comment = "상호 평가 설문 발송 시각(미발송이면 null)")
+    private Instant surveyRequestedAt;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "job_post_id", nullable = false, updatable = false)
     private JobPost jobPost;
@@ -108,5 +111,13 @@ public class AttendanceRecord extends BaseEntity {
 
     public void markNoShow() {
         this.status = AttendanceStatus.NO_SHOW;
+    }
+
+    /**
+     * 상호 평가 설문을 발송했음을 기록한다. 발송 시각은 응답 유효기간 만료의 기준이 된다.
+     * @param at 발송 시각
+     */
+    public void markSurveyRequested(Instant at) {
+        this.surveyRequestedAt = at;
     }
 }

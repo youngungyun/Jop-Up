@@ -1,5 +1,6 @@
 package com.ssafy.jobup.global.security;
 
+import jakarta.servlet.DispatcherType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -34,8 +35,11 @@ public class SecurityConfig {
                 .formLogin(form -> form.disable())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth ->
-                        auth.requestMatchers("/api/profile/me/**").authenticated()
+                        auth.dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
+                            .requestMatchers("/api/profile/me/**").authenticated()
+                            .requestMatchers("/api/ai/**").authenticated()
                             .requestMatchers("/api/member/me/**").authenticated()
+                            .requestMatchers("/api/ai/agent/**").authenticated()
                             .requestMatchers("/api/device-tokens/**").authenticated()
                             .requestMatchers("/api/notifications/**").authenticated()
                             .requestMatchers(HttpMethod.GET, "/api/job-posts/*/code").hasAuthority("EMPLOYER")
@@ -44,6 +48,10 @@ public class SecurityConfig {
                                 .requestMatchers(HttpMethod.GET, "/api/trust/score/me").hasAuthority("WORKER")
                                 .requestMatchers(HttpMethod.POST, "/api/survey/worker").hasAuthority("WORKER")
                                 .requestMatchers(HttpMethod.POST, "/api/survey/employer").hasAuthority("EMPLOYER")
+                                // 마이페이지는 지갑·신뢰점수를 함께 내려주는데, 이 둘은 가입 시
+                                // WORKER에게만 만들어진다. EMPLOYER를 통과시키면 조회에서 터진다.
+                                .requestMatchers("/api/mypage").hasAuthority("WORKER")
+                                .requestMatchers("/api/record/me/**").hasAuthority("WORKER")
                             .anyRequest().permitAll())
                 .addFilterBefore(new JwtAuthenticationFilter(accessTokenVerifier, entryPoint),
                         UsernamePasswordAuthenticationFilter.class)

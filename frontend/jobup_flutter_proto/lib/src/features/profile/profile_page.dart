@@ -4,11 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/app_router.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/common_widgets.dart';
-import '../settlement/providers/settlement_providers.dart';
 import '../address/providers/interest_district_providers.dart';
+import '../survey/survey_pending_page.dart';
 import 'models/profile_tutorial_step.dart';
 import 'providers/certificate_providers.dart';
 import 'providers/introduction_providers.dart';
+import 'providers/member_metrics_providers.dart';
 import 'providers/profile_providers.dart';
 import 'providers/profile_tutorial_providers.dart';
 import 'providers/work_experience_providers.dart';
@@ -41,7 +42,11 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   }
 
   Widget _buildProfileList(BuildContext context) {
-    final name = ref.watch(profileProvider).value?.name ?? '내 정보';
+    // 이름을 아직 못 불러왔으면 인사말은 '내 정보'로 두고, 아바타는 글자 대신
+    // 사람 아이콘을 보여 준다(빈 원이 뜨지 않도록).
+    final profileName = ref.watch(profileProvider).value?.name ?? '';
+    final name = profileName.isEmpty ? '내 정보' : profileName;
+    final nameInitial = profileName.isEmpty ? '' : profileName.characters.first;
 
     // 세부 항목은 한 줄로 합치지 않고 목록으로 넘긴다. ProfileModule이 항목마다
     // 줄을 나눠 표시하므로, 등록한 항목이 늘어나도 글이 이어 붙지 않는다.
@@ -88,9 +93,13 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       error: (error, stackTrace) => const ['관심 지역을 확인하지 못했어요'],
     );
 
-    // 프로필의 "잡업 머니" 총액은 정산 내역 화면과 같은 provider에서 가져온다 —
-    // 두 화면이 서로 다른 숫자를 보여주는 일이 없도록 소스를 하나로 둔다.
-    final settlementSummary = ref.watch(settlementSummaryProvider).value;
+    final trustScore = ref.watch(trustScoreProvider);
+    final walletBalance = ref.watch(walletBalanceProvider);
+
+    // 숫자 자리에 오류 문구를 길게 넣으면 세 칸이 무너지므로 '-'로 줄인다.
+    final workCount = ref.watch(workCountSummaryProvider);
+    final workCountLabel = workCount.value?.workCountLabel ?? '-';
+    final completionRateLabel = workCount.value?.completionRateLabel ?? '-';
 
     // 안내가 떠 있는 동안에는 목록 아래에 여백을 더한다. 짚어 주는 항목을
     // 화면 위쪽까지 굴려 올려야 그 아래에 말풍선이 들어간다.
@@ -98,13 +107,27 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       profileTutorialProvider.select((state) => state.isVisible),
     );
 
-    return ListView(
-      padding: AppSizing.pagePadding.add(
-        EdgeInsets.only(
-          bottom: tutorialVisible ? profileTutorialListBottomPadding : 0,
+    return RefreshIndicator(
+      // 퇴근 정산으로 보유 금액이 바뀌어도 화면이 살아 있으면(autoDispose 미해제)
+      // 재로그인 전까지 갱신되지 않았다. 당겨서 새로고침으로 즉시 다시 불러온다.
+      onRefresh: () async {
+        ref.invalidate(walletBalanceProvider);
+        ref.invalidate(trustScoreProvider);
+        ref.invalidate(workCountSummaryProvider);
+        await Future.wait([
+          ref.read(walletBalanceProvider.future),
+          ref.read(trustScoreProvider.future),
+          ref.read(workCountSummaryProvider.future),
+        ]);
+      },
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: AppSizing.pagePadding.add(
+          EdgeInsets.only(
+            bottom: tutorialVisible ? profileTutorialListBottomPadding : 0,
+          ),
         ),
-      ),
-      children: [
+        children: [
         const Text(
           '내 정보',
           style: TextStyle(color: blue, fontWeight: FontWeight.w800),
@@ -112,29 +135,25 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
         const SizedBox(height: 8),
         Row(
           children: [
-            const CircleAvatar(
+            CircleAvatar(
               radius: 30,
               backgroundColor: blue,
-              child: Text(
-                '김',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 22,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
+              child: nameInitial.isEmpty
+                  ? const Icon(Icons.person, color: Colors.white, size: 30)
+                  : Text(
+                      nameInitial,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '$name님',
-                    style: Theme.of(context).textTheme.headlineMedium,
-                  ),
-                  const Text('광주광역시 광산구\n본인 확인 완료'),
-                ],
+              child: Text(
+                '$name님',
+                style: Theme.of(context).textTheme.headlineMedium,
               ),
             ),
             IconButton(
@@ -146,15 +165,14 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
           ],
         ),
         const SizedBox(height: 18),
-        const Card(
+        Card(
           child: Padding(
-            padding: EdgeInsets.symmetric(vertical: 18),
+            padding: const EdgeInsets.symmetric(vertical: 18),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
-                Metric('일한 횟수', '12번'),
-                Metric('근무 완료', '100%'),
-                Metric('다시 함께', '11곳'),
+                Metric('일한 횟수', workCountLabel),
+                Metric('근무 완료', completionRateLabel),
               ],
             ),
           ),
@@ -176,8 +194,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                         fontWeight: FontWeight.w800,
                       ),
                     ),
-                    const Text(
-                      '92점',
+                    Text(
+                      trustScore.value?.label ?? '확인 중',
                       style: TextStyle(
                         color: blue,
                         fontSize: 28,
@@ -191,13 +209,17 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 8),
-                const LinearProgressIndicator(
-                  value: .92,
+                LinearProgressIndicator(
+                  value: trustScore.value?.progress ?? 0,
                   minHeight: 10,
                   borderRadius: BorderRadius.all(Radius.circular(8)),
                 ),
                 const SizedBox(height: 8),
-                const Text('최근 12번의 근무를 모두 완료했어요.'),
+                Text(
+                  trustScore.hasError
+                      ? '신뢰 점수를 확인하지 못했어요.'
+                      : '근무 기록을 바탕으로 계산된 점수예요.',
+                ),
               ],
             ),
           ),
@@ -208,15 +230,17 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
           child: Padding(
             padding: const EdgeInsets.all(18),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              // 보유 금액 카드의 내용은 오른쪽으로 정렬한다.
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 const Text(
-                  '잡업 머니 · 지금까지 모은 돈',
+                  '잡업 머니 · 현재 보유 금액',
                   style: TextStyle(color: Colors.white70),
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  settlementSummary?.totalPaidAmountLabel ?? '불러오는 중...',
+                  walletBalance.value?.label ??
+                      (walletBalance.hasError ? '확인하지 못했어요' : '불러오는 중...'),
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 28,
@@ -237,10 +261,26 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
           ),
         ),
         const SizedBox(height: 24),
+        const SectionTitle(kicker: '근무 후', title: '평가'),
+        const SizedBox(height: 10),
+        Card(
+          margin: EdgeInsets.zero,
+          child: ListTile(
+            leading: const Icon(Icons.rate_review_outlined, color: blue),
+            title: const Text('평가 대기'),
+            subtitle: const Text('완료한 근무의 상호 평가를 남겨요'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const SurveyPendingPage(),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 24),
         const SectionTitle(kicker: '일자리 맞춤 정보', title: '내 경험과 선호'),
         const SizedBox(height: 10),
         ProfileModule(
-          spotlightKey: _tutorialKeys[ProfileTutorialStep.interestDistrict],
           icon: Icons.location_on_outlined,
           title: '관심 지역',
           details: interestDistrictDetails,
@@ -269,8 +309,12 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
           title: '한 줄 소개',
           details: [introduction.isEmpty ? '간단한 소개를 추가해 주세요' : introduction],
           incomplete: introduction.isEmpty,
+          // 편집 화면을 거치지 않고 카드에서 바로 고칠 수 있게 한다.
+          onTap: () =>
+              Navigator.pushNamed(context, AppRoutes.profileIntroduction),
         ),
-      ],
+        ],
+      ),
     );
   }
 }

@@ -256,12 +256,26 @@ class HttpApiClient implements ApiClient {
     final uri = normalizedBase.resolve(normalizedPath);
     if (query.isEmpty) return uri;
 
-    return uri.replace(
-      queryParameters: {
-        for (final entry in query.entries)
-          if (entry.value != null) entry.key: entry.value.toString(),
-      },
-    );
+    final parameters = <String, Object>{};
+    for (final entry in query.entries) {
+      final value = entry.value;
+      if (value == null) continue;
+      // Spring의 @RequestParam List<Long>은 ?ids=1&ids=2 형태를 기대한다.
+      // Iterable을 toString()하면 "[1, 2]"가 되어 서버가 못 읽는다.
+      if (value is Iterable) {
+        final values = value
+            .where((item) => item != null)
+            .map((item) => item.toString())
+            .toList(growable: false);
+        if (values.isEmpty) continue;
+        parameters[entry.key] = values;
+      } else {
+        parameters[entry.key] = value.toString();
+      }
+    }
+    if (parameters.isEmpty) return uri;
+
+    return uri.replace(queryParameters: parameters);
   }
 
   void _writeMultipartBody(

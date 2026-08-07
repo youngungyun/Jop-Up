@@ -4,6 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jobup_flutter_proto/main.dart';
 import 'package:jobup_flutter_proto/src/features/address/data/mock_address_repository.dart';
 import 'package:jobup_flutter_proto/src/features/address/providers/address_providers.dart';
+import 'package:jobup_flutter_proto/src/features/attendance/data/attendance_repository.dart';
+import 'package:jobup_flutter_proto/src/features/attendance/data/mock_attendance_repository.dart';
+import 'package:jobup_flutter_proto/src/features/attendance/providers/attendance_providers.dart';
 import 'package:jobup_flutter_proto/src/features/auth/auth_session.dart';
 import 'package:jobup_flutter_proto/src/features/employer/data/mock_job_posting_repository.dart';
 import 'package:jobup_flutter_proto/src/features/employer/providers/employer_job_posting_providers.dart';
@@ -14,9 +17,13 @@ import 'package:jobup_flutter_proto/src/features/jobs/data/waitlist_preview_repo
 import 'package:jobup_flutter_proto/src/features/jobs/providers/job_application_providers.dart';
 import 'package:jobup_flutter_proto/src/features/jobs/providers/job_providers.dart';
 import 'package:jobup_flutter_proto/src/features/jobs/providers/waitlist_preview_providers.dart';
+import 'package:jobup_flutter_proto/src/features/profile/data/mock_member_metrics_repository.dart';
+import 'package:jobup_flutter_proto/src/features/profile/providers/member_metrics_providers.dart';
 import 'package:jobup_flutter_proto/src/features/schedule/data/mock_schedule_repository.dart';
 import 'package:jobup_flutter_proto/src/features/schedule/providers/schedule_providers.dart';
 import 'package:jobup_flutter_proto/src/features/schedule/schedule_page.dart';
+import 'package:jobup_flutter_proto/src/features/settlement/data/mock_settlement_repository.dart';
+import 'package:jobup_flutter_proto/src/features/settlement/providers/settlement_providers.dart';
 
 /// 디버그용 위젯 테스트에서 공통으로 사용하는 앱 부팅 도우미입니다.
 ///
@@ -32,6 +39,7 @@ Future<void> pumpDebugApp(
   ProviderScope Function(ProviderScope baseScope)? buildScope,
   bool isNewMember = false,
   WaitlistPreviewRepository? waitlistRepository,
+  AttendanceRepository? attendanceRepository,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = logicalSize;
@@ -59,6 +67,15 @@ Future<void> pumpDebugApp(
       ),
       scheduleRepositoryProvider.overrideWithValue(
         const MockScheduleRepository(),
+      ),
+      settlementRepositoryProvider.overrideWithValue(
+        const MockSettlementRepository(),
+      ),
+      memberMetricsRepositoryProvider.overrideWithValue(
+        const MockMemberMetricsRepository(),
+      ),
+      attendanceRepositoryProvider.overrideWithValue(
+        attendanceRepository ?? MockAttendanceRepository(),
       ),
     ],
     child: app,
@@ -108,6 +125,15 @@ Future<void> pumpDebugAppAsEmployer(
       ),
       scheduleRepositoryProvider.overrideWithValue(
         const MockScheduleRepository(),
+      ),
+      settlementRepositoryProvider.overrideWithValue(
+        const MockSettlementRepository(),
+      ),
+      memberMetricsRepositoryProvider.overrideWithValue(
+        const MockMemberMetricsRepository(),
+      ),
+      attendanceRepositoryProvider.overrideWithValue(
+        MockAttendanceRepository(),
       ),
     ],
     child: app,

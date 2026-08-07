@@ -34,7 +34,7 @@ class ProfileTutorialController extends Notifier<ProfileTutorialState> {
   bool start() {
     if (state.hasRun) return false;
     state = const ProfileTutorialState(
-      step: ProfileTutorialStep.interestDistrict,
+      step: ProfileTutorialStep.certificate,
       hasRun: true,
     );
     return true;

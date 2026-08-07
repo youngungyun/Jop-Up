@@ -3,6 +3,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../../shared/widgets/common_widgets.dart';
+
 enum VoiceAssistantState { idle, listening, searching, answering, apology }
 
 extension VoiceAssistantStatePresentation on VoiceAssistantState {
@@ -22,23 +24,12 @@ extension VoiceAssistantStatePresentation on VoiceAssistantState {
     VoiceAssistantState.idle => '무엇을 도와드릴까요?',
     VoiceAssistantState.listening => '말씀을 듣고 있어요',
     VoiceAssistantState.searching => '일자리를 찾고 있어요',
-    VoiceAssistantState.answering => '찾은 결과를 알려드릴게요',
-    VoiceAssistantState.apology => '죄송해요. 결과를 찾지 못했어요',
-  };
-
-  String get previewLabel => switch (this) {
-    VoiceAssistantState.idle => '대기',
-    VoiceAssistantState.listening => '듣기',
-    VoiceAssistantState.searching => '검색',
-    VoiceAssistantState.answering => '답변',
-    VoiceAssistantState.apology => '사과',
+    VoiceAssistantState.answering => '결과를 알려드릴게요',
+    VoiceAssistantState.apology => '결과를 찾지 못했어요',
   };
 
   ValueKey<String> get imageKey =>
       ValueKey<String>('voice-assistant-image-$name');
-
-  ValueKey<String> get previewKey =>
-      ValueKey<String>('voice-assistant-preview-$name');
 
   ValueKey<String> get motionKey =>
       ValueKey<String>('voice-assistant-motion-$name');
@@ -178,7 +169,9 @@ class _VoiceAssistantMascotState extends State<VoiceAssistantMascot>
                 ? Duration.zero
                 : const Duration(milliseconds: 200),
             child: Text(
-              widget.state.message,
+              // '죄송해요. 결과를 찾지 못했어요'처럼 긴 문구가 '못했어 / 요'로
+              // 잘리지 않게 낱말을 묶는다. 원문은 위 Semantics가 읽어 준다.
+              keepWordsWhole(widget.state.message),
               key: ValueKey<String>(widget.state.message),
               textAlign: TextAlign.center,
               style: Theme.of(

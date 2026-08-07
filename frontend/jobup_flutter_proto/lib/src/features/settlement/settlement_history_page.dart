@@ -9,7 +9,7 @@ import 'providers/settlement_providers.dart';
 /// 정산 내역 화면.
 ///
 /// 시니어 사용자가 주로 쓰는 화면이라 정보를 줄이고 글자를 크게 뒀다:
-/// 상단에 "지금까지 받은 돈" 한 줄, 그 아래로 근무별 내역 카드 목록만
+/// 상단에 "최근 정산 내역 합계" 한 줄, 그 아래로 근무별 내역 카드 목록만
 /// 보여준다. 카드를 누르면 그 한 건의 상세 정보를 팝업(바텀시트)으로
 /// 보여준다 — 별도 화면으로 이동하지 않는 단순한 조회라서다.
 class SettlementHistoryPage extends ConsumerWidget {
@@ -23,12 +23,14 @@ class SettlementHistoryPage extends ConsumerWidget {
       appBar: AppBar(title: const Text('정산 내역')),
       body: SafeArea(
         child: RefreshIndicator(
-          onRefresh: () => ref.read(settlementSummaryProvider.notifier).refresh(),
+          onRefresh: () =>
+              ref.read(settlementSummaryProvider.notifier).refresh(),
           child: summaryState.when(
             data: (summary) => _SettlementList(summary: summary),
             loading: () => _loadingList(),
             error: (error, stackTrace) => _errorList(
-              onRetry: () => ref.read(settlementSummaryProvider.notifier).retry(),
+              onRetry: () =>
+                  ref.read(settlementSummaryProvider.notifier).retry(),
             ),
           ),
         ),
@@ -75,12 +77,20 @@ class _SettlementList extends StatelessWidget {
     children: [
       _SettlementSummaryCard(summary: summary),
       const SizedBox(height: 24),
-      const SectionTitle(kicker: '근무별 내역', title: '눌러서 자세히 볼 수 있어요'),
+      const SectionTitle(
+        kicker: '근무별 내역',
+        title: '눌러서 자세히 볼 수 있어요',
+        alignEnd: true,
+      ),
       const SizedBox(height: 12),
       if (summary.records.isEmpty)
         const Padding(
           padding: EdgeInsets.symmetric(vertical: 24),
-          child: Text('아직 정산 내역이 없어요.', style: TextStyle(color: muted)),
+          child: Text(
+            '아직 정산 내역이 없어요.',
+            textAlign: TextAlign.right,
+            style: TextStyle(color: muted),
+          ),
         )
       else
         for (final record in summary.records) ...[
@@ -105,10 +115,11 @@ class _SettlementSummaryCard extends StatelessWidget {
     child: Padding(
       padding: const EdgeInsets.all(20),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        // 완료 내역 카드를 뺀 나머지 내용은 오른쪽 정렬로 통일한다.
+        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           const Text(
-            '지금까지 받은 돈',
+            '최근 정산 내역 합계',
             style: TextStyle(color: Colors.white70, fontSize: 16),
           ),
           const SizedBox(height: 8),

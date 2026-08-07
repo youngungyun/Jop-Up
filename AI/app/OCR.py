@@ -31,6 +31,28 @@ CERTIFICATE_SUFFIXES = (
     "3급",
 )
 CERTIFICATE_LABELS = ("종목및등급", "자격종목", "자격증명", "자격명", "종목명", "취득당시")
+DRIVING_LICENSE_ALIASES = (
+    ("제1종특수면허대형견인차", "제1종 특수면허(대형견인차)"),
+    ("1종특수대형견인차", "제1종 특수면허(대형견인차)"),
+    ("제1종특수면허소형견인차", "제1종 특수면허(소형견인차)"),
+    ("1종특수소형견인차", "제1종 특수면허(소형견인차)"),
+    ("제1종특수면허구난차", "제1종 특수면허(구난차)"),
+    ("1종특수구난차", "제1종 특수면허(구난차)"),
+    ("제1종대형면허", "제1종 대형면허"),
+    ("1종대형", "제1종 대형면허"),
+    ("제1종보통면허", "제1종 보통면허"),
+    ("1종보통", "제1종 보통면허"),
+    ("제2종보통면허", "제2종 보통면허"),
+    ("2종보통", "제2종 보통면허"),
+    ("제2종소형면허", "제2종 소형면허"),
+    ("2종소형", "제2종 소형면허"),
+    ("원동기장치자전거면허", "원동기장치자전거면허"),
+    ("원동기장치자전거", "원동기장치자전거면허"),
+    ("화물운송종사자격", "화물운송종사자격"),
+    ("버스운전자격", "버스운전자격"),
+    ("택시운전자격", "택시운전자격"),
+    ("저상버스운전자격", "저상버스운전자격"),
+)
 ocr: PaddleOCR | None = None
 _ocr_lock = threading.Lock()
 
@@ -74,7 +96,7 @@ def _crop_body(path: Path):
 
 
 def extract_certificate_names(texts: list[dict[str, float | int | str]]) -> list[str]:
-    """OCR 결과에서 자격증 접미사로 끝나는 자격증명만 반환한다."""
+    """OCR 결과에서 지원하는 자격증명만 표준 이름으로 반환한다."""
     names = []
     for item in texts:
         text = "".join(str(item["text"]).split())
@@ -84,6 +106,8 @@ def extract_certificate_names(texts: list[dict[str, float | int | str]]) -> list
                 break
         if text.endswith(CERTIFICATE_SUFFIXES):
             names.append(text)
+
+    names.extend(_extract_driving_license_names(texts))
 
     refined_names = []
     for name in names:
@@ -100,6 +124,22 @@ def extract_certificate_names(texts: list[dict[str, float | int | str]]) -> list
         ]
         refined_names.append(max(shared_names, key=len) if shared_names else name)
     return list(dict.fromkeys(refined_names))
+
+
+def _extract_driving_license_names(texts: list[dict[str, float | int | str]]) -> list[str]:
+    """운전면허증의 종별 표기를 서비스의 표준 자격증명으로 변환한다."""
+    document_text = _normalize_certificate_text("".join(str(item["text"]) for item in texts))
+    matches = [(alias, name) for alias, name in DRIVING_LICENSE_ALIASES if alias in document_text]
+    return [
+        name
+        for alias, name in matches
+        if not any(alias != other_alias and alias in other_alias for other_alias, _ in matches)
+    ]
+
+
+def _normalize_certificate_text(text: str) -> str:
+    """OCR 표기 차이를 줄이기 위해 공백과 괄호를 제거한다."""
+    return "".join(text.split()).replace("(", "").replace(")", "")
 
 
 def _common_suffix(left: str, right: str) -> str:
