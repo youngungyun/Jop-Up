@@ -43,6 +43,7 @@ class JobPostingDraft {
     required this.payAmount,
     required this.capacity,
     this.requiredQualification,
+    this.requiredCertificationIds = const [],
     this.minTrustScore,
     this.zipCode,
     this.bcode,
@@ -68,6 +69,10 @@ class JobPostingDraft {
 
   final int capacity;
   final String? requiredQualification;
+
+  /// 공고가 요구하는 자격증 ID들. 등록/수정 시 서버로 보낸다(빈 목록이면 제한 없음).
+  final List<int> requiredCertificationIds;
+
   final int? minTrustScore;
 
   /// 주소 검색 결과에서 선택한 행정구역 정보. 공고 등록 API는 지역 기반
@@ -99,6 +104,7 @@ class JobPosting {
     this.sido,
     this.sigungu,
     this.requiredQualification,
+    this.requiredCertifications = const [],
     this.minTrustScore,
     this.confirmedApplicants = const [],
     this._confirmedCount,
@@ -124,6 +130,11 @@ class JobPosting {
   final String? sido;
   final String? sigungu;
   final String? requiredQualification;
+
+  /// 공고가 요구하는 필수 자격증(이름 표시·수정 화면 선택 복원용). 서버 응답의
+  /// requiredCertifications(id·name)에서 채운다.
+  final List<RequiredCertification> requiredCertifications;
+
   final int? minTrustScore;
   final List<ConfirmedApplicant> confirmedApplicants;
 
@@ -167,10 +178,19 @@ class JobPosting {
     sido: sido,
     sigungu: sigungu,
     requiredQualification: requiredQualification,
+    requiredCertifications: requiredCertifications,
     minTrustScore: minTrustScore,
     confirmedApplicants: confirmedApplicants ?? this.confirmedApplicants,
     confirmedCount: _confirmedCount,
   );
+}
+
+/// 공고가 요구하는 자격증 한 건(id·이름). 서버 requiredCertifications와 맞춘다.
+class RequiredCertification {
+  const RequiredCertification({required this.id, required this.name});
+
+  final int id;
+  final String name;
 }
 
 String _withComma(int value) => value.toString().replaceAllMapped(

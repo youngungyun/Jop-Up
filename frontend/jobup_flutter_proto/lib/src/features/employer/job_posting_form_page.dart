@@ -7,6 +7,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_theme.dart';
 import '../address/models/address.dart';
 import '../address/providers/address_providers.dart';
+import '../profile/models/certificate.dart';
+import '../profile/providers/certificate_providers.dart';
 import 'job_posting_review_page.dart';
 import 'models/job_posting.dart';
 
@@ -31,8 +33,10 @@ class _JobPostingFormPageState extends State<JobPostingFormPage> {
   final _locationController = TextEditingController();
   final _payAmountController = TextEditingController();
   final _capacityController = TextEditingController();
-  final _qualificationController = TextEditingController();
   final _trustScoreController = TextEditingController();
+
+  /// 필수 자격증으로 고른 자격증 ID들. 검색 드롭다운에서 골라 담는다.
+  final Set<int> _requiredCertificationIds = <int>{};
 
   DateTime? _workStartAt;
   DateTime? _workEndAt;
@@ -55,7 +59,9 @@ class _JobPostingFormPageState extends State<JobPostingFormPage> {
       _locationController.text = posting.addressBase ?? posting.location;
       _payAmountController.text = '${posting.payAmount}';
       _capacityController.text = '${posting.capacity}';
-      _qualificationController.text = posting.requiredQualification ?? '';
+      _requiredCertificationIds.addAll(
+        posting.requiredCertifications.map((c) => c.id),
+      );
       _trustScoreController.text = posting.minTrustScore?.toString() ?? '';
       _workStartAt = posting.workStartAt;
       _workEndAt = posting.workEndAt;
@@ -94,7 +100,6 @@ class _JobPostingFormPageState extends State<JobPostingFormPage> {
     _locationController.dispose();
     _payAmountController.dispose();
     _capacityController.dispose();
-    _qualificationController.dispose();
     _trustScoreController.dispose();
     super.dispose();
   }
@@ -291,9 +296,7 @@ class _JobPostingFormPageState extends State<JobPostingFormPage> {
       location: _locationController.text.trim(),
       payAmount: int.parse(_payAmountController.text.trim()),
       capacity: int.parse(_capacityController.text.trim()),
-      requiredQualification: _qualificationController.text.trim().isEmpty
-          ? null
-          : _qualificationController.text.trim(),
+      requiredCertificationIds: _requiredCertificationIds.toList(),
       minTrustScore: _trustScoreController.text.trim().isEmpty
           ? null
           : int.parse(_trustScoreController.text.trim()),
@@ -424,16 +427,24 @@ class _JobPostingFormPageState extends State<JobPostingFormPage> {
             ),
             const SizedBox(height: 20),
             Text('선택 입력', style: Theme.of(context).textTheme.titleSmall),
-            const SizedBox(height: 8),
-            TextFormField(
-              controller: _qualificationController,
-              decoration: _fieldDecoration(
-                accent: Theme.of(context).colorScheme.primary,
-                label: '필수 자격 조건',
-                helperText: '입력하지 않아도 등록할 수 있어요',
+            const SizedBox(height: 12),
+            Text(
+              '필수 자격증',
+              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                fontWeight: FontWeight.w700,
               ),
-              minLines: 1,
-              maxLines: 3,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '검색해서 고르면 아래에 추가돼요. 없어도 등록할 수 있어요.',
+              style: TextStyle(color: Theme.of(context).hintColor, fontSize: 12),
+            ),
+            const SizedBox(height: 8),
+            _RequiredCertificationField(
+              selectedIds: _requiredCertificationIds,
+              onAdd: (id) => setState(() => _requiredCertificationIds.add(id)),
+              onRemove: (id) =>
+                  setState(() => _requiredCertificationIds.remove(id)),
             ),
             const SizedBox(height: 16),
             TextFormField(
@@ -460,6 +471,128 @@ class _JobPostingFormPageState extends State<JobPostingFormPage> {
       ),
     ),
   );
+}
+
+/// 필수 자격증 검색·선택 입력란. 입력하면 자격증 카탈로그에서 후보를 드롭다운으로
+/// 보여주고, 고르면 아래에 칩으로 쌓인다. 부모는 [selectedIds]만 들고 있고,
+/// 추가·삭제는 [onAdd]·[onRemove]로 알린다.
+class _RequiredCertificationField extends ConsumerStatefulWidget {
+  const _RequiredCertificationField({
+    required this.selectedIds,
+    required this.onAdd,
+    required this.onRemove,
+  });
+
+  final Set<int> selectedIds;
+  final ValueChanged<int> onAdd;
+  final ValueChanged<int> onRemove;
+
+  @override
+  ConsumerState<_RequiredCertificationField> createState() =>
+      _RequiredCertificationFieldState();
+}
+
+class _RequiredCertificationFieldState
+    extends ConsumerState<_RequiredCertificationField> {
+  // Autocomplete가 만들어 주는 입력 컨트롤러. 하나 고른 뒤 비워 다음을 바로 치게 한다.
+  TextEditingController? _controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final catalogState = ref.watch(certificateCatalogProvider);
+    return catalogState.when(
+      data: (catalog) {
+        final available = catalog
+            .where((item) => !widget.selectedIds.contains(item.id))
+            .toList(growable: false);
+        final selected = catalog
+            .where((item) => widget.selectedIds.contains(item.id))
+            .toList(growable: false);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Autocomplete<CertificateCatalogItem>(
+              displayStringForOption: (item) => item.name,
+              optionsBuilder: (value) {
+                final query = value.text.trim();
+                if (query.isEmpty) return available;
+                return available.where((item) => item.name.contains(query));
+              },
+              onSelected: (item) {
+                widget.onAdd(item.id);
+                _controller?.clear();
+              },
+              fieldViewBuilder:
+                  (context, controller, focusNode, onFieldSubmitted) {
+                    _controller = controller;
+                    return TextField(
+                      controller: controller,
+                      focusNode: focusNode,
+                      decoration: InputDecoration(
+                        hintText: '자격증 검색 (예: 운전면허)',
+                        prefixIcon: const Icon(Icons.search),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      onSubmitted: (_) => onFieldSubmitted(),
+                    );
+                  },
+              optionsViewBuilder: (context, onSelected, options) => Align(
+                alignment: Alignment.topLeft,
+                child: Material(
+                  elevation: 4,
+                  borderRadius: BorderRadius.circular(12),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 240),
+                    child: ListView.builder(
+                      padding: EdgeInsets.zero,
+                      shrinkWrap: true,
+                      itemCount: options.length,
+                      itemBuilder: (context, index) {
+                        final option = options.elementAt(index);
+                        return ListTile(
+                          title: Text(option.name),
+                          onTap: () => onSelected(option),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            if (selected.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final item in selected)
+                    InputChip(
+                      label: Text(item.name),
+                      onDeleted: () => widget.onRemove(item.id),
+                    ),
+                ],
+              ),
+            ],
+          ],
+        );
+      },
+      loading: () => const Padding(
+        padding: EdgeInsets.symmetric(vertical: 12),
+        child: Center(child: CircularProgressIndicator()),
+      ),
+      error: (_, _) => Row(
+        children: [
+          const Expanded(child: Text('자격증 목록을 불러오지 못했어요.')),
+          TextButton(
+            onPressed: () => ref.invalidate(certificateCatalogProvider),
+            child: const Text('다시 시도'),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// 근무 장소 입력란. 입력한 글자를 GET /api/addresses로 검색해서 드롭다운으로

@@ -71,6 +71,16 @@ class MockJobPostingRepository implements JobPostingRepository {
   }
 
   @override
+  Future<List<ConfirmedApplicant>> getConfirmedApplicants(
+    String jobPostingId,
+  ) async {
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    final index = _postings.indexWhere((posting) => posting.id == jobPostingId);
+    if (index == -1) return const [];
+    return List.unmodifiable(_postings[index].confirmedApplicants);
+  }
+
+  @override
   Future<JobPosting> closeJobPosting(String id) =>
       _transition(id, JobPostingStatus.closed, '마감');
 

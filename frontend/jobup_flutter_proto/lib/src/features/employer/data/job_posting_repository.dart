@@ -15,4 +15,7 @@ abstract interface class JobPostingRepository {
   Future<JobPosting> closeJobPosting(String id);
 
   Future<JobPosting> cancelJobPosting(String id);
+
+  /// 공고에 확정된 근로자 명단. 목록·상세 응답엔 확정 인원 수만 있어 명단은 따로 조회한다.
+  Future<List<ConfirmedApplicant>> getConfirmedApplicants(String jobPostingId);
 }
