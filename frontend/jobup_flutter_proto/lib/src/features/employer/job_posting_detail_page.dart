@@ -120,16 +120,36 @@ class _DetailBody extends ConsumerWidget {
           title: '확정자 명단 (${posting.confirmedCount}명)',
         ),
         const SizedBox(height: 12),
-        if (posting.confirmedApplicants.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 16),
-            child: Text('아직 확정된 근로자가 없어요.', style: TextStyle(color: muted)),
-          )
-        else
-          for (final applicant in posting.confirmedApplicants)
-            _ConfirmedApplicantTile(
-              postingId: posting.id,
-              applicant: applicant,
+        // 명단은 목록/상세 응답에 없어 별도로 불러온다. 확정 인원 수는 이미
+        // posting에 있으므로, 명단을 불러오는 동안에는 로딩만 보여준다.
+        ref
+            .watch(confirmedApplicantsProvider(posting.id))
+            .when(
+              data: (applicants) => applicants.isEmpty
+                  ? const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 16),
+                      child: Text(
+                        '아직 확정된 근로자가 없어요.',
+                        style: TextStyle(color: muted),
+                      ),
+                    )
+                  : Column(
+                      children: [
+                        for (final applicant in applicants)
+                          _ConfirmedApplicantTile(
+                            postingId: posting.id,
+                            applicant: applicant,
+                          ),
+                      ],
+                    ),
+              loading: () => const Padding(
+                padding: EdgeInsets.symmetric(vertical: 16),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+              error: (error, stackTrace) => const Padding(
+                padding: EdgeInsets.symmetric(vertical: 16),
+                child: Text('확정자 명단을 불러오지 못했어요.', style: TextStyle(color: muted)),
+              ),
             ),
         const SizedBox(height: 16),
         OutlinedButton.icon(

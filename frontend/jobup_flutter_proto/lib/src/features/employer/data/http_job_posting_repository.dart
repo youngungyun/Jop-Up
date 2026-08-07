@@ -72,6 +72,28 @@ class HttpJobPostingRepository implements JobPostingRepository {
     return _getById(id);
   }
 
+  @override
+  Future<List<ConfirmedApplicant>> getConfirmedApplicants(
+    String jobPostingId,
+  ) async {
+    final response = await apiClient.get(
+      '/api/applications/confirmed',
+      query: {'jobPostId': jobPostingId},
+    );
+    final data = response.data;
+    if (data is! List) return const [];
+    return data
+        .whereType<Map<String, Object?>>()
+        .map(
+          (json) => ConfirmedApplicant(
+            id: '${json['memberId']}',
+            name: json['name'] as String? ?? '',
+            confirmedAt: DateTime.parse(json['confirmedAt'] as String),
+          ),
+        )
+        .toList(growable: false);
+  }
+
   Future<JobPosting> _getById(String id) async {
     final response = await apiClient.get('$_basePath/$id');
     final data = response.data;

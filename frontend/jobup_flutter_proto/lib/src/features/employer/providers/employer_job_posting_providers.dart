@@ -26,6 +26,16 @@ final jobPostingRepositoryProvider = Provider<JobPostingRepository>((ref) {
   );
 }, name: 'jobPostingRepositoryProvider');
 
+/// 공고별 확정 근로자 명단. 상세 화면에서 공고 id로 조회한다. 명단은 목록/상세
+/// 응답에 없어 별도 호출로 가져오므로, 상세를 열 때만 자동으로 로드·해제된다.
+final confirmedApplicantsProvider =
+    FutureProvider.autoDispose.family<List<ConfirmedApplicant>, String>(
+      (ref, jobPostingId) => ref
+          .watch(jobPostingRepositoryProvider)
+          .getConfirmedApplicants(jobPostingId),
+      name: 'confirmedApplicantsProvider',
+    );
+
 /// 마감/취소가 진행 중인 공고 id 집합. 별도 Provider로 분리해 두면
 /// 상세 화면이 "처리 중" 상태만 가볍게 watch해서 버튼을 비활성화할 수 있고,
 /// 중복 탭 가드를 목록 상태 갱신과 분리해 테스트하기 쉽다.
