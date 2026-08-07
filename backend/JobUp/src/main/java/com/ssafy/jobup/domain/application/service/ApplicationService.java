@@ -2,6 +2,7 @@ package com.ssafy.jobup.domain.application.service;
 
 import com.ssafy.jobup.domain.application.dto.ApplicationCreateRequest;
 import com.ssafy.jobup.domain.application.dto.ApplicationResponse;
+import com.ssafy.jobup.domain.application.dto.ConfirmedApplicantResponse;
 import com.ssafy.jobup.domain.application.dto.ScheduleItemResponse;
 import com.ssafy.jobup.domain.application.dto.WaitlistItemResponse;
 import com.ssafy.jobup.domain.application.entity.Application;
@@ -16,6 +17,8 @@ import com.ssafy.jobup.domain.jobpost.entity.CertificationRequirementType;
 import com.ssafy.jobup.domain.jobpost.entity.JobPost;
 import com.ssafy.jobup.domain.jobpost.entity.JobPostStatus;
 import com.ssafy.jobup.domain.jobpost.repository.JobPostRepository;
+import com.ssafy.jobup.domain.member.entity.Member;
+import com.ssafy.jobup.domain.member.repository.MemberRepository;
 import com.ssafy.jobup.domain.notification.NotificationSender;
 import com.ssafy.jobup.domain.profile.certification.repository.ProfileCertificationRepository;
 import com.ssafy.jobup.domain.trust.TrustPolicy;
@@ -43,6 +46,7 @@ public class ApplicationService {
     private final NotificationSender notificationSender;
     private final ProfileCertificationRepository profileCertificationRepository;
     private final TrustScoreRepository trustScoreRepository;
+    private final MemberRepository memberRepository;
 
     @Transactional
     public ApplicationResponse apply(ApplicationCreateRequest req) {
@@ -267,6 +271,30 @@ public class ApplicationService {
                 })
                 .filter(item -> item.endAt().isAfter(now))
                 .sorted(java.util.Comparator.comparing(ScheduleItemResponse::startAt))
+                .toList();
+    }
+
+    /**
+     * 공고에 확정된 근로자 명단(구인자 상세 화면). 확정 신청을 회원 이름과 묶어 돌려준다.
+     * 확정 시각 컬럼이 없어 신청 시각(appliedAt)을 확정 시각으로 쓴다.
+     */
+    @Transactional(readOnly = true)
+    public List<ConfirmedApplicantResponse> getConfirmedApplicants(Long jobPostId) {
+        List<Application> confirmed = applicationRepository
+                .findByJobPostIdAndStatusIn(jobPostId, List.of(ApplicationStatus.CONFIRMED));
+        if (confirmed.isEmpty()) {
+            return List.of();
+        }
+        List<Long> memberIds = confirmed.stream().map(Application::getMemberId).toList();
+        Map<Long, String> names = memberRepository.findAllById(memberIds).stream()
+                .collect(Collectors.toMap(Member::getId, Member::getName));
+        return confirmed.stream()
+                .sorted(java.util.Comparator.comparing(Application::getAppliedAt)
+                        .thenComparing(Application::getId))
+                .map(application -> new ConfirmedApplicantResponse(
+                        application.getMemberId(),
+                        names.getOrDefault(application.getMemberId(), ""),
+                        application.getAppliedAt()))
                 .toList();
     }
 
